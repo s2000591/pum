@@ -210,7 +210,7 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
         float pf[kPadFloats] {}; stringToFloats (pe->getStringAttribute ("p"), pf, kPadFloats);
         for (int i = 0; i < kPadFloats; ++i) kit.pad[(size_t) p].p[(size_t) i].store (pf[i]);
         const auto sq = pe->getStringAttribute ("seq");
-        for (int s = 0; s < kSteps; ++s) kit.seq[(size_t) p][(size_t) s].store ((uint8_t) juce::jlimit (0, 2, s < sq.length() ? sq[s] - '0' : 0));
+        for (int s = 0; s < kSteps; ++s) kit.seq[(size_t) p][(size_t) s].store ((uint8_t) juce::jlimit (0, 2, s < sq.length() ? (int) sq[s] - (int) '0' : 0));
         for (auto* le : pe->getChildWithTagNameIterator ("LAYER"))
         {
             const int l = le->getIntAttribute ("i", -1);

@@ -100,7 +100,7 @@ Taputus on monta pientä ääntä ajassa: purskeet, kämmenten resonanssi, monta
 - Klikkaus lisää pisteen, veto siirtää, tuplaklikkaus poistaa, alt-veto muuttaa käyrää.
 
 ### Lähtöpisteet
-808, 909, LinnDrum-henkinen, porukka, chip (NES), tekno-metalli, trap-pino (kolme kerrosta), goa.
+42 lähtöpistettä genreittäin (F8-valikossa alaryhmät): classic (808, 909, Linn, 707, DMX, SP-1200), acoustic, 80s (gated, reverse), chip (NES, Game Boy, C64, Amiga), techno, house, goa/psy, trap/hiphop ja kokeelliset. Tasot kalibroitu (puoliksi huippu −4 dB, puoliksi tehollisarvo −26 dB).
 
 ## Ulkoasu: 80-luvun pääte
 
@@ -125,3 +125,6 @@ Lähtö kulkee aina kirjaston `kh::SafetyChain`in läpi (NaN-vahti, DC-esto, lim
 3. Metalli ja FM-pari (hatit, symbaalit, kellot).
 4. Chip, modaali, KS.
 5. Modulaatiomatriisi kerrosten välillä.
+
+## Kirjasto
+Yleiskäyttöiset rumpupalikat ovat kirjastossa (`Drums.h`, nimiavaruus `kdrum`): kohinalähteet, piirrettävä verho, murska, pieni huone, viivelinja. Pumin oma: taputusgeneraattori, purskeiden aikataulu, kerrosrakenne ja käyttöliittymä.

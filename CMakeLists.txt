@@ -18,7 +18,7 @@ FetchContent_MakeAvailable(JUCE)
 
 # yhteinen kirjasto (git submodule)
 set(KIRJASTO ${CMAKE_CURRENT_SOURCE_DIR}/lib/kirjasto/include)
-if(NOT EXISTS ${KIRJASTO}/Classics.h)
+if(NOT EXISTS ${KIRJASTO}/Drums.h)
     message(FATAL_ERROR "Kirjasto puuttuu: aja  git submodule update --init")
 endif()
 

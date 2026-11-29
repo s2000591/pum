@@ -12,11 +12,12 @@
 #include <cstdint>
 #include <initializer_list>
 #include <vector>
+#include "Drums.h"
 
 namespace pum
 {
 constexpr int kPads = 16, kLayers = 4, kLayerFloats = 384, kPadFloats = 16, kSteps = 16;
-constexpr int kMaxClappers = 8, kMaxBursts = 8, kEnvPoints = 16, kNumEnvs = 3;
+constexpr int kMaxClappers = 8, kMaxBursts = 8, kEnvPoints = kdrum::kBpMax, kNumEnvs = 3;
 constexpr int kFirstNote = 36; // C1 = pad 1
 
 enum Generator { gOff = 0, gClap = 1, gCount };
@@ -230,32 +231,8 @@ inline float fromNorm (const Desc& d, float n)
     return std::clamp (v, d.lo, d.hi);
 }
 
-// --- Verhot: pisteet (aika 0..1 nouseva, taso 0..1, käyrä -1..1 segmentille, joka päättyy pisteeseen)
-struct EnvPts
-{
-    int n = 2;
-    float t[kEnvPoints] {}, v[kEnvPoints] {}, c[kEnvPoints] {};
-};
-// käyrä: c > 0 = nopea muutos alussa (eksponenttimainen), c < 0 = hidas alussa
-inline float curveShape (float u, float c)
-{
-    if (c > 0.001f) return 1.0f - std::pow (1.0f - u, 1.0f + 6.0f * c);
-    if (c < -0.001f) return std::pow (u, 1.0f - 6.0f * c);
-    return u;
-}
-inline float evalEnv (const EnvPts& e, float x)
-{
-    if (e.n <= 0) return 0.0f;
-    if (x <= e.t[0]) return e.v[0];
-    for (int i = 1; i < e.n; ++i)
-        if (x <= e.t[i])
-        {
-            const float span = e.t[i] - e.t[i - 1];
-            const float u = span > 1e-6f ? (x - e.t[i - 1]) / span : 1.0f;
-            return e.v[i - 1] + (e.v[i] - e.v[i - 1]) * curveShape (u, e.c[i]);
-        }
-    return e.v[e.n - 1];
-}
+// verhot ja kohinat tulevat kirjastosta (Drums.h)
+using kdrum::EnvPts; using kdrum::curveShape; using kdrum::evalEnv;
 
 // --- Koko kitin data (atomeina: editori kirjoittaa, äänisäie lukee iskun alussa)
 struct LayerData { std::array<std::atomic<float>, kLayerFloats> v {}; };

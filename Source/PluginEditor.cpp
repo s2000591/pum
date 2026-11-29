@@ -848,7 +848,7 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
         juce::String::fromUTF8 ("F3 VAR x8   kahdeksan pientä muunnelmaa suoraan WAVeiksi"),
         juce::String::fromUTF8 ("F5 SEQ      sekvensseri: klikkaus = isku, oikea klikkaus / shift = aksentti; F9 = play"),
         juce::String::fromUTF8 ("F6/F7       kopioi / liitä koko padi"),
-        juce::String::fromUTF8 ("F8 INIT     lähtöpisteet: 808, 909, LINN, CROWD, CHIP NES, TECHNO METAL, TRAP STACK, GOA"),
+        juce::String::fromUTF8 ("F8 INIT     lähtöpisteet genreittäin (42): classic, acoustic, 80s, chip, techno, house, goa/psy, trap, experimental"),
         juce::String::fromUTF8 ("F10 SAVE    tallentaa juuri kuullun iskun: <kansio>/<kategoria><nnn>.wav, ei dialogeja"),
         juce::String::fromUTF8 ("F11 SETUP   tallennuskansio, normalisointi, teema"),
         juce::String::fromUTF8 ("SPACE       soita valittu padi"),
@@ -1045,16 +1045,25 @@ void PumEditor::randomize()
 
 void PumEditor::applyStart()
 {
+    // lähtöpisteet genreittäin alavalikkoihin
     juce::PopupMenu m;
     const auto& s = starts();
-    for (int i = 0; i < (int) s.size(); ++i) m.addItem (i + 1, s[(size_t) i].name);
+    m.addItem (1, "INIT");
+    juce::StringArray groups;
+    for (auto& st : s) if (juce::String (st.group).isNotEmpty()) groups.addIfNotAlreadyThere (st.group);
+    for (auto& gname : groups)
+    {
+        juce::PopupMenu sub;
+        for (int i = 0; i < (int) s.size(); ++i) if (gname == s[(size_t) i].group) sub.addItem (i + 1, s[(size_t) i].name);
+        m.addSubMenu (gname, sub);
+    }
     juce::Component::SafePointer<PumEditor> sp (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&fbar), [sp] (int r)
     {
         if (sp == nullptr || r <= 0) return;
         auto& e = *sp;
         const auto& st = starts()[(size_t) r - 1];
-        const auto L = st.make();
+        const auto L = makeStart (r - 1);
         for (int l = 0; l < kLayers; ++l) writeLayer (e.proc.kit.pad[(size_t) e.ctx.pad].layer[(size_t) l], L[(size_t) l]);
         e.proc.padNames.set (e.ctx.pad, st.name);
         e.ctx.layer = 0;

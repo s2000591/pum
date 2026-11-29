@@ -7,8 +7,10 @@ namespace pum
 struct Start
 {
     const char* name;
+    const char* group;   // valikon alaryhmä
     std::array<LayerSnap, kLayers> (*make)();
 };
+inline float startTrim (int i);
 
 namespace st
 {
@@ -134,15 +136,291 @@ inline Pads goa()
     s[iHaas] = 6; s[iExciter] = 0.3f; s[iTransient] = 0.25f; s[iLevel] = -4;
     return one (s);
 }
+
+// ---------------------------------------------------------------------------
+// Lisää lähtöpisteitä genreittäin
+namespace W { enum { white = 0, pink, brown, velvet, crackle, metal, nesL, nesS }; }
+namespace B { enum { clean = 0, sem, pol, ms20, wasp, steiner, serge, zVowel, zPhaser, zComb, zPhone, zFat, zDrop, zMetal, zDiss, zHarm, zRazor, zRadio }; }
+namespace D { enum { off = 0, rat, od, fuzz, fold, crush, ts808, muff, ds1, distp, fface, octavia, hm2, klon }; }
+inline EnvPts expDecay (float att, float c) { return makeEnv ({ { 0, 0, 0 }, { att, 1, 0 }, { 1, 0, c } }); }
+
+// --- klassikot
+inline Pads tr707()
+{
+    auto s = tr909()[0];
+    s[iNoiseA] = W::white; s[iNoiseB] = W::velvet; s[iNoiseMix] = 0.35f; s[iVelvet] = 5000;
+    s[iBursts] = 2; s[iSpacing] = 9; s[iBurstLen] = 14; s[iBodyHz] = 1600; s[iBodyQ] = 1.4f; s[iHpHz] = 800;
+    s[iTailLen] = 150; s[iTailHz] = 1600; s[iRoomMix] = 0.15f; s[iRoomSize] = 0.25f; s[iBits] = 10; s[iRate] = 25000;
+    return one (s);
+}
+inline Pads dmx()
+{
+    auto s = linn()[0];
+    s[iClappers] = 2; s[iBursts] = 3; s[iSpacing] = 8; s[iBodyHz] = 1050; s[iPalmHz] = 1150; s[iBits] = 8; s[iRate] = 24000;
+    s[iLpHz] = 8000; s[iTailLevel] = 0.35f; s[iTailLen] = 170; s[iRoomMix] = 0.2f;
+    return one (s);
+}
+inline Pads sp1200()
+{
+    auto s = linn()[0];
+    s[iBits] = 12; s[iRate] = 26040; s[iLpHz] = 9500; s[iLpRes] = 0.25f; s[iDriveType] = D::ts808; s[iDriveAmt] = 0.2f; s[iDriveTone] = 0.4f;
+    s[iRoomMix] = 0.18f; s[iTransient] = 0.2f;
+    return one (s);
+}
+
+// --- akustinen
+inline Pads soloHand()
+{
+    auto s = defaultLayer();
+    s[iNoiseA] = W::pink; s[iNoiseB] = W::velvet; s[iNoiseMix] = 0.4f; s[iVelvet] = 3500;
+    s[iClappers] = 1; s[iPalmHz] = 1250; s[iPalmQ] = 5; s[iPalmAmt] = 0.9f;
+    s[iBursts] = 1; s[iBurstLen] = 22; envTo (s, eBurst, makeEnv ({ { 0, 0, 0 }, { 0.03f, 1, 0 }, { 0.2f, 0.3f, 0.6f }, { 1, 0, 0.3f } }));
+    s[iHpHz] = 300; s[iBodyAmt] = 0.4f; s[iTailLevel] = 0.1f; s[iTailLen] = 80; s[iRoomMix] = 0.22f; s[iRoomSize] = 0.25f; s[iRoomDamp] = 0.6f;
+    s[iLifeTime] = 0.3f; s[iLifeTone] = 0.6f; s[iLifeLevel] = 1.5f;
+    return one (s);
+}
+inline Pads cupped()
+{
+    auto s = soloHand()[0];
+    s[iPalmHz] = 780; s[iPalmQ] = 7; s[iBodyHz] = 800; s[iBodyQ] = 2.5f; s[iLpHz] = 6000; s[iBurstLen] = 26;
+    return one (s);
+}
+inline Pads flatSlap()
+{
+    auto s = soloHand()[0];
+    s[iPalmHz] = 2300; s[iPalmQ] = 2; s[iBodyHz] = 2400; s[iBodyQ] = 1; s[iHpHz] = 700; s[iBurstLen] = 12; s[iTransient] = 0.35f;
+    return one (s);
+}
+inline Pads stadium()
+{
+    auto s = crowd()[0];
+    s[iTimeSpread] = 30; s[iClappers] = 8; s[iSeed] = 401; s[iRoomMix] = 0.55f; s[iRoomSize] = 0.9f; s[iRoomDamp] = 0.65f;
+    s[iTailLevel] = 0.3f; s[iTailLen] = 500; s[iTailHz] = 1100; s[iWidth] = 1.4f;
+    return one (s);
+}
+inline Pads fingerSnap()
+{
+    auto s = defaultLayer();
+    s[iNoiseA] = W::white; s[iNoiseB] = W::velvet; s[iNoiseMix] = 0.5f; s[iVelvet] = 6000;
+    s[iClappers] = 1; s[iPalmHz] = 2800; s[iPalmQ] = 8; s[iPalmAmt] = 0.9f;
+    s[iBursts] = 1; s[iBurstLen] = 6; envTo (s, eBurst, expDecay (0.02f, 0.7f));
+    s[iHpHz] = 1500; s[iBodyHz] = 3000; s[iBodyQ] = 1.5f; s[iBodyAmt] = 0.6f;
+    s[iTailLevel] = 0.2f; s[iTailLen] = 50; s[iTailHz] = 3000; s[iRoomMix] = 0.12f; s[iRoomSize] = 0.2f; s[iTransient] = 0.3f;
+    return one (s);
+}
+
+// --- 80-luku
+inline Pads gated80s()
+{
+    auto s = tr909()[0];
+    s[iRoomMix] = 0.7f; s[iRoomSize] = 0.85f; s[iRoomDamp] = 0.35f; s[iRoomGate] = 230; s[iTailLevel] = 0.3f;
+    s[iTransient] = 0.3f; s[iWidth] = 1.3f;
+    return one (s);
+}
+inline Pads reverse()
+{
+    auto s = tr909()[0];
+    s[iSwellLevel] = 0.8f; s[iSwellLen] = 180; s[iTailLevel] = 0.15f; s[iTailLen] = 80;
+    envTo (s, eTail, makeEnv ({ { 0, 0, 0 }, { 0.02f, 1, 0 }, { 1, 0, 0.3f } }));
+    s[iRoomMix] = 0.2f;
+    return one (s);
+}
+inline Pads powerClap()
+{
+    auto s = tr909()[0];
+    s[iRoomMix] = 0.5f; s[iRoomSize] = 0.7f; s[iRoomGate] = 160; s[iDriveType] = D::ts808; s[iDriveAmt] = 0.4f;
+    s[iExciter] = 0.35f; s[iTransient] = 0.45f; s[iHaas] = 8;
+    return one (s);
+}
+
+// --- chip
+inline Pads gameBoy()
+{
+    auto s = chip()[0];
+    s[iNoiseA] = W::nesL; s[iNoiseMix] = 0; s[iLfsrHz] = 16000; s[iBits] = 4; s[iRate] = 16384; s[iBursts] = 2; s[iSpacing] = 15.6f;
+    s[iBodyAmt] = 0; s[iHpHz] = 500; s[iLpHz] = 10000; s[iTailLen] = 90;
+    return one (s);
+}
+inline Pads c64()
+{
+    auto s = chip()[0];
+    s[iNoiseA] = W::nesL; s[iNoiseMix] = 0; s[iLfsrHz] = 60000; s[iBits] = 8; s[iRate] = 44100;
+    s[iBodyType] = B::sem; s[iBodyHz] = 1800; s[iBodyQ] = 4; s[iBodyAmt] = 0.9f; s[iFenvAmt] = 1.0f; s[iFenvTime] = 80;
+    envTo (s, eBurst, expDecay (0.01f, 0.4f));
+    return one (s);
+}
+inline Pads amiga()
+{
+    auto s = tr909()[0];
+    s[iBits] = 8; s[iRate] = 16726; s[iLpHz] = 7000; s[iRoomMix] = 0;
+    return one (s);
+}
+
+// --- tekno
+inline Pads warehouse()
+{
+    auto s = tr909()[0];
+    s[iRoomMix] = 0.38f; s[iRoomSize] = 0.75f; s[iRoomDamp] = 0.6f; s[iDriveType] = D::rat; s[iDriveAmt] = 0.18f; s[iDriveTone] = 0.45f;
+    s[iTailLen] = 320;
+    return one (s);
+}
+inline Pads minimalClick()
+{
+    auto s = defaultLayer();
+    s[iNoiseA] = W::velvet; s[iVelvet] = 2500; s[iClappers] = 1; s[iPalmAmt] = 0.3f; s[iPalmHz] = 2500;
+    s[iBursts] = 2; s[iSpacing] = 4; s[iBurstLen] = 3; envTo (s, eBurst, expDecay (0.02f, 0.8f));
+    s[iHpHz] = 2000; s[iBodyHz] = 3500; s[iBodyQ] = 1; s[iBodyAmt] = 0.5f; s[iTailLevel] = 0.25f; s[iTailLen] = 45; s[iTailHz] = 4000;
+    s[iRoomMix] = 0.1f; s[iRoomSize] = 0.15f;
+    return one (s);
+}
+inline Pads industrial()
+{
+    auto s = technoMetal()[0];
+    s[iMetalHz] = 180; s[iDriveType] = D::hm2; s[iDriveAmt] = 0.6f; s[iCombMs] = 3.3f; s[iCombFb] = 0.6f; s[iCombMix] = 0.4f;
+    s[iBodyQ] = 9; s[iRoomGate] = 0; s[iRoomMix] = 0.3f; s[iRoomSize] = 0.6f; s[iLevel] = 0;
+    return one (s);
+}
+inline Pads hardTechno()
+{
+    auto s = tr909()[0];
+    s[iBursts] = 3; s[iSpacing] = 6; s[iBurstLen] = 7; s[iDriveType] = D::muff; s[iDriveAmt] = 0.45f; s[iDriveTone] = 0.6f;
+    s[iTransient] = 0.5f; s[iTailLen] = 180; s[iHpHz] = 900;
+    return one (s);
+}
+
+// --- house
+inline Pads garage()
+{
+    auto a = fingerSnap()[0]; a[iLevel] = -3;
+    auto b = tr909()[0]; b[iDelay] = 4; b[iLevel] = -4; b[iTailLen] = 200; b[iPan] = 0.1f;
+    return { a, b, emptyLayer(), emptyLayer() };
+}
+inline Pads deepHouse()
+{
+    auto s = linn()[0];
+    s[iLpHz] = 6000; s[iBodyHz] = 1000; s[iTailLevel] = 0.35f; s[iTailLen] = 260; s[iRoomMix] = 0.35f; s[iRoomSize] = 0.55f; s[iRoomDamp] = 0.7f;
+    s[iTransient] = -0.2f;
+    return one (s);
+}
+inline Pads disco()
+{
+    auto s = crowd()[0];
+    s[iClappers] = 4; s[iTimeSpread] = 12; s[iRoomMix] = 0.3f; s[iRoomSize] = 0.45f; s[iBodyHz] = 1400; s[iLpHz] = 11000; s[iSeed] = 23;
+    return one (s);
+}
+
+// --- goa / psy
+inline Pads psyTight()
+{
+    auto s = goa()[0];
+    s[iTailLevel] = 0.15f; s[iTailLen] = 70; s[iRoomMix] = 0.08f; s[iHpHz] = 1200; s[iBursts] = 3; s[iTransient] = 0.4f;
+    return one (s);
+}
+inline Pads fullOn()
+{
+    auto a = goa()[0];
+    auto b = tr909()[0]; b[iDelay] = 3; b[iLevel] = -5; b[iRoomMix] = 0.4f; b[iRoomSize] = 0.7f; b[iHaas] = 11; b[iExciter] = 0.4f;
+    return { a, b, emptyLayer(), emptyLayer() };
+}
+inline Pads darkPsy()
+{
+    auto s = technoMetal()[0];
+    s[iBodyType] = B::zRadio; s[iBodyMorph] = 0.35f; s[iBodyQ] = 3; s[iBodyDrive] = 0.3f; s[iDriveType] = D::off;
+    s[iCombMs] = 7.5f; s[iCombFb] = 0.55f; s[iCombMix] = 0.35f; s[iTailLevel] = 0.5f; s[iTailLen] = 380; s[iRoomGate] = 0; s[iLevel] = 0;
+    return one (s);
+}
+
+// --- trap / hiphop
+inline Pads lofiHiphop()
+{
+    auto s = linn()[0];
+    s[iNoiseB] = W::crackle; s[iNoiseMix] = 0.35f; s[iBits] = 10; s[iRate] = 22050; s[iLpHz] = 5000; s[iRoomMix] = 0.3f;
+    s[iDriveType] = D::klon; s[iDriveAmt] = 0.3f;
+    return one (s);
+}
+inline Pads boomBap()
+{
+    auto s = linn()[0];
+    s[iDriveType] = D::ts808; s[iDriveAmt] = 0.35f; s[iDriveTone] = 0.45f; s[iLpHz] = 7000; s[iTransient] = 0.25f; s[iRoomMix] = 0.15f;
+    return one (s);
+}
+inline Pads drill()
+{
+    auto a = fingerSnap()[0]; a[iLevel] = -2;
+    auto b = tr909()[0]; b[iBursts] = 2; b[iSpacing] = 5; b[iTailLen] = 110; b[iDelay] = 2; b[iLevel] = -5; b[iExciter] = 0.4f; b[iHpHz] = 1100;
+    return { a, b, emptyLayer(), emptyLayer() };
+}
+
+// --- kokeelliset
+inline Pads phaserClap()
+{
+    auto s = tr909()[0];
+    s[iBodyType] = B::zPhaser; s[iBodyMorph] = 0.2f; s[iBodyQ] = 4; s[iFenvAmt] = 2.0f; s[iFenvTime] = 220; s[iTailLen] = 300;
+    envTo (s, eFilter, makeEnv ({ { 0, 0, 0 }, { 1, 1, -0.3f } }));
+    return one (s);
+}
+inline Pads vowelClap()
+{
+    auto s = crowd()[0];
+    s[iBodyType] = B::zVowel; s[iBodyMorph] = 0.7f; s[iBodyQ] = 3; s[iBodyAmt] = 1; s[iClappers] = 4; s[iTimeSpread] = 10;
+    return one (s);
+}
+inline Pads metalBell()
+{
+    auto s = tr909()[0];
+    s[iBodyType] = B::zMetal; s[iBodyMorph] = 0.4f; s[iBodyQ] = 5; s[iCombMs] = 2.2f; s[iCombFb] = 0.7f; s[iCombMix] = 0.35f; s[iTailLen] = 350;
+    return one (s);
+}
+inline Pads radioClap()
+{
+    auto s = tr808()[0];
+    s[iBodyType] = B::zRadio; s[iBodyMorph] = 0.8f; s[iBodyQ] = 2.5f; s[iBits] = 7; s[iRate] = 11000; s[iLpHz] = 6000;
+    return one (s);
+}
+inline Pads sergePing()
+{
+    auto s = tr808()[0];
+    s[iBodyType] = B::serge; s[iBodyHz] = 1300; s[iBodyQ] = 10; s[iBodyAmt] = 1; s[iFenvAmt] = -0.8f; s[iFenvTime] = 120; s[iTailLevel] = 0.3f;
+    return one (s);
+}
+inline Pads rust()
+{
+    auto s = soloHand()[0];
+    s[iNoiseA] = W::crackle; s[iNoiseB] = W::brown; s[iNoiseMix] = 0.4f; s[iCrackle] = 1500; s[iClappers] = 3; s[iTimeSpread] = 7;
+    s[iDriveType] = D::fuzz; s[iDriveAmt] = 0.5f; s[iDriveTone] = 0.4f; s[iBodyType] = B::pol; s[iBodyHz] = 1100; s[iBodyQ] = 3;
+    return one (s);
+}
 } // namespace st
 
 inline const std::vector<Start>& starts()
 {
+    using namespace st;
     static const std::vector<Start> s {
-        { "INIT", st::init }, { "808", st::tr808 }, { "909", st::tr909 }, { "LINN", st::linn }, { "CROWD", st::crowd },
-        { "CHIP NES", st::chip }, { "TECHNO METAL", st::technoMetal }, { "TRAP STACK", st::trapStack }, { "GOA", st::goa },
+        { "INIT", "", init },
+        { "808", "CLASSIC", tr808 }, { "909", "CLASSIC", tr909 }, { "LINN", "CLASSIC", linn }, { "CROWD", "ACOUSTIC", crowd },
+        { "CHIP NES", "CHIP", chip }, { "TECHNO METAL", "TECHNO", technoMetal }, { "TRAP STACK", "TRAP / HIPHOP", trapStack }, { "GOA", "GOA / PSY", goa },
+        { "707", "CLASSIC", tr707 }, { "DMX", "CLASSIC", dmx }, { "SP-1200", "CLASSIC", sp1200 },
+        { "SOLO HAND", "ACOUSTIC", soloHand }, { "CUPPED", "ACOUSTIC", cupped }, { "FLAT SLAP", "ACOUSTIC", flatSlap },
+        { "STADIUM", "ACOUSTIC", stadium }, { "FINGER SNAP", "ACOUSTIC", fingerSnap },
+        { "GATED 80S", "80S", gated80s }, { "REVERSE", "80S", reverse }, { "POWER CLAP", "80S", powerClap },
+        { "GAME BOY", "CHIP", gameBoy }, { "C64", "CHIP", c64 }, { "AMIGA", "CHIP", amiga },
+        { "WAREHOUSE", "TECHNO", warehouse }, { "MINIMAL CLICK", "TECHNO", minimalClick }, { "INDUSTRIAL", "TECHNO", industrial }, { "HARD TECHNO", "TECHNO", hardTechno },
+        { "GARAGE", "HOUSE", garage }, { "DEEP HOUSE", "HOUSE", deepHouse }, { "DISCO", "HOUSE", disco },
+        { "PSY TIGHT", "GOA / PSY", psyTight }, { "FULL-ON", "GOA / PSY", fullOn }, { "DARK PSY", "GOA / PSY", darkPsy },
+        { "LOFI HIPHOP", "TRAP / HIPHOP", lofiHiphop }, { "BOOM BAP", "TRAP / HIPHOP", boomBap }, { "DRILL", "TRAP / HIPHOP", drill },
+        { "PHASER", "EXPERIMENTAL", phaserClap }, { "VOWEL", "EXPERIMENTAL", vowelClap }, { "METAL BELL", "EXPERIMENTAL", metalBell },
+        { "RADIO", "EXPERIMENTAL", radioClap }, { "SERGE PING", "EXPERIMENTAL", sergePing }, { "RUST", "EXPERIMENTAL", rust },
     };
     return s;
+}
+
+// Lähtöpisteen kerrokset tasokorjauksella (kaikki noin samalla huipputasolla)
+inline std::array<LayerSnap, kLayers> makeStart (int i)
+{
+    const auto& s = starts()[(size_t) i];
+    auto L = s.make();
+    for (auto& l : L) l[iLevel] += startTrim (i);
+    return L;
 }
 
 // Uuden kitin oletus: padit 1-8 = lähtöpisteet, loput INIT
@@ -154,12 +432,18 @@ inline void initKit (Kit& kit)
         auto& pd = kit.pad[(size_t) p];
         for (auto& x : pd.p) x.store (0.0f);
         pd.p[pCategory].store ((float) catClap);
-        const auto L = p + 1 < (int) s.size() ? s[(size_t) (p + 1)].make() : s[0].make();
+        const auto L = makeStart (p + 1 < (int) s.size() ? p + 1 : 0);
         for (int l = 0; l < kLayers; ++l) writeLayer (pd.layer[(size_t) l], L[(size_t) l]);
         for (auto& stp : kit.seq[(size_t) p]) stp.store (0);
     }
     // sekvensseriin peruskuvio: taputus 2 ja 4
     kit.seq[0][4].store (1); kit.seq[0][12].store (1);
     kit.bpm.store (120.0f); kit.swing.store (0.0f);
+}
+// tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
+inline float startTrim (int i)
+{
+    static const float t[] = { -1.0f, -0.2f, -0.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f };
+    return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum

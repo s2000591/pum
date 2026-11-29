@@ -31,11 +31,13 @@ int main (int argc, char** argv)
     eng.prepare (fs);
     std::vector<float> L, R;
     int idx = 0;
+    const bool trims = only && std::strcmp (only, "--trims") == 0;
+    std::string trimList;
     for (auto& s : pum::starts())
     {
         ++idx;
-        if (only && std::strcmp (only, s.name) != 0) continue;
-        const auto layers = s.make();
+        if (only && ! trims && std::strcmp (only, s.name) != 0) continue;
+        const auto layers = trims ? s.make() : pum::makeStart (idx - 1);
         // neljä iskua peräkkäin (elävyys näkyy), 0,5 s välein
         std::vector<float> AL, AR;
         double rms = 0; float peak = 0; int len = 0;
@@ -53,9 +55,18 @@ int main (int argc, char** argv)
         // RMS 50 ms:n ikkunassa huipun ympäriltä
         std::printf ("%-14s len %5.0f ms  peak %6.1f dB  rms %6.1f dB\n", s.name, len * 1000.0 / fs,
                      20 * std::log10 (peak + 1e-9), 10 * std::log10 (rms / std::max (1, 2 * len) + 1e-12));
+        {
+            // puoliksi huipun (-4 dB), puoliksi tehollisarvon (-26 dB) mukaan, huippu enintään -1 dB
+            const double pk = 20 * std::log10 (peak + 1e-9), rm = 10 * std::log10 (rms / std::max (1, 2 * len) + 1e-12);
+            double tr = 0.5 * (-4.0 - pk) + 0.5 * (-26.0 - rm);
+            tr = std::min (tr, -1.0 - pk);
+            char t[32]; std::snprintf (t, sizeof t, "%s%.1ff", idx > 1 ? ", " : "", tr); trimList += t;
+        }
+        if (trims) continue;
         char name[64]; std::snprintf (name, sizeof name, "%02d_%s.wav", idx - 1, s.name);
         std::string fn = name; for (auto& c : fn) if (c == ' ') c = '_';
         writeWav (out + fn, AL, AR, fs);
     }
+    if (trims) std::printf ("TRIMS %s\n", trimList.c_str());
     return 0;
 }

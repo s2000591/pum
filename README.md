@@ -28,19 +28,22 @@ Suunnitelma: [docs/SUUNNITELMA.md](docs/SUUNNITELMA.md)
 - Rumpualueen vartija: kovat rajat, tyypillinen alue palkissa, RAND pysyy alueella, lukitukset.
 - **F10** tallentaa juuri kuullun iskun, **F3** kahdeksan variaatiota. Kansio vaihdetaan asetuksista (F11).
 - Pieni 16 askeleen sekvensseri (F5, F9), seuraa isännän tempoa.
+- Yleiskäyttöiset osat (kohinalähteet, piirrettävä verho, murska, pieni huone) ovat kirjastossa: `kirjasto/include/Drums.h`.
 
-## Näytteet
+## Lähtöpisteet ja näytteet
 
-Jokaisesta lähtöpisteestä neljä iskua (elävyys kuuluu, viimeinen hiljaisempi):
-[INIT](samples/00_init.mp3) ·
-[808](samples/01_808.mp3) ·
-[909](samples/02_909.mp3) ·
-[LINN](samples/03_linn.mp3) ·
-[CROWD](samples/04_crowd.mp3) ·
-[CHIP NES](samples/05_chip_nes.mp3) ·
-[TECHNO METAL](samples/06_techno_metal.mp3) ·
-[TRAP STACK](samples/07_trap_stack.mp3) ·
-[GOA](samples/08_goa.mp3)
+42 taputusta genreittäin (F8). Jokaisesta neljä iskua: elävyys kuuluu, viimeinen on hiljaisempi.
+
+- **INIT**: [INIT](samples/00_init.mp3)
+- **CLASSIC**: [808](samples/01_808.mp3) · [909](samples/02_909.mp3) · [LINN](samples/03_linn.mp3) · [707](samples/09_707.mp3) · [DMX](samples/10_dmx.mp3) · [SP-1200](samples/11_sp-1200.mp3)
+- **ACOUSTIC**: [CROWD](samples/04_crowd.mp3) · [SOLO HAND](samples/12_solo_hand.mp3) · [CUPPED](samples/13_cupped.mp3) · [FLAT SLAP](samples/14_flat_slap.mp3) · [STADIUM](samples/15_stadium.mp3) · [FINGER SNAP](samples/16_finger_snap.mp3)
+- **80S**: [GATED 80S](samples/17_gated_80s.mp3) · [REVERSE](samples/18_reverse.mp3) · [POWER CLAP](samples/19_power_clap.mp3)
+- **CHIP**: [CHIP NES](samples/05_chip_nes.mp3) · [GAME BOY](samples/20_game_boy.mp3) · [C64](samples/21_c64.mp3) · [AMIGA](samples/22_amiga.mp3)
+- **TECHNO**: [TECHNO METAL](samples/06_techno_metal.mp3) · [WAREHOUSE](samples/23_warehouse.mp3) · [MINIMAL CLICK](samples/24_minimal_click.mp3) · [INDUSTRIAL](samples/25_industrial.mp3) · [HARD TECHNO](samples/26_hard_techno.mp3)
+- **HOUSE**: [GARAGE](samples/27_garage.mp3) · [DEEP HOUSE](samples/28_deep_house.mp3) · [DISCO](samples/29_disco.mp3)
+- **GOA / PSY**: [GOA](samples/08_goa.mp3) · [PSY TIGHT](samples/30_psy_tight.mp3) · [FULL-ON](samples/31_full-on.mp3) · [DARK PSY](samples/32_dark_psy.mp3)
+- **TRAP / HIPHOP**: [TRAP STACK](samples/07_trap_stack.mp3) · [LOFI HIPHOP](samples/33_lofi_hiphop.mp3) · [BOOM BAP](samples/34_boom_bap.mp3) · [DRILL](samples/35_drill.mp3)
+- **EXPERIMENTAL**: [PHASER](samples/36_phaser.mp3) · [VOWEL](samples/37_vowel.mp3) · [METAL BELL](samples/38_metal_bell.mp3) · [RADIO](samples/39_radio.mp3) · [SERGE PING](samples/40_serge_ping.mp3) · [RUST](samples/41_rust.mp3)
 
 ## Kääntäminen
 
