@@ -1,0 +1,1151 @@
+#include "PluginEditor.h"
+#include "BinaryData.h"
+#include "ui/Tooltip.h"
+#include <complex>
+
+using namespace pum;
+
+namespace ui
+{
+// ---------------------------------------------------------------------------
+// Teemat: tumma = rajat ja otsikot, keski = tekstit, kirkas = arvot
+static const Pal kThemes[] = {
+    { juce::Colour (0xff0b0906), juce::Colour (0xff6e4d1c), juce::Colour (0xffe0a040), juce::Colour (0xffffcf7a), juce::Colour() },  // meripihka (VT220)
+    { juce::Colour (0xff050a06), juce::Colour (0xff22603a), juce::Colour (0xff4fd36a), juce::Colour (0xffb4ffc0), juce::Colour() },  // vihreä fosfori
+    { juce::Colour (0xff0a0a0a), juce::Colour (0xff5a5a5a), juce::Colour (0xffc8c8c8), juce::Colour (0xffffffff), juce::Colour() },  // valkoinen
+    { juce::Colour (0xff2a2170), juce::Colour (0xff5b4fb8), juce::Colour (0xff9d93f0), juce::Colour (0xffd8d2ff), juce::Colour() },  // C64
+};
+static const char* kThemeNames[] = { "AMBER", "GREEN", "WHITE", "C64" };
+static int themeIdx = 0;
+const Pal& pal() { return kThemes[themeIdx]; }
+void setTheme (int t) { themeIdx = juce::jlimit (0, numThemes() - 1, t); }
+int numThemes() { return 4; }
+const char* themeName (int t) { return kThemeNames[juce::jlimit (0, 3, t)]; }
+
+static juce::Typeface::Ptr tfRegular()
+{
+    static auto t = juce::Typeface::createSystemTypefaceFor (BinaryData::IBMPlexMonoRegular_ttf, BinaryData::IBMPlexMonoRegular_ttfSize);
+    return t;
+}
+static juce::Typeface::Ptr tfMedium()
+{
+    static auto t = juce::Typeface::createSystemTypefaceFor (BinaryData::IBMPlexMonoMedium_ttf, BinaryData::IBMPlexMonoMedium_ttfSize);
+    return t;
+}
+static juce::Typeface::Ptr tfTitle()
+{
+    static auto t = juce::Typeface::createSystemTypefaceFor (BinaryData::VT323Regular_ttf, BinaryData::VT323Regular_ttfSize);
+    return t;
+}
+juce::Font mono (float h, bool medium) { return juce::Font (juce::FontOptions (medium ? tfMedium() : tfRegular()).withHeight (h)); }
+juce::Font title (float h) { return juce::Font (juce::FontOptions (tfTitle()).withHeight (h)); }
+
+static void header (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& t)
+{
+    g.setColour (pal().dim);
+    g.setFont (mono (13.0f, true));
+    g.drawText (t, r.removeFromLeft (r.getWidth()), juce::Justification::bottomLeft);
+}
+static void box (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (pal().dim); g.drawRect (r, 1.0f); }
+
+// ---------------------------------------------------------------------------
+juce::String formatValue (const Desc& d, float v)
+{
+    switch (d.unit)
+    {
+        case uMs:
+            if (v >= 1000.0f) return juce::String (v / 1000.0f, 2) + " s";
+            return (std::abs (v) < 10.0f ? juce::String (v, 1) : juce::String (juce::roundToInt (v))) + " ms";
+        case uHz:
+            if (v >= 10000.0f) return juce::String (v / 1000.0f, 1) + " kHz";
+            if (v >= 1000.0f) return juce::String (v / 1000.0f, 2) + " kHz";
+            return juce::String (juce::roundToInt (v)) + " Hz";
+        case uDb: return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB";
+        case uPct: return juce::String (juce::roundToInt (v * 100.0f)) + " %";
+        case uSemi: return (v > 0.005f ? "+" : "") + juce::String (v, 1) + " st";
+        case uOct: return (v > 0.005f ? "+" : "") + juce::String (v, 2) + " oct";
+        case uInt: return juce::String (juce::roundToInt (v));
+        case uRatio: return juce::String (v, 1);
+        case uChoice: return d.choices ? juce::String (d.choices[juce::jlimit (0, d.nChoices - 1, juce::roundToInt (v))]) : juce::String (juce::roundToInt (v));
+        default:
+            if (juce::String (d.name) == "PAN")
+                return std::abs (v) < 0.01f ? juce::String ("C") : (v < 0 ? "L" : "R") + juce::String (juce::roundToInt (std::abs (v) * 100.0f));
+            return juce::String (v, 2);
+    }
+}
+
+// ---------------------------------------------------------------------------
+BarRow::BarRow (Ctx& c, const Desc& d, std::function<float()> get, std::function<void (float)> set, int lockIndex)
+    : desc (d), ctx (c), getter (std::move (get)), setter (std::move (set)), lockIdx (lockIndex)
+{
+    juce::String tip = juce::String::fromUTF8 (d.help);
+    if (d.unit != uChoice)
+        tip << "\n\n" << juce::String::fromUTF8 ("Rumpualue: ") << formatValue (d, d.typLo) << " .. " << formatValue (d, d.typHi)
+            << "   (" << formatValue (d, d.lo) << " .. " << formatValue (d, d.hi) << ")";
+    tip << juce::String::fromUTF8 ("\nVeto = säätö, shift = hieno, tuplaklikkaus = oletus")
+        << (lockIdx >= 0 ? juce::String::fromUTF8 (", oikea klikkaus = lukitus (RAND ei muuta)") : juce::String());
+    setTooltip (tip);
+    setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+}
+
+void BarRow::paint (juce::Graphics& g)
+{
+    const auto& p = pal();
+    auto r = getLocalBounds().toFloat();
+    const float v = getter();
+    const float n = toNorm (desc, v);
+    const bool bip = desc.lo < 0 && desc.hi > 0 && desc.unit != uChoice;
+    const float z = bip ? toNorm (desc, 0.0f) : 0.0f;
+    const bool hot = isMouseOverOrDragging();
+    // palkki taustalla
+    if (desc.unit != uChoice)
+    {
+        const float x0 = r.getX() + r.getWidth() * std::min (z, n), x1 = r.getX() + r.getWidth() * std::max (z, n);
+        g.setColour (p.dim.withAlpha (hot ? 0.75f : 0.55f));
+        g.fillRect (juce::Rectangle<float> (x0, r.getY() + 1, std::max (1.0f, x1 - x0), r.getHeight() - 3));
+        // tyypillinen alue: ohut viiva alareunassa
+        const float a = r.getX() + r.getWidth() * toNorm (desc, desc.typLo), b = r.getX() + r.getWidth() * toNorm (desc, desc.typHi);
+        g.setColour (p.mid.withAlpha (0.5f));
+        g.fillRect (juce::Rectangle<float> (a, r.getBottom() - 2, std::max (1.0f, b - a), 1.0f));
+    }
+    else if (hot)
+    {
+        g.setColour (p.dim.withAlpha (0.4f));
+        g.fillRect (r.reduced (0, 1));
+    }
+    const bool locked = lockIdx >= 0 && ctx.locks[(size_t) lockIdx];
+    auto t = getLocalBounds().reduced (5, 0);
+    g.setFont (mono (13.5f));
+    g.setColour (p.mid);
+    if (locked) { g.setColour (p.bright); g.fillRect (t.getX() - 4, t.getCentreY() - 3, 3, 6); }
+    g.setColour (p.mid);
+    g.drawText (desc.name, t, juce::Justification::centredLeft, false);
+    g.setColour (p.bright);
+    g.setFont (mono (13.5f, true));
+    g.drawText (desc.unit == uChoice ? "< " + formatValue (desc, v) + " >" : formatValue (desc, v), t, juce::Justification::centredRight, false);
+}
+
+void BarRow::setNorm (float n) { setter (fromNorm (desc, n)); repaint(); }
+
+void BarRow::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu())
+    {
+        if (lockIdx >= 0) { ctx.locks[(size_t) lockIdx] = ! ctx.locks[(size_t) lockIdx]; repaint(); }
+        return;
+    }
+    dragging = false;
+    startNorm = toNorm (desc, getter());
+    if (desc.unit == uChoice)
+    {
+        juce::PopupMenu m;
+        const int cur = juce::roundToInt (getter());
+        for (int i = 0; i < desc.nChoices; ++i) m.addItem (i + 1, desc.choices[i], true, i == cur);
+        juce::Component::SafePointer<BarRow> sp (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()),
+                         [sp] (int r) { if (sp != nullptr && r > 0) { sp->setter ((float) (r - 1)); sp->repaint(); } });
+    }
+}
+void BarRow::mouseDrag (const juce::MouseEvent& e)
+{
+    if (desc.unit == uChoice || e.mods.isPopupMenu()) return;
+    dragging = true;
+    const float fine = e.mods.isShiftDown() ? 0.1f : 1.0f;
+    const float dn = ((float) e.getDistanceFromDragStartX() / (float) juce::jmax (60, getWidth()) - (float) e.getDistanceFromDragStartY() / 300.0f) * fine;
+    setNorm (startNorm + dn);
+}
+void BarRow::mouseUp (const juce::MouseEvent&) { dragging = false; }
+void BarRow::mouseDoubleClick (const juce::MouseEvent& e) { if (desc.unit != uChoice && ! e.mods.isPopupMenu()) { setter (desc.def); repaint(); } }
+void BarRow::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    const float dir = (w.deltaY != 0 ? w.deltaY : w.deltaX) * (w.isReversed ? -1.0f : 1.0f);
+    if (dir == 0) return;
+    if (desc.unit == uChoice || desc.unit == uInt)
+    {
+        const float v = juce::jlimit (desc.lo, desc.hi, std::round (getter()) + (dir > 0 ? 1.0f : -1.0f));
+        setter (v); repaint(); return;
+    }
+    setNorm (toNorm (desc, getter()) + dir * (e.mods.isShiftDown() ? 0.01f : 0.05f));
+}
+
+// ---------------------------------------------------------------------------
+juce::Rectangle<int> PadGrid::cell (int p) const
+{
+    const int w = (getWidth() - 3 * 4) / 4, h = (getHeight() - 3 * 4) / 4;
+    return { (p % 4) * (w + 4), (p / 4) * (h + 4), w, h };
+}
+void PadGrid::paint (juce::Graphics& g)
+{
+    const auto& c = pal();
+    for (int p = 0; p < kPads; ++p)
+    {
+        auto r = cell (p);
+        const bool sel = p == ctx.pad;
+        bool any = false;
+        for (int l = 0; l < kLayers; ++l) if ((int) ctx.proc.kit.pad[(size_t) p].layer[(size_t) l].v[iGen].load() != gOff) any = true;
+        const float f = flash[(size_t) p];
+        if (sel) { g.setColour (c.mid); g.fillRect (r); }
+        else if (f > 0.01f) { g.setColour (c.dim.withAlpha (0.4f + 0.6f * f)); g.fillRect (r); }
+        g.setColour (sel ? c.mid : c.dim);
+        g.drawRect (r, 1);
+        const bool lit = sel || f > 0.5f;
+        g.setColour (lit ? c.bg : (any ? c.mid : c.dim));
+        if (! sel && f > 0.5f) g.setColour (c.bright);
+        g.setFont (mono (15.0f, true));
+        g.drawText (categoryShort ((int) ctx.proc.kit.pad[(size_t) p].p[pCategory].load()), r.withTrimmedBottom (r.getHeight() / 2 - 4), juce::Justification::centredBottom);
+        g.setFont (mono (11.5f));
+        g.setColour (sel ? c.bg : (f > 0.5f ? c.bright : c.dim));
+        g.drawText (juce::String (p + 1).paddedLeft ('0', 2) + " " + ctx.proc.padNames[p].substring (0, 6), r.withTrimmedTop (r.getHeight() / 2 + 2).reduced (2, 0),
+                    juce::Justification::centredTop, false);
+    }
+}
+void PadGrid::mouseDown (const juce::MouseEvent& e)
+{
+    for (int p = 0; p < kPads; ++p)
+        if (cell (p).contains (e.getPosition()))
+        {
+            const bool changed = p != ctx.pad;
+            ctx.pad = p;
+            if (! e.mods.isShiftDown() && ! e.mods.isPopupMenu())
+            {
+                // velocity padin korkeudesta: yläreuna = 1.0, alareuna = 0.4
+                const auto r = cell (p);
+                const float vel = juce::jlimit (0.4f, 1.0f, 1.0f - 0.6f * (float) (e.y - r.getY()) / (float) r.getHeight());
+                ctx.proc.hitFromUi (p, vel);
+            }
+            if (changed && ctx.selectionChanged) ctx.selectionChanged();
+            repaint();
+            return;
+        }
+}
+
+// ---------------------------------------------------------------------------
+void LayerList::paint (juce::Graphics& g)
+{
+    const auto& c = pal();
+    const int h = getHeight() / kLayers;
+    for (int l = 0; l < kLayers; ++l)
+    {
+        auto r = juce::Rectangle<int> (0, l * h, getWidth(), h - 2);
+        auto& v = ctx.proc.kit.pad[(size_t) ctx.pad].layer[(size_t) l].v;
+        const int gen = (int) v[iGen].load();
+        const bool sel = l == ctx.layer, mute = v[iMute].load() > 0.5f;
+        if (sel) { g.setColour (c.mid); g.fillRect (r); }
+        g.setColour (sel ? c.bg : (gen != gOff ? c.mid : c.dim));
+        g.setFont (mono (14.0f, sel));
+        juce::String t = juce::String (l + 1) + " " + (gen == gOff ? juce::String ("---") : juce::String (genNames()[gen]));
+        if (gen != gOff) t << "  " << formatValue (*descFor (iLevel), v[iLevel].load());
+        g.drawText (t, r.reduced (6, 0), juce::Justification::centredLeft);
+        if (mute && gen != gOff) g.drawText ("MUTE", r.reduced (6, 0), juce::Justification::centredRight);
+    }
+}
+void LayerList::mouseDown (const juce::MouseEvent& e)
+{
+    const int l = juce::jlimit (0, kLayers - 1, e.y / juce::jmax (1, getHeight() / kLayers));
+    ctx.layer = l;
+    if (ctx.selectionChanged) ctx.selectionChanged();
+    repaint();
+    if (! e.mods.isPopupMenu()) return;
+    juce::PopupMenu m;
+    m.addItem (1, "Init clap"); m.addItem (2, "Copy layer"); m.addItem (3, "Paste layer", hasClip); m.addItem (4, "Clear (off)"); m.addItem (5, "Mute / unmute");
+    juce::Component::SafePointer<LayerList> sp (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [sp, l] (int r)
+    {
+        if (sp == nullptr || r == 0) return;
+        auto& cx = sp->ctx;
+        auto& ld = cx.proc.kit.pad[(size_t) cx.pad].layer[(size_t) l];
+        if (r == 1) writeLayer (ld, defaultLayer (gClap));
+        else if (r == 2) { readLayer (ld, sp->clip); sp->hasClip = true; }
+        else if (r == 3 && sp->hasClip) writeLayer (ld, sp->clip);
+        else if (r == 4) writeLayer (ld, emptyLayer());
+        else if (r == 5) ld.v[iMute].store (ld.v[iMute].load() > 0.5f ? 0.0f : 1.0f);
+        if (cx.dataChanged) cx.dataChanged();
+        if (cx.selectionChanged) cx.selectionChanged();
+        sp->repaint();
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Iskunäkymä: aaltomuoto, purskepylväät (vedettävät), hännän alku ja spektri
+void HitView::setPreview (std::vector<float> l, std::vector<float> r, int n, double fs)
+{
+    L = std::move (l); R = std::move (r); len = n; rate = fs;
+    float pk = 0; for (int i = 0; i < len; ++i) pk = std::max (pk, std::max (std::abs (L[(size_t) i]), std::abs (R[(size_t) i])));
+    peakDb = 20.0f * std::log10 (pk + 1e-9f);
+    // spektri: FFT (Hann-ikkuna) ja tehon keskiarvo logaritmisilla kaistoilla -> tasainen käyrä
+    spec.assign (120, -120.0f);
+    int N = 1;
+    while (N < std::min (len, 32768)) N <<= 1;
+    if (len > 64)
+    {
+        std::vector<std::complex<float>> x ((size_t) N);
+        for (int i = 0; i < N; ++i)
+        {
+            const float v = i < len ? 0.5f * (L[(size_t) i] + R[(size_t) i]) : 0.0f;
+            const float w = i < len ? 0.5f - 0.5f * std::cos (2.0f * (float) kPi * i / (float) std::max (1, len - 1)) : 0.0f;
+            x[(size_t) i] = { v * w, 0.0f };
+        }
+        for (int i = 1, j = 0; i < N; ++i)   // bittikääntö
+        {
+            int bit = N >> 1;
+            for (; j & bit; bit >>= 1) j ^= bit;
+            j ^= bit;
+            if (i < j) std::swap (x[(size_t) i], x[(size_t) j]);
+        }
+        for (int m = 2; m <= N; m <<= 1)
+        {
+            const std::complex<float> wm = std::polar (1.0f, -2.0f * (float) kPi / (float) m);
+            for (int k = 0; k < N; k += m)
+            {
+                std::complex<float> w (1.0f, 0.0f);
+                for (int j = 0; j < m / 2; ++j)
+                {
+                    const auto t = w * x[(size_t) (k + j + m / 2)], u = x[(size_t) (k + j)];
+                    x[(size_t) (k + j)] = u + t; x[(size_t) (k + j + m / 2)] = u - t;
+                    w *= wm;
+                }
+            }
+        }
+        const double binHz = rate / N;
+        std::vector<float> raw (120, -120.0f);
+        for (int b = 0; b < 120; ++b)
+        {
+            const double f0 = 40.0 * std::pow (500.0, b / 120.0), f1 = 40.0 * std::pow (500.0, (b + 1) / 120.0);
+            int k0 = (int) (f0 / binHz), k1 = std::max (k0 + 1, (int) (f1 / binHz));
+            k1 = std::min (k1, N / 2);
+            double pw = 0; int cnt = 0;
+            for (int k = k0; k < k1; ++k) { pw += std::norm (x[(size_t) k]); ++cnt; }
+            if (cnt > 0) raw[(size_t) b] = (float) (10.0 * std::log10 (pw / cnt + 1e-14));
+        }
+        for (int b = 0; b < 120; ++b)
+        {
+            float acc = 0; int n = 0;
+            for (int k = b - 1; k <= b + 1; ++k) if (k >= 0 && k < 120) { acc += raw[(size_t) k]; ++n; }
+            spec[(size_t) b] = acc / (float) n;
+        }
+    }
+    repaint();
+}
+juce::Rectangle<float> HitView::waveArea() const { return getLocalBounds().toFloat().withTrimmedTop (22).withTrimmedBottom (getHeight() * 0.3f).withTrimmedLeft (10).withTrimmedRight (2); }
+juce::Rectangle<float> HitView::specArea() const { auto r = getLocalBounds().toFloat(); return r.withTrimmedTop (r.getHeight() * 0.7f + 4).withTrimmedBottom (14).withTrimmedLeft (10).withTrimmedRight (2); }
+float HitView::viewMs() const
+{
+    auto s = const_cast<HitView*> (this)->ctx.snap();
+    EnvTable bt; bt.build (envFrom (s, eBurst));
+    const auto sc = computeSchedule (s, bt, nullptr);
+    float end = 0;
+    for (int b = 0; b < sc.n; ++b) end = std::max (end, sc.t[b] + sc.len[b]);
+    if (! full) return juce::jlimit (40.0f, 400.0f, end * 1.5f + 30.0f);   // purskeet lähikuvana
+    end = std::max (end, (float) (len * 1000.0 / rate));
+    return juce::jlimit (60.0f, 2500.0f, end * 1.1f);
+}
+void HitView::layoutBars (std::vector<Bar>& out, Schedule& sc) const
+{
+    auto s = const_cast<HitView*> (this)->ctx.snap();
+    EnvTable bt; bt.build (envFrom (s, eBurst));
+    sc = computeSchedule (s, bt, nullptr);
+    const auto a = waveArea();
+    const float vm = viewMs();
+    out.clear();
+    for (int b = 0; b < sc.n; ++b)
+    {
+        const float x = a.getX() + a.getWidth() * sc.t[b] / vm;
+        out.push_back ({ x, a.getBottom() - a.getHeight() * 0.48f * sc.lvl[b], a.getBottom() });
+    }
+}
+void HitView::paint (juce::Graphics& g)
+{
+    const auto& c = pal();
+    const bool crt = ctx.proc.crtOn();
+    auto all = getLocalBounds().toFloat();
+    box (g, all);
+    const auto a = waveArea();
+    const float vm = viewMs();
+    // ruudukko
+    const float gridMs = vm > 1200 ? 200 : vm > 500 ? 100 : vm > 200 ? 50 : vm > 80 ? 20 : 10;
+    g.setFont (mono (11.5f));
+    for (float ms = 0; ms <= vm; ms += gridMs)
+    {
+        const float x = a.getX() + a.getWidth() * ms / vm;
+        g.setColour (c.dim.withAlpha (0.35f)); g.drawVerticalLine ((int) x, a.getY(), a.getBottom());
+        g.setColour (c.dim); g.drawText (juce::String ((int) ms), (int) x + 2, (int) a.getY() - 1, 50, 12, juce::Justification::left);
+    }
+    g.setColour (c.dim.withAlpha (0.5f)); g.drawHorizontalLine ((int) a.getCentreY(), a.getX(), a.getRight());
+    // otsikko
+    g.setColour (c.mid); g.setFont (mono (13.0f, true));
+    g.drawText ("HIT", 6, 3, 40, 16, juce::Justification::left);
+    g.setColour (c.bright);
+    g.drawText (juce::String (juce::roundToInt (len * 1000.0 / rate)) + " ms   peak " + juce::String (peakDb, 1) + " dB", 46, 3, 300, 16, juce::Justification::left);
+    // zoom: purskeet / koko isku
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto zr = zoomTab (i);
+        if ((i == 1) == full) { g.setColour (c.mid); g.fillRect (zr); g.setColour (c.bg); }
+        else { g.setColour (c.dim); g.drawRect (zr, 1); g.setColour (c.mid); }
+        g.setFont (mono (11.5f, true));
+        g.drawText (i == 0 ? "BURSTS" : "FULL", zr, juce::Justification::centred);
+    }
+    g.setColour (c.dim); g.setFont (mono (11.5f));
+    g.drawText ("drag bars: time / level", getWidth() - 330, 3, 180, 16, juce::Justification::right);
+
+    // aaltomuoto (min/max pikselisarakkeittain)
+    if (len > 1)
+    {
+        juce::Path p;
+        const int W = (int) a.getWidth();
+        std::vector<float> mx ((size_t) W), mn ((size_t) W);
+        for (int x = 0; x < W; ++x)
+        {
+            const int i0 = (int) ((double) x / W * vm * 0.001 * rate), i1 = (int) ((double) (x + 1) / W * vm * 0.001 * rate);
+            float hi = 0, lo = 0;
+            for (int i = i0; i < std::min (i1 + 1, len); ++i) { const float v = 0.5f * (L[(size_t) i] + R[(size_t) i]); hi = std::max (hi, v); lo = std::min (lo, v); }
+            mx[(size_t) x] = hi; mn[(size_t) x] = lo;
+        }
+        const float half = a.getHeight() * 0.5f, cy = a.getCentreY();
+        p.startNewSubPath (a.getX(), cy);
+        for (int x = 0; x < W; ++x) p.lineTo (a.getX() + x, cy - half * std::min (1.0f, mx[(size_t) x]));
+        for (int x = W - 1; x >= 0; --x) p.lineTo (a.getX() + x, cy - half * std::max (-1.0f, mn[(size_t) x]));
+        p.closeSubPath();
+        g.setColour (c.mid.withAlpha (0.28f)); g.fillPath (p);
+        if (crt) { g.setColour (c.mid.withAlpha (0.18f)); g.strokePath (p, juce::PathStrokeType (3.0f)); }
+        g.setColour (c.mid); g.strokePath (p, juce::PathStrokeType (1.0f));
+    }
+
+    // purskepylväät + häntä + swell
+    std::vector<Bar> bars; Schedule sc;
+    layoutBars (bars, sc);
+    if (sc.swellLen > 0)
+    {
+        const float x0 = a.getX() + a.getWidth() * sc.swellStart / vm, x1 = a.getX() + a.getWidth() * sc.t0 / vm;
+        g.setColour (c.dim.withAlpha (0.25f)); g.fillRect (juce::Rectangle<float> (x0, a.getY(), x1 - x0, a.getHeight()));
+        g.setColour (c.dim); g.drawText ("SWELL", (int) x0 + 2, (int) a.getBottom() - 14, 60, 12, juce::Justification::left);
+    }
+    if (sc.tailLen > 0)
+    {
+        const float x = a.getX() + a.getWidth() * sc.tailStart / vm, x2 = a.getX() + a.getWidth() * (sc.tailStart + sc.tailLen) / vm;
+        g.setColour (c.dim);
+        const float dash[] = { 3.0f, 3.0f };
+        g.drawDashedLine ({ x, a.getY() + 12, x, a.getBottom() }, dash, 2, 1.0f);
+        g.drawLine (x, a.getBottom() - 3, std::min (x2, a.getRight()), a.getBottom() - 3, 1.0f);
+        g.drawText ("TAIL", (int) x + 3, (int) a.getY() + 12, 40, 12, juce::Justification::left);
+    }
+    for (int b = 0; b < (int) bars.size(); ++b)
+    {
+        const auto& br = bars[(size_t) b];
+        const bool hot = b == hoverBar || b == dragBar;
+        g.setColour (hot ? c.bright : c.mid);
+        g.drawLine (br.x, br.top, br.x, br.bottom, hot ? 2.0f : 1.5f);
+        g.fillRect (juce::Rectangle<float> (br.x - 4, br.top - 4, 8, 8));
+        g.setColour (c.bg); g.setFont (mono (9.5f, true));
+        g.drawText (juce::String (b + 1), juce::Rectangle<float> (br.x - 4, br.top - 4, 8, 8), juce::Justification::centred);
+    }
+
+    // spektri
+    const auto s = specArea();
+    g.setColour (c.dim.withAlpha (0.5f)); g.drawHorizontalLine ((int) s.getY() - 2, s.getX(), s.getRight());
+    g.setFont (mono (11.0f)); g.setColour (c.dim);
+    for (float f : { 100.0f, 1000.0f, 10000.0f })
+    {
+        const float x = s.getX() + s.getWidth() * std::log (f / 40.0f) / std::log (500.0f);
+        g.drawVerticalLine ((int) x, s.getY(), s.getBottom());
+        g.drawText (f >= 1000 ? juce::String ((int) (f / 1000)) + "k" : juce::String ((int) f), (int) x + 2, (int) s.getBottom(), 30, 12, juce::Justification::left);
+    }
+    g.drawText ("SPECTRUM", (int) s.getRight() - 70, (int) s.getBottom(), 70, 12, juce::Justification::right);
+    if (! spec.empty())
+    {
+        float top = -200; for (float v : spec) top = std::max (top, v);
+        juce::Path p;
+        for (int b = 0; b < (int) spec.size(); ++b)
+        {
+            const float x = s.getX() + s.getWidth() * b / 119.0f;
+            const float y = s.getBottom() - s.getHeight() * juce::jlimit (0.0f, 1.0f, (spec[(size_t) b] - (top - 60.0f)) / 60.0f);
+            if (b == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
+        }
+        if (crt) { g.setColour (c.mid.withAlpha (0.2f)); g.strokePath (p, juce::PathStrokeType (3.0f)); }
+        g.setColour (c.mid); g.strokePath (p, juce::PathStrokeType (1.2f));
+    }
+    if (crt)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.10f));
+        for (int y = 1; y < getHeight(); y += 3) g.drawHorizontalLine (y, 1.0f, (float) getWidth() - 1);
+    }
+}
+void HitView::mouseMove (const juce::MouseEvent& e)
+{
+    std::vector<Bar> bars; Schedule sc; layoutBars (bars, sc);
+    int h = -1;
+    for (int b = 0; b < (int) bars.size(); ++b)
+        if (std::abs (e.position.x - bars[(size_t) b].x) < 7 && e.position.y >= bars[(size_t) b].top - 8 && e.position.y <= bars[(size_t) b].bottom) h = b;
+    if (h != hoverBar) { hoverBar = h; repaint(); }
+    setMouseCursor (h >= 0 ? juce::MouseCursor::DraggingHandCursor : juce::MouseCursor::NormalCursor);
+}
+void HitView::mouseDown (const juce::MouseEvent& e)
+{
+    for (int i = 0; i < 2; ++i) if (zoomTab (i).contains (e.getPosition())) { full = i == 1; repaint(); return; }
+    mouseMove (e);
+    dragBar = hoverBar;
+    if (dragBar >= 0) { dragT0 = ctx.get (iBarT + dragBar); dragL0 = ctx.get (iBarL + dragBar); }
+    else if (! e.mods.isPopupMenu()) ctx.proc.hitFromUi (ctx.pad, ctx.proc.lastVel[(size_t) ctx.pad].load());   // klikkaus tyhjään = soita
+}
+void HitView::mouseDrag (const juce::MouseEvent& e)
+{
+    if (dragBar < 0) return;
+    const float fine = e.mods.isShiftDown() ? 0.2f : 1.0f;
+    const float dms = (float) e.getDistanceFromDragStartX() / waveArea().getWidth() * viewMs() * fine;
+    const float dl = -(float) e.getDistanceFromDragStartY() / (waveArea().getHeight() * 0.48f) * fine;
+    ctx.set (iBarT + dragBar, juce::jlimit (-30.0f, 30.0f, dragT0 + dms));
+    ctx.set (iBarL + dragBar, juce::jlimit (0.0f, 2.0f, dragL0 + dl));
+    repaint();
+}
+void HitView::mouseDoubleClick (const juce::MouseEvent&)
+{
+    if (hoverBar < 0) return;
+    ctx.set (iBarT + hoverBar, 0.0f); ctx.set (iBarL + hoverBar, 1.0f); repaint();
+}
+
+// ---------------------------------------------------------------------------
+// Piirrettävä verho: klikkaus lisää pisteen, veto siirtää, tuplaklikkaus poistaa, alt-veto = käyrä
+juce::Rectangle<int> EnvEditor::tab (int i) const { return { 6 + i * 76, 3, 72, 18 }; }
+juce::Rectangle<float> EnvEditor::plot() const { return getLocalBounds().toFloat().withTrimmedTop (30).withTrimmedBottom (20).reduced (10, 4); }
+EnvPts EnvEditor::read() { return envFrom (ctx.snap(), env); }
+void EnvEditor::write (const EnvPts& e)
+{
+    auto s = ctx.snap();
+    envTo (s, env, e);
+    const int b = envIdx (env);
+    for (int i = b; i < b + kEnvStride; ++i) ctx.at (i).store (s[(size_t) i]);
+    if (ctx.dataChanged) ctx.dataChanged();
+    repaint();
+}
+int EnvEditor::hitPoint (juce::Point<float> p, const EnvPts& e) const
+{
+    const auto r = plot();
+    for (int i = 0; i < e.n; ++i)
+        if (juce::Point<float> (r.getX() + r.getWidth() * e.t[i], r.getBottom() - r.getHeight() * e.v[i]).getDistanceFrom (p) < 8.0f) return i;
+    return -1;
+}
+void EnvEditor::paint (juce::Graphics& g)
+{
+    const auto& c = pal();
+    box (g, getLocalBounds().toFloat());
+    static const char* names[] = { "BURST", "TAIL", "FILTER" };
+    for (int i = 0; i < 3; ++i)
+    {
+        const auto t = tab (i);
+        if (i == env) { g.setColour (c.mid); g.fillRect (t); g.setColour (c.bg); }
+        else { g.setColour (c.dim); g.drawRect (t, 1); g.setColour (c.mid); }
+        g.setFont (mono (13.0f, true));
+        g.drawText (names[i], t, juce::Justification::centred);
+    }
+    const int lenIdx = env == eBurst ? iBurstLen : env == eTail ? iTailLen : iFenvTime;
+    const float lenMs = ctx.get (lenIdx);
+    g.setColour (c.bright); g.setFont (mono (13.0f));
+    g.drawText ("LEN " + formatValue (*descFor (lenIdx), lenMs), getWidth() - 120, 3, 114, 18, juce::Justification::right);
+
+    const auto r = plot();
+    g.setColour (c.dim.withAlpha (0.35f));
+    for (int i = 1; i < 4; ++i) g.drawHorizontalLine ((int) (r.getY() + r.getHeight() * i / 4), r.getX(), r.getRight());
+    for (int i = 1; i < 8; ++i) g.drawVerticalLine ((int) (r.getX() + r.getWidth() * i / 8), r.getY(), r.getBottom());
+    g.setColour (c.dim); g.drawRect (r, 1.0f);
+    const auto e = read();
+    juce::Path p;
+    for (int i = 0; i <= 240; ++i)
+    {
+        const float x = i / 240.0f;
+        const auto pt = juce::Point<float> (r.getX() + r.getWidth() * x, r.getBottom() - r.getHeight() * evalEnv (e, x));
+        if (i == 0) p.startNewSubPath (pt); else p.lineTo (pt);
+    }
+    if (ctx.proc.crtOn()) { g.setColour (c.mid.withAlpha (0.2f)); g.strokePath (p, juce::PathStrokeType (3.5f)); }
+    g.setColour (c.mid); g.strokePath (p, juce::PathStrokeType (1.5f));
+    for (int i = 0; i < e.n; ++i)
+    {
+        const auto pt = juce::Point<float> (r.getX() + r.getWidth() * e.t[i], r.getBottom() - r.getHeight() * e.v[i]);
+        g.setColour (i == hover || i == drag ? c.bright : c.mid);
+        g.fillRect (juce::Rectangle<float> (7, 7).withCentre (pt));
+    }
+    g.setColour (c.dim); g.setFont (mono (11.0f));
+    g.drawText ("click add  drag move  dbl-click del  alt-drag curve", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
+}
+void EnvEditor::mouseMove (const juce::MouseEvent& e)
+{
+    const int h = hitPoint (e.position, read());
+    if (h != hover) { hover = h; repaint(); }
+}
+void EnvEditor::mouseDown (const juce::MouseEvent& e)
+{
+    for (int i = 0; i < 3; ++i) if (tab (i).contains (e.getPosition())) { env = i; repaint(); return; }
+    auto pts = read();
+    drag = hitPoint (e.position, pts);
+    const auto r = plot();
+    if (drag < 0 && r.contains (e.position) && pts.n < kEnvPoints)
+    {
+        // uusi piste oikeaan kohtaan aikajärjestyksessä
+        const float t = juce::jlimit (0.0f, 1.0f, (e.position.x - r.getX()) / r.getWidth());
+        const float v = juce::jlimit (0.0f, 1.0f, (r.getBottom() - e.position.y) / r.getHeight());
+        int at = 1; while (at < pts.n && pts.t[at] < t) ++at;
+        for (int i = pts.n; i > at; --i) { pts.t[i] = pts.t[i - 1]; pts.v[i] = pts.v[i - 1]; pts.c[i] = pts.c[i - 1]; }
+        pts.t[at] = t; pts.v[at] = v; pts.c[at] = 0; ++pts.n;
+        write (pts);
+        drag = at;
+    }
+    if (drag >= 0) c0 = pts.c[drag];
+}
+void EnvEditor::mouseDrag (const juce::MouseEvent& e)
+{
+    if (drag < 0) return;
+    auto pts = read();
+    if (drag >= pts.n) return;
+    const auto r = plot();
+    if (e.mods.isAltDown() || e.mods.isCommandDown())
+    {
+        if (drag > 0) pts.c[drag] = juce::jlimit (-1.0f, 1.0f, c0 - (float) e.getDistanceFromDragStartY() / 120.0f);
+    }
+    else
+    {
+        float t = juce::jlimit (0.0f, 1.0f, (e.position.x - r.getX()) / r.getWidth());
+        if (drag == 0) t = 0.0f;
+        else if (drag == pts.n - 1) t = 1.0f;
+        else t = juce::jlimit (pts.t[drag - 1], pts.t[drag + 1], t);
+        pts.t[drag] = t;
+        pts.v[drag] = juce::jlimit (0.0f, 1.0f, (r.getBottom() - e.position.y) / r.getHeight());
+    }
+    write (pts);
+}
+void EnvEditor::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    auto pts = read();
+    const int i = hitPoint (e.position, pts);
+    if (i <= 0 || i >= pts.n - 1) return;
+    for (int k = i; k < pts.n - 1; ++k) { pts.t[k] = pts.t[k + 1]; pts.v[k] = pts.v[k + 1]; pts.c[k] = pts.c[k + 1]; }
+    --pts.n; drag = -1;
+    write (pts);
+}
+
+// ---------------------------------------------------------------------------
+// Sekvensseri: klikkaus = isku päälle/pois, oikea klikkaus tai shift = aksentti
+void SeqView::paint (juce::Graphics& g)
+{
+    const auto& c = pal();
+    const auto gr = grid();
+    const float cw = gr.getWidth() / (float) kSteps, ch = gr.getHeight() / (float) kPads;
+    g.setFont (mono (13.0f));
+    for (int s = 0; s < kSteps; ++s)
+    {
+        const float x = gr.getX() + s * cw;
+        if (s == step) { g.setColour (c.dim.withAlpha (0.5f)); g.fillRect (juce::Rectangle<float> (x, (float) gr.getY(), cw, (float) gr.getHeight())); }
+        g.setColour (s % 4 == 0 ? c.mid : c.dim);
+        g.drawText (juce::String (s + 1), juce::Rectangle<float> (x, (float) gr.getY() - 16, cw, 14), juce::Justification::centred);
+    }
+    for (int p = 0; p < kPads; ++p)
+    {
+        const float y = gr.getY() + p * ch;
+        g.setColour (p == ctx.pad ? c.bright : c.mid);
+        g.drawText (juce::String (p + 1).paddedLeft ('0', 2) + " " + categoryShort ((int) ctx.proc.kit.pad[(size_t) p].p[pCategory].load()) + " "
+                        + ctx.proc.padNames[p].substring (0, 8),
+                    juce::Rectangle<float> (4, y, (float) gr.getX() - 8, ch), juce::Justification::centredLeft);
+        for (int s = 0; s < kSteps; ++s)
+        {
+            const auto r = juce::Rectangle<float> (gr.getX() + s * cw, y, cw, ch).reduced (2.0f);
+            const int v = ctx.proc.kit.seq[(size_t) p][(size_t) s].load();
+            if (v == 2) { g.setColour (c.bright); g.fillRect (r); }
+            else if (v == 1) { g.setColour (c.mid); g.fillRect (r.reduced (r.getWidth() * 0.15f, r.getHeight() * 0.15f)); }
+            else { g.setColour (s % 4 == 0 ? c.dim : c.dim.withAlpha (0.55f)); g.fillRect (r.withSizeKeepingCentre (3, 3)); }
+        }
+    }
+}
+void SeqView::mouseDown (const juce::MouseEvent& e)
+{
+    const auto gr = grid();
+    if (! gr.contains (e.getPosition())) return;
+    const int s = (int) ((e.x - gr.getX()) / (gr.getWidth() / (float) kSteps));
+    const int p = (int) ((e.y - gr.getY()) / (gr.getHeight() / (float) kPads));
+    if (! juce::isPositiveAndBelow (s, kSteps) || ! juce::isPositiveAndBelow (p, kPads)) return;
+    auto& cell = ctx.proc.kit.seq[(size_t) p][(size_t) s];
+    const int v = cell.load();
+    if (e.mods.isPopupMenu() || e.mods.isShiftDown()) cell.store ((uint8_t) (v == 2 ? 1 : 2));
+    else cell.store ((uint8_t) (v == 0 ? 1 : 0));
+    repaint();
+}
+
+// ---------------------------------------------------------------------------
+void TextPanel::paint (juce::Graphics& g)
+{
+    const auto& c = pal();
+    box (g, getLocalBounds().toFloat());
+    g.setFont (mono (14.0f));
+    int y = 12;
+    for (auto& l : lines)
+    {
+        g.setColour (l.startsWith ("#") ? c.bright : c.mid);
+        g.drawText (l.startsWith ("#") ? l.substring (1) : l, 16, y, getWidth() - 32, 18, juce::Justification::left);
+        y += l.startsWith ("#") ? 22 : 18;
+    }
+}
+
+void SetupPanel::paint (juce::Graphics& g)
+{
+    const auto& c = pal();
+    box (g, getLocalBounds().toFloat());
+    g.setColour (c.bright); g.setFont (mono (15.0f, true));
+    g.drawText ("SETUP", 20, 14, 200, 20, juce::Justification::left);
+    auto& pr = ctx.proc;
+    const juce::String items[] = {
+        "OUTPUT FOLDER   " + pr.outputFolder().getFullPathName(),
+        "                [ CHANGE ]   [ OPEN ]",
+        juce::String ("NORMALIZE       ") + (pr.normalizeOn() ? "ON  (-0.3 dBFS)" : "OFF"),
+        juce::String ("THEME           ") + themeName (pr.theme()),
+        juce::String ("CRT GLOW        ") + (pr.crtOn() ? "ON" : "OFF"),
+        "FORMAT          WAV 24-bit, " + juce::String (juce::roundToInt (pr.currentSampleRate())) + " Hz, stereo",
+    };
+    g.setFont (mono (14.5f));
+    for (int i = 0; i < 6; ++i)
+    {
+        const auto r = row (i);
+        if (r.contains (getMouseXYRelative()) && i >= 1 && i <= 4) { g.setColour (c.dim.withAlpha (0.4f)); g.fillRect (r); }
+        g.setColour (i == 0 ? c.bright : c.mid);
+        g.drawText (items[i], r.reduced (6, 0), juce::Justification::centredLeft, true);
+    }
+    g.setColour (c.dim); g.setFont (mono (12.5f));
+    g.drawText (juce::String::fromUTF8 ("Tallennus: F10 = kuultu isku, F3 = kahdeksan variaatiota. Numerointi jatkuu kansion suurimmasta."),
+                20, getHeight() - 30, getWidth() - 40, 18, juce::Justification::left);
+}
+void SetupPanel::mouseDown (const juce::MouseEvent& e)
+{
+    auto& pr = ctx.proc;
+    if (row (1).contains (e.getPosition()))
+    {
+        if (e.x < row (1).getX() + 330)
+        {
+            chooser = std::make_unique<juce::FileChooser> ("Output folder", pr.outputFolder());
+            juce::Component::SafePointer<SetupPanel> sp (this);
+            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [sp] (const juce::FileChooser& fc)
+            {
+                if (sp == nullptr) return;
+                const auto f = fc.getResult();
+                if (f.isDirectory()) { sp->ctx.proc.setOutputFolder (f); if (sp->ctx.selectionChanged) sp->ctx.selectionChanged(); }
+                sp->repaint();
+            });
+        }
+        else
+        {
+            pr.outputFolder().createDirectory();
+            pr.outputFolder().startAsProcess();
+        }
+    }
+    else if (row (2).contains (e.getPosition())) pr.setSetting ("normalize", ! pr.normalizeOn());
+    else if (row (3).contains (e.getPosition())) { pr.setSetting ("theme", (pr.theme() + 1) % numThemes()); if (themeChanged) themeChanged(); }
+    else if (row (4).contains (e.getPosition())) { pr.setSetting ("crt", ! pr.crtOn()); if (themeChanged) themeChanged(); }
+    repaint();
+}
+
+// ---------------------------------------------------------------------------
+static const char* kFNames[] = { "", "HELP", "RAND", "VAR x8", "LOCK", "SEQ", "COPY", "PASTE", "INIT", "PLAY", "SAVE WAV", "SETUP" };
+juce::Rectangle<int> FKeyBar::key (int k) const { const int w = getWidth() / 11; return { (k - 1) * w, 0, w - 4, getHeight() }; }
+void FKeyBar::paint (juce::Graphics& g)
+{
+    const auto& c = pal();
+    for (int k = 1; k <= 11; ++k)
+    {
+        auto r = key (k);
+        const bool hot = r.contains (getMouseXYRelative()) && isMouseOver();
+        auto kr = r.removeFromLeft (32).reduced (0, 3);
+        g.setColour (lit[(size_t) k] ? c.bright : c.dim); g.fillRect (kr);
+        g.setColour (c.bg); g.setFont (mono (13.0f, true));
+        g.drawText ("F" + juce::String (k), kr, juce::Justification::centred);
+        g.setColour (hot || lit[(size_t) k] ? c.bright : c.mid); g.setFont (mono (13.5f));
+        g.drawText (kFNames[k], r.withTrimmedLeft (5), juce::Justification::centredLeft);
+    }
+}
+void FKeyBar::mouseDown (const juce::MouseEvent& e)
+{
+    for (int k = 1; k <= 11; ++k) if (key (k).contains (e.getPosition())) { if (onKey) onKey (k); return; }
+}
+
+// ---------------------------------------------------------------------------
+Look::Look() { refresh(); }
+void Look::refresh()
+{
+    const auto& c = pal();
+    setColour (juce::TooltipWindow::backgroundColourId, c.bg.brighter (0.06f));
+    setColour (juce::TooltipWindow::outlineColourId, c.mid);
+    setColour (juce::TooltipWindow::textColourId, c.bright);
+    setColour (juce::PopupMenu::backgroundColourId, c.bg);
+    setColour (juce::PopupMenu::textColourId, c.mid);
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, c.mid);
+    setColour (juce::PopupMenu::highlightedTextColourId, c.bg);
+    setColour (juce::TextEditor::backgroundColourId, c.bg);
+    setColour (juce::TextEditor::textColourId, c.bright);
+    setColour (juce::TextEditor::outlineColourId, c.dim);
+    setColour (juce::TextEditor::focusedOutlineColourId, c.mid);
+    setColour (juce::TextEditor::highlightColourId, c.dim);
+    setColour (juce::CaretComponent::caretColourId, c.bright);
+    setColour (juce::ResizableWindow::backgroundColourId, c.bg);
+    setColour (juce::DocumentWindow::textColourId, c.mid);
+    setColour (juce::TextButton::buttonColourId, c.bg);
+    setColour (juce::TextButton::textColourOffId, c.mid);
+    setColour (juce::ComboBox::backgroundColourId, c.bg);
+    setColour (juce::ComboBox::textColourId, c.mid);
+    setColour (juce::ComboBox::outlineColourId, c.dim);
+    setColour (juce::ListBox::backgroundColourId, c.bg);
+    setColour (juce::ListBox::textColourId, c.mid);
+    setColour (juce::Label::textColourId, c.mid);
+    setColour (juce::ScrollBar::thumbColourId, c.dim);
+    getCurrentColourScheme().setUIColour (juce::LookAndFeel_V4::ColourScheme::windowBackground, c.bg);
+    getCurrentColourScheme().setUIColour (juce::LookAndFeel_V4::ColourScheme::widgetBackground, c.bg);
+    getCurrentColourScheme().setUIColour (juce::LookAndFeel_V4::ColourScheme::menuBackground, c.bg);
+    getCurrentColourScheme().setUIColour (juce::LookAndFeel_V4::ColourScheme::defaultText, c.mid);
+    getCurrentColourScheme().setUIColour (juce::LookAndFeel_V4::ColourScheme::highlightedFill, c.mid);
+    getCurrentColourScheme().setUIColour (juce::LookAndFeel_V4::ColourScheme::outline, c.dim);
+}
+juce::Typeface::Ptr Look::getTypefaceForFont (const juce::Font& f)
+{
+    if (f.getTypefaceName() == juce::Font::getDefaultSansSerifFontName() || f.getTypefaceName() == juce::Font::getDefaultMonospacedFontName())
+        return f.isBold() ? tfMedium() : tfRegular();
+    return LookAndFeel_V4::getTypefaceForFont (f);
+}
+juce::Rectangle<int> Look::getTooltipBounds (const juce::String& t, juce::Point<int> p, juce::Rectangle<int> a) { return kh::ui::tooltipBounds (t, p, a); }
+void Look::drawTooltip (juce::Graphics& g, const juce::String& t, int w, int h) { kh::ui::drawTooltip (*this, g, t, w, h); }
+void Look::drawPopupMenuBackground (juce::Graphics& g, int w, int h)
+{
+    g.fillAll (pal().bg);
+    g.setColour (pal().mid); g.drawRect (0, 0, w, h, 1);
+}
+} // namespace ui
+
+// ===========================================================================
+PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ctx { p }
+{
+    ui::setTheme (proc.theme());
+    look.refresh();
+    setLookAndFeel (&look);
+
+    ctx.dataChanged = [this] { dirty = true; lastChange = juce::Time::getMillisecondCounter(); };
+    ctx.selectionChanged = [this] { refreshAll(); };
+    ctx.status = [this] (const juce::String& s) { statusText = s; statusTime = juce::Time::getMillisecondCounter(); repaint (0, 0, getWidth(), 46); };
+
+    for (auto* c : std::initializer_list<juce::Component*> { &pads, &layers, &hit, &envEd, &seq, &help, &setup, &fbar })
+        addAndMakeVisible (c);
+    fbar.onKey = [this] (int k) { fkey (k); };
+    setup.themeChanged = [this] { ui::setTheme (proc.theme()); look.refresh(); padName.applyColourToAllText (ui::pal().bright); refreshAll(); repaint(); };
+
+    padName.setFont (ui::mono (14.5f));
+    padName.setJustification (juce::Justification::centredLeft);
+    padName.setInputRestrictions (16);
+    padName.setTooltip (juce::String::fromUTF8 ("Padin nimi (näkyy ruudukossa ja sekvensserissä)."));
+    padName.onTextChange = [this] { proc.padNames.set (ctx.pad, padName.getText().toUpperCase()); pads.repaint(); };
+    addAndMakeVisible (padName);
+
+    help.lines = {
+        "#PUM - drum synth for sound design",
+        juce::String::fromUTF8 ("PADS: klikkaa = soita (ylä = kova, ala = hiljainen). Shift-klikkaus = valitse ilman ääntä. MIDI C1-D#2."),
+        juce::String::fromUTF8 ("LAYERS: 1-4 kerrosta padissa. Oikea klikkaus: init, kopioi, liitä, tyhjennä, mute."),
+        juce::String::fromUTF8 ("PALKIT: veto vaaka tai pysty, shift = hieno, tuplaklikkaus = oletus, rulla."),
+        juce::String::fromUTF8 ("         Alareunan viiva = rumpualue. Oikea klikkaus tai F4 hiiren alla = lukitus."),
+        juce::String::fromUTF8 ("HIT: purskepylväät vedettävissä (aika ja taso), tuplaklikkaus palauttaa. Klikkaus tyhjään = soita."),
+        juce::String::fromUTF8 ("VERHOT: BURST = yhden purskeen muoto, TAIL = hännän muoto, FILTER = suotimen liike."),
+        "#KEYS",
+        juce::String::fromUTF8 ("F2 RAND     satunnaistaa kerroksen rumpualueen sisällä (lukitut pysyvät)"),
+        juce::String::fromUTF8 ("F3 VAR x8   kahdeksan pientä muunnelmaa suoraan WAVeiksi"),
+        juce::String::fromUTF8 ("F5 SEQ      sekvensseri: klikkaus = isku, oikea klikkaus / shift = aksentti; F9 = play"),
+        juce::String::fromUTF8 ("F6/F7       kopioi / liitä koko padi"),
+        juce::String::fromUTF8 ("F8 INIT     lähtöpisteet: 808, 909, LINN, CROWD, CHIP NES, TECHNO METAL, TRAP STACK, GOA"),
+        juce::String::fromUTF8 ("F10 SAVE    tallentaa juuri kuullun iskun: <kansio>/<kategoria><nnn>.wav, ei dialogeja"),
+        juce::String::fromUTF8 ("F11 SETUP   tallennuskansio, normalisointi, teema"),
+        juce::String::fromUTF8 ("SPACE       soita valittu padi"),
+    };
+
+    buildRows();
+    showMode (0);
+    setWantsKeyboardFocus (true);
+    setSize (1240, 806);
+    refreshAll();
+    startTimerHz (30);
+}
+
+PumEditor::~PumEditor()
+{
+    setLookAndFeel (nullptr);
+}
+
+void PumEditor::buildRows()
+{
+    // kerroksen parametrit osioittain viiteen sarakkeeseen
+    static const std::vector<std::vector<juce::String>> cols = {
+        { "LAYER", "NOISE" }, { "CLAPPERS", "BURSTS" }, { "FILTER" }, { "TAIL" }, { "COLOUR", "LIFE" } };
+    const int x0 = 264, y0 = 314, colW = 186, gap = 8, rowH = 19, hdrH = 22;
+    for (int ci = 0; ci < (int) cols.size(); ++ci)
+    {
+        int y = y0;
+        const int x = x0 + ci * (colW + gap);
+        for (auto& sec : cols[(size_t) ci])
+        {
+            sections.push_back ({ sec, { x, y, colW, hdrH - 2 } });
+            y += hdrH;
+            for (auto& d : descs())
+            {
+                if (sec != d.section) continue;
+                const int idx = d.idx;
+                auto r = std::make_unique<ui::BarRow> (ctx, d, [this, idx] { return ctx.get (idx); },
+                                                       [this, idx] (float v) { ctx.set (idx, v); if (idx == iGen || idx == iLevel || idx == iMute) layers.repaint(); }, idx);
+                r->setBounds (x, y, colW, rowH - 1);
+                addAndMakeVisible (*r);
+                rows.push_back (std::move (r));
+                y += rowH;
+            }
+            y += 6;
+        }
+    }
+
+    // padin rivit (vasen sarake)
+    static const char* chokeNames[] = { "OFF", "1", "2", "3", "4" };
+    static const char* catNames[] = { "CLAP", "KICK", "SNARE", "HAT", "TOM", "PERC", "FX" };
+    static const Desc padDescs[] = {
+        { pCategory, "PAD", "CATEGORY", 0, catCount - 1, 0, 0, uChoice, 0, catCount - 1, catNames, catCount, "Kategoria: tiedostonimen etuliite (clap001.wav) ja ruudukon lyhenne." },
+        { pLevel, "PAD", "LEVEL", -36, 6, 0, 0, uDb, -12, 0, nullptr, 0, "Padin taso." },
+        { pPan, "PAD", "PAN", -1, 1, 0, 0, uPlain, -0.5f, 0.5f, nullptr, 0, "Padin panorointi." },
+        { pChoke, "PAD", "CHOKE", 0, 4, 0, 0, uChoice, 0, 4, chokeNames, 5, "Choke-ryhmä: saman ryhmän padit katkaisevat toisensa (avoin / suljettu hatti)." },
+    };
+    int y = 332;
+    for (auto& d : padDescs)
+    {
+        const int idx = d.idx;
+        auto r = std::make_unique<ui::BarRow> (ctx, d, [this, idx] { return proc.kit.pad[(size_t) ctx.pad].p[(size_t) idx].load(); },
+                                               [this, idx] (float v) { proc.kit.pad[(size_t) ctx.pad].p[(size_t) idx].store (v); dirty = true; pads.repaint(); if (idx == pCategory) refreshAll(); });
+        r->setBounds (12, y, 240, 18);
+        addAndMakeVisible (*r);
+        padRows.push_back (std::move (r));
+        y += 19;
+    }
+    // päävoimakkuus (DAW-parametri)
+    static const Desc volDesc { 0, "MASTER", "VOLUME", -30, 6, -6, 0, uDb, -18, 0, nullptr, 0, "Päävoimakkuus (ei vaikuta tallennettuihin WAVeihin)." };
+    auto* vp = proc.apvts.getParameter ("volume");
+    auto vr = std::make_unique<ui::BarRow> (ctx, volDesc, [vp] { return vp->convertFrom0to1 (vp->getValue()); },
+                                            [vp] (float v) { vp->setValueNotifyingHost (vp->convertTo0to1 (v)); });
+    vr->setBounds (12, 596, 240, 18);
+    addAndMakeVisible (*vr);
+    padRows.push_back (std::move (vr));
+
+    // sekvensserin rivit
+    static const Desc bpmDesc { 0, "SEQ", "BPM", 40, 240, 120, 0, uInt, 70, 180, nullptr, 0, "Sekvensserin tempo (isännän tempo, jos isäntä soittaa)." };
+    static const Desc swDesc { 0, "SEQ", "SWING", 0, 0.75f, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Joka toinen kuudestoistaosa myöhemmin." };
+    auto b = std::make_unique<ui::BarRow> (ctx, bpmDesc, [this] { return proc.kit.bpm.load(); }, [this] (float v) { proc.kit.bpm.store (v); });
+    auto s = std::make_unique<ui::BarRow> (ctx, swDesc, [this] { return proc.kit.swing.load(); }, [this] (float v) { proc.kit.swing.store (v); });
+    b->setBounds (264 + 150, 314, 220, 18); s->setBounds (264 + 380, 314, 220, 18);
+    addChildComponent (*b); addChildComponent (*s);
+    seqRows.push_back (std::move (b)); seqRows.push_back (std::move (s));
+}
+
+void PumEditor::resized()
+{
+    leftArea = { 12, 52, 240, 700 };
+    pads.setBounds (12, 70, 240, 200);
+    padName.setBounds (12, 302, 240, 24);
+    layers.setBounds (12, 446 + 18, 240, 92);
+    hit.setBounds (264, 52, 562, 250);
+    envEd.setBounds (836, 52, 392, 250);
+    paramArea = { 264, 312, 964, 450 };
+    seq.setBounds (paramArea.withTrimmedTop (22));
+    help.setBounds (paramArea);
+    setup.setBounds (paramArea);
+    fbar.setBounds (12, getHeight() - 32, getWidth() - 24, 26);
+}
+
+void PumEditor::paint (juce::Graphics& g)
+{
+    const auto& c = ui::pal();
+    g.fillAll (c.bg);
+    // otsikkorivi
+    g.setColour (c.bright);
+    g.setFont (ui::title (34.0f));
+    g.drawText ("PUM", 12, 4, 80, 36, juce::Justification::left);
+    g.setFont (ui::mono (12.0f));
+    g.setColour (c.dim);
+    g.drawText ("v" PUM_VERSION, 72, 18, 60, 16, juce::Justification::left);
+    g.setFont (ui::mono (14.0f));
+    const auto& pd = proc.kit.pad[(size_t) ctx.pad];
+    juce::String mid;
+    mid << "PAD " << juce::String (ctx.pad + 1).paddedLeft ('0', 2) << " " << categoryName ((int) pd.p[pCategory].load())
+        << "  |  LAYER " << (ctx.layer + 1) << "/" << kLayers << "  |  " << proc.padNames[ctx.pad];
+    g.setColour (c.mid);
+    g.drawText (mid, 140, 12, 520, 20, juce::Justification::left);
+    const bool fresh = statusText.isNotEmpty() && juce::Time::getMillisecondCounter() - statusTime < 5000;
+    g.setColour (fresh ? c.bright : c.mid);
+    g.drawText (fresh ? statusText : ("SAVE > " + nextName), 660, 12, getWidth() - 672, 20, juce::Justification::right);
+    g.setColour (c.dim);
+    g.drawHorizontalLine (44, 12.0f, (float) getWidth() - 12);
+    g.drawHorizontalLine (getHeight() - 38, 12.0f, (float) getWidth() - 12);
+
+    // vasemman sarakkeen otsikot
+    ui::header (g, { 12, 50, 240, 18 }, "PADS");
+    ui::header (g, { 12, 282, 240, 18 }, "PAD");
+    ui::header (g, { 12, 444, 240, 18 }, "LAYERS");
+    ui::header (g, { 12, 576, 240, 18 }, "MASTER");
+    g.setColour (c.dim); g.setFont (ui::mono (12.0f));
+    g.drawText (juce::String::fromUTF8 ("F8 = starting points"), 12, 412, 240, 18, juce::Justification::left);
+    if (mode == 0)
+        for (auto& s : sections)
+        {
+            ui::header (g, s.second, s.first);
+            g.setColour (c.dim.withAlpha (0.6f));
+            g.drawHorizontalLine (s.second.getBottom(), (float) s.second.getX() + 80, (float) s.second.getRight());
+        }
+    if (mode == 1)
+    {
+        ui::header (g, { paramArea.getX(), paramArea.getY(), 140, 18 }, "SEQUENCER");
+        g.setColour (proc.seqPlaying.load() ? c.bright : c.mid); g.setFont (ui::mono (14.0f, true));
+        g.drawText (proc.seqPlaying.load() ? "> PLAYING" : "STOPPED  (F9)", paramArea.getRight() - 300, paramArea.getY(), 300, 18, juce::Justification::right);
+    }
+}
+
+void PumEditor::showMode (int m)
+{
+    mode = m;
+    for (auto& r : rows) r->setVisible (m == 0);
+    for (auto& r : seqRows) r->setVisible (m == 1);
+    seq.setVisible (m == 1);
+    help.setVisible (m == 2);
+    setup.setVisible (m == 3);
+    fbar.lit.fill (false);
+    fbar.lit[1] = m == 2; fbar.lit[5] = m == 1; fbar.lit[11] = m == 3; fbar.lit[9] = proc.seqPlaying.load();
+    fbar.repaint();
+    repaint();
+}
+
+void PumEditor::refreshAll()
+{
+    padName.setText (proc.padNames[ctx.pad], juce::dontSendNotification);
+    nextName = proc.nextFileFor (ctx.pad).getFileName();
+    for (auto& r : rows) r->repaint();
+    for (auto& r : padRows) r->repaint();
+    pads.repaint(); layers.repaint(); envEd.repaint(); seq.repaint(); setup.repaint();
+    dirty = true;
+    repaint (0, 0, getWidth(), 46);
+}
+
+void PumEditor::randomize()
+{
+    juce::Random rnd;
+    for (const auto& d : descs())
+    {
+        if (d.idx < iNoiseA || ctx.locks[(size_t) d.idx]) continue;
+        if (d.unit == uChoice)
+        {
+            if (rnd.nextFloat() < 0.3f) ctx.at (d.idx).store ((float) rnd.nextInt (d.nChoices));
+            continue;
+        }
+        // tyypillisen alueen sisällä
+        const float a = toNorm (d, d.typLo), b = toNorm (d, d.typHi);
+        ctx.at (d.idx).store (fromNorm (d, a + (b - a) * rnd.nextFloat()));
+    }
+    ctx.dataChanged();
+    ctx.status ("RANDOMIZED LAYER " + juce::String (ctx.layer + 1) + " (locked kept)");
+    refreshAll();
+    proc.hitFromUi (ctx.pad, 1.0f);
+}
+
+void PumEditor::applyStart()
+{
+    juce::PopupMenu m;
+    const auto& s = starts();
+    for (int i = 0; i < (int) s.size(); ++i) m.addItem (i + 1, s[(size_t) i].name);
+    juce::Component::SafePointer<PumEditor> sp (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&fbar), [sp] (int r)
+    {
+        if (sp == nullptr || r <= 0) return;
+        auto& e = *sp;
+        const auto& st = starts()[(size_t) r - 1];
+        const auto L = st.make();
+        for (int l = 0; l < kLayers; ++l) writeLayer (e.proc.kit.pad[(size_t) e.ctx.pad].layer[(size_t) l], L[(size_t) l]);
+        e.proc.padNames.set (e.ctx.pad, st.name);
+        e.ctx.layer = 0;
+        e.ctx.dataChanged();
+        e.refreshAll();
+        e.ctx.status (juce::String ("LOADED ") + st.name);
+        e.proc.hitFromUi (e.ctx.pad, 1.0f);
+    });
+}
+
+void PumEditor::fkey (int k)
+{
+    switch (k)
+    {
+        case 1: showMode (mode == 2 ? 0 : 2); break;
+        case 2: randomize(); break;
+        case 3:
+        {
+            const auto files = proc.saveVariations (ctx.pad, 8);
+            ctx.status (files.isEmpty() ? juce::String ("SAVE FAILED: check folder (F11)")
+                                        : "SAVED " + files.getFirst().getFileName() + " .. " + files.getLast().getFileName());
+            refreshAll();
+            break;
+        }
+        case 4:
+            if (ctx.hoverIdx >= 0) { ctx.locks[(size_t) ctx.hoverIdx] = ! ctx.locks[(size_t) ctx.hoverIdx]; for (auto& r : rows) r->repaint(); }
+            else ctx.status ("LOCK: point the mouse at a parameter");
+            break;
+        case 5: showMode (mode == 1 ? 0 : 1); break;
+        case 6:
+            for (int l = 0; l < kLayers; ++l) readLayer (proc.kit.pad[(size_t) ctx.pad].layer[(size_t) l], padClip[(size_t) l]);
+            for (int i = 0; i < kPadFloats; ++i) padClipP[(size_t) i] = proc.kit.pad[(size_t) ctx.pad].p[(size_t) i].load();
+            padClipName = proc.padNames[ctx.pad];
+            hasPadClip = true;
+            ctx.status ("COPIED PAD " + juce::String (ctx.pad + 1));
+            break;
+        case 7:
+            if (! hasPadClip) { ctx.status ("NOTHING TO PASTE"); break; }
+            for (int l = 0; l < kLayers; ++l) writeLayer (proc.kit.pad[(size_t) ctx.pad].layer[(size_t) l], padClip[(size_t) l]);
+            for (int i = 0; i < kPadFloats; ++i) proc.kit.pad[(size_t) ctx.pad].p[(size_t) i].store (padClipP[(size_t) i]);
+            proc.padNames.set (ctx.pad, padClipName);
+            ctx.dataChanged(); refreshAll();
+            ctx.status ("PASTED TO PAD " + juce::String (ctx.pad + 1));
+            break;
+        case 8: applyStart(); break;
+        case 9: proc.seqPlaying.store (! proc.seqPlaying.load()); showMode (mode); break;
+        case 10:
+        {
+            const auto f = proc.saveWav (ctx.pad);
+            ctx.status (f.existsAsFile() ? "SAVED " + f.getFileName() : juce::String ("SAVE FAILED: check folder (F11)"));
+            refreshAll();
+            break;
+        }
+        case 11: showMode (mode == 3 ? 0 : 3); break;
+        default: break;
+    }
+}
+
+bool PumEditor::keyPressed (const juce::KeyPress& k)
+{
+    if (padName.hasKeyboardFocus (true) && ! (k.getKeyCode() >= juce::KeyPress::F1Key && k.getKeyCode() <= juce::KeyPress::F11Key)) return false;
+    for (int i = 1; i <= 11; ++i)
+        if (k.getKeyCode() == juce::KeyPress::F1Key + (i - 1)) { fkey (i); return true; }
+    if (k == juce::KeyPress::spaceKey) { proc.hitFromUi (ctx.pad, 1.0f); return true; }
+    return false;
+}
+
+void PumEditor::timerCallback()
+{
+    // iskujen välähdykset
+    for (int p = 0; p < kPads; ++p)
+    {
+        if (proc.padFlash[(size_t) p].exchange (0.0f) > 0.0f) pads.flash[(size_t) p] = 1.0f;
+        else pads.flash[(size_t) p] *= 0.82f;
+    }
+    pads.repaint();
+    // tila ladattu (DAW) -> päivitä kaikki
+    if (proc.dataVersion.load() != shownVersion) { shownVersion = proc.dataVersion.load(); refreshAll(); }
+    // sekvensserin askel
+    const int st = proc.seqStepUi.load();
+    if (st != seq.step) { seq.step = st; if (mode == 1) seq.repaint(); }
+    // uusi isku valitulle padille tai muutos -> esikatselu (sama siemen kuin kuultu)
+    const uint32_t seed = proc.lastSeed[(size_t) ctx.pad].load();
+    const bool settled = juce::Time::getMillisecondCounter() - lastChange > 60;
+    if ((dirty && settled) || seed != shownSeed || shownPad != ctx.pad)
+    {
+        std::vector<float> l, r;
+        const int n = proc.renderPreview (ctx.pad, l, r);
+        hit.setPreview (std::move (l), std::move (r), n, proc.currentSampleRate());
+        shownSeed = seed; shownPad = ctx.pad; dirty = false;
+        envEd.repaint(); layers.repaint();
+    }
+    if (statusText.isNotEmpty() && juce::Time::getMillisecondCounter() - statusTime > 5000) { statusText.clear(); repaint (0, 0, getWidth(), 46); }
+}

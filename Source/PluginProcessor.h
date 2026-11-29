@@ -1,0 +1,99 @@
+#pragma once
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_data_structures/juce_data_structures.h>
+#include <array>
+#include <atomic>
+#include "Layout.h"
+#include "Engine.h"
+#include "Presets.h"
+#include "SafetyChain.h"
+
+namespace pum
+{
+inline juce::String u8 (const char* s) { return juce::String::fromUTF8 (s); }
+constexpr int kStateVersion = 1;
+}
+
+class PumProcessor : public juce::AudioProcessor
+{
+public:
+    PumProcessor();
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using AudioProcessor::processBlock;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+
+    const juce::String getName() const override { return "Pum"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 2.0; }
+
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return "Kit"; }
+    void changeProgramName (int, const juce::String&) override {}
+
+    void getStateInformation (juce::MemoryBlock& destData) override;
+    void setStateInformation (const void* data, int sizeInBytes) override;
+
+    // --- data (editori kirjoittaa, äänisäie lukee iskun alussa)
+    pum::Kit kit;
+    juce::StringArray padNames;
+    juce::AudioProcessorValueTreeState apvts;
+
+    // editorista: soita padi (velocity; 0 = ei mitään)
+    void hitFromUi (int pad, float vel) { pendingHit[(size_t) pad].store (vel); }
+    std::array<std::atomic<float>, pum::kPads> padFlash {};      // äänisäie merkitsee iskut
+    std::array<std::atomic<uint32_t>, pum::kPads> lastSeed {};
+    std::array<std::atomic<float>, pum::kPads> lastVel {};
+    std::atomic<bool> seqPlaying { false };
+    std::atomic<int> seqStepUi { -1 };
+    std::atomic<int> dataVersion { 0 };                          // kasvaa, kun tila ladataan (editori päivittää)
+
+    // --- asetukset (koneen omia, ei tallenneta kittiin)
+    juce::ApplicationProperties settings;
+    juce::File outputFolder() const;
+    void setOutputFolder (const juce::File& f);
+    bool normalizeOn() const;
+    int theme() const;
+    bool crtOn() const;
+    void setSetting (const juce::String& key, const juce::var& v);
+
+    // --- WAV-tallennus (viestisäie). Palauttaa tallennetun tiedoston tai tyhjän.
+    juce::File nextFileFor (int pad) const;
+    juce::File saveWav (int pad);
+    juce::Array<juce::File> saveVariations (int pad, int count);
+    // esikatselu: sama isku kuin viimeksi soitettu (editorin aaltomuoto)
+    int renderPreview (int pad, std::vector<float>& L, std::vector<float>& R);
+    double currentSampleRate() const { return sr > 0 ? sr : 48000.0; }
+
+private:
+    bool writeWavFile (const juce::File& f, std::vector<float>& L, std::vector<float>& R, int n);
+    void renderLayersToWav (int pad, const std::array<pum::LayerSnap, pum::kLayers>& layers, uint32_t seed, float vel, const juce::File& f);
+    void trigger (int pad, float vel);
+    uint32_t newSeed() { hitCounter = hitCounter * 1664525u + 1013904223u; return hitCounter >> 4; }
+
+    pum::Engine engine { 24 };
+    pum::Engine offline { 8 };
+    double offlineRate = 0.0;
+    juce::CriticalSection offlineLock;   // vain viestisäikeen omat kutsut (ei äänisäie)
+    kh::SafetyChain safety;
+    double sr = 0.0;
+    bool prepared = false;
+    uint32_t hitCounter = 12345u;
+    std::array<std::atomic<float>, pum::kPads> pendingHit {};
+    double seqPos = 0.0;
+    bool wasHostPlaying = false;
+    std::atomic<float>* volume = nullptr;
+    float volSmooth = 0.5f;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PumProcessor)
+};

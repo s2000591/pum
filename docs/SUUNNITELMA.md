@@ -1,0 +1,127 @@
+# Pum – rumpusyntikka: suunnitelma
+
+Pum on äänisuunnitteluun tehty rumpusyntikka (VST3 + Standalone, JUCE 8, Windows), ei geneerinen rumpukone.
+Tavoite: tarkka säätö, luovuus ja nopea työnkulku omien rumpunäytteiden tekemiseen.
+
+## Vaatimukset (kehittäjältä)
+
+- Paljon parametreja, piirrettävät verhot.
+- Yhden napin WAV-tallennus, numeroitu kategoriapohjaisesti (esim. `clap123.wav`), ei dialogeja.
+  Tallennuskansio vaihdetaan asetuksista.
+- Parametrit eivät saa karata pois rumpualueelta (FM-rumpusyntikoiden yleinen ongelma).
+- Äänenvärin hienosäätö on tärkeää (esim. hi-hatit).
+- Rumpuja eri genreistä: chip, tekno, goa/psy, trap/808, industrial, akustinen.
+- Pieni sekvensseri äänisuunnittelun avuksi.
+- Joustava rakenne.
+
+## Rakenne
+
+- **16 padia**, MIDI-nuotit 36–51 (C1–D#2, GM-tyyliin). Padilla nimi, kategoria (clap, kick, snare, hat, tom,
+  perc, fx), taso, panorointi ja choke-ryhmä.
+- **Jokaisella padilla 1–4 kerrosta.** Kerroksella on generaattorityyppi ja sen omat parametrit, taso,
+  panorointi, viive (pinoamiseen) ja mute.
+- **Generaattorit** (lisätään vaiheittain): taputus (ensimmäinen), sävy/pudotus (kick/tom), FM-pari,
+  metalli (6 osk.), kohina, chip, modaali, KS-kieli.
+- **Äänen data ei ole DAW-parametreja.** Kerroksen data on tasainen float-taulukko (parametrit + verhojen
+  pisteet + purskepylväät), jota editori kirjoittaa atomisesti ja äänisäie lukee vain iskun alussa
+  (isku = tilannekuva). Iskun aikana muuttuva arvo vaikuttaa seuraavaan iskuun. Tallennus pluginin tilaan.
+  Automatisoitavia ovat vain päävoimakkuus ja padien tasot.
+- **Parametritaulukko** kuvaa jokaisen parametrin: nimi, yksikkö, kova alue, oletus, käyrä,
+  *tyypillinen alue* (rumpualue) ja ohjeteksti. Kova alue on jo rumpujen sisällä; tyypillinen alue näkyy
+  palkin taustalla ja on satunnaistuksen raja.
+- Moottori (`Engine.h`) on JUCE-vapaa, kuten muissakin syntikoissa (`tools/render.cpp` renderöi WAVeja
+  testausta varten).
+
+### Rumpualueen vartija
+
+1. Kovat rajat pitävät arvot rumpujen alueella (esim. purskeväli 1–60 ms, ei sekunteja).
+2. Tyypillinen alue näytetään palkissa ("ok"-alue); satunnaistus (F2) pysyy sen sisällä.
+3. Lukitus (F4 / oikea klikkaus): lukittua parametria satunnaistus ei muuta.
+4. Variaatiot (F3): kahdeksan pientä muunnelmaa nykyisestä äänestä suoraan WAVeiksi.
+
+### WAV-tallennus
+
+- F10 / SAVE: tallentaa valitun padin äänen kansioon `<kansio>/<kategoria><nnn>.wav`, numero = suurin
+  olemassa oleva + 1. Ei dialogia; otsikkorivi näyttää jo seuraavan nimen.
+- Tallennetaan **juuri kuultu isku** (sama elävyyssiemen kuin viimeisessä soitetussa).
+- 24-bit, nykyinen näytetaajuus (oletus 48 kHz), loppuu, kun ääni on hiljentynyt (−90 dB), max 6 s.
+- Normalisointi −0,3 dBFS:iin (asetus, oletus päällä).
+- Kansio asetuksista (SETUP), oletus `Documents/Pum`.
+
+### Sekvensseri
+
+- 16 askelta × 16 padia, aksentti, tempo (seuraa isäntää, jos isäntä soittaa), swing, play/stop (F9).
+- Vain kuunteluapu: ei pattern-pankkeja.
+
+## Taputusgeneraattori (ensimmäinen generaattori)
+
+Taputus on monta pientä ääntä ajassa: purskeet, kämmenten resonanssi, monta taputtajaa ja tila.
+
+### Kohina
+- Lähteet A ja B + sekoitus: valkoinen, vaaleanpunainen, ruskea, velvet (harvat satunnaiset impulssit),
+  rätinä (pöly), metalli (808-hatin kuusi kanttiaaltoa), NES-LFSR pitkä ja lyhyt (jaksollinen, sävyllinen).
+- Velvet-tiheys, rätinän tiheys, metallin viritys, LFSR-kello.
+- Bittimurska (bitit) ja näytetaajuuden pudotus.
+
+### Taputtajat (1–8)
+- Ajallinen hajonta, sävyhajonta, tasohajonta, stereohajonta.
+- Kämmenresonanssi: taajuus, Q, määrä (jokaisella taputtajalla oma sävyhajonnan siirtämä resonaattori).
+- Siemen: arpoo taputtajien järjestyksen (sama siemen = sama porukka).
+
+### Purskeet
+- Määrä 1–8, väli, välin skew (kiihtyy/hidastuu), tasokallistus (tilt), pituus, pituuden skew,
+  purskekohtainen sävysiirto.
+- Kynnystila (Doepfer A-143-1 -henkinen): seuraava purske laukeaa, kun edellinen on laskenut kynnykseen.
+- Purskepylväät aikajanalla: jokaista purskea voi siirtää ajassa ja tasossa hiirellä.
+- Purskeen muoto = piirrettävä verho (BURST).
+
+### Suodinketju
+- Ylipäästö (taajuus, reso) → runko (kaistanpäästö: puhdas SVF, SEM BP, Polivoks BP, MS-20 HP, Wasp BP,
+  Steiner-Parker BP, Serge BP tai Z-plane-kuutiot; taajuus, Q, drive, morph, määrä) → lovi → alipäästö.
+- Sävy siirtää koko ketjua oktaaveina.
+- Suodinverho (piirrettävä, FILTER) siirtää runkoa ja alipäästöä oktaaveina.
+
+### Häntä ja tila
+- Kohinahäntä omalla kaistanpäästöllä ja piirrettävällä verholla (TAIL), alkaa viimeisestä purskeesta
+  (siirto ±).
+- Swell: käänteinen imu ennen iskua (isku viivästyy swellin pituuden verran).
+- Huone: lyhyt FDN (koko, tummuus, määrä), portti (80-luvun gated).
+
+### Isku ja väri
+- Transientti (isku esiin / pehmeämpi), särö (kirjaston pedaalimallit), exciter, Haas-leveys,
+  lyhyt kampa (tuplaus), stereoleveys.
+
+### Elävyys
+- Jokainen isku arpoo pieniä eroja: ajoitus, sävy, taso, purskeiden tasot. Velocity → taso ja sävy.
+
+### Verhot
+- Kolme piirrettävää verhoa: BURST (yhden purskeen muoto), TAIL (hännän muoto), FILTER (suotimen liike).
+- Enintään 16 pistettä, jokaisella segmentillä käyrä; aika normalisoitu ja skaalataan pituusnupilla.
+- Klikkaus lisää pisteen, veto siirtää, tuplaklikkaus poistaa, alt-veto muuttaa käyrää.
+
+### Lähtöpisteet
+808, 909, LinnDrum-henkinen, porukka, chip (NES), tekno-metalli, trap-pino (kolme kerrosta), goa.
+
+## Ulkoasu: 80-luvun pääte
+
+- Musta pohja, yksi fosforiväri kolmena kirkkautena (tumma = rajat/otsikot, keski = tekstit,
+  kirkas = arvot). Valinta käänteisenä.
+- Teemat: meripihka (VT220, oletus), vihreä fosfori, valkoinen, C64-sininen.
+- Fontit: IBM Plex Mono (teksti, tasalevyiset numerot) ja VT323 (otsikko). Molemmat SIL OFL.
+- Säätimet ovat tekstipalkkeja: veto (vaaka tai pysty), shift = hieno, tuplaklikkaus = oletus,
+  rulla, oikea klikkaus = lukitus. Tyypillinen alue näkyy palkin taustalla.
+- Verhot ja purskeet piirretään viivagrafiikkana (Tektronix-henki), purskepylväissä kahvat.
+- F-näppäinrivi: F1 HELP, F2 RAND, F3 VAR×8, F4 LOCK, F5 SEQ, F6 COPY, F7 PASTE, F8 INIT, F9 PLAY,
+  F10 SAVE WAV, F11 SETUP. Ne ovat painikkeita; pikanäppäimet toimivat, kun ikkuna on aktiivinen.
+- Luettavuus: teksti ≥ 14 px, ei vilkkumista, CRT-hehku vain aaltomuotonäkymässä ja asetuksista pois.
+- Isot tooltipit (kirjaston `ui/Tooltip.h`).
+
+## Turvallisuus
+Lähtö kulkee aina kirjaston `kh::SafetyChain`in läpi (NaN-vahti, DC-esto, limitteri, leikkuri).
+
+## Vaiheet
+1. Runko, data-arkkitehtuuri, taputusgeneraattori, pääteulkoasu, WAV-tallennus, sekvensseri (v0.1).
+2. Sävy/pudotus-generaattori (kick, tom) ja kohinageneraattori (snare, hat).
+3. Metalli ja FM-pari (hatit, symbaalit, kellot).
+4. Chip, modaali, KS.
+5. Modulaatiomatriisi kerrosten välillä.

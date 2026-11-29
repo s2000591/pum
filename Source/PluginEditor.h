@@ -1,0 +1,238 @@
+#pragma once
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_extra/juce_gui_extra.h>
+#include "PluginProcessor.h"
+
+// 80-luvun pääte: musta pohja, yksi fosforiväri kolmena kirkkautena.
+namespace ui
+{
+struct Pal { juce::Colour bg, dim, mid, bright, name; };
+const Pal& pal();
+void setTheme (int t);
+int numThemes();
+const char* themeName (int t);
+juce::Font mono (float h, bool medium = false);
+juce::Font title (float h);
+
+// yhteinen tila editorin osille
+struct Ctx
+{
+    PumProcessor& proc;
+    int pad = 0, layer = 0;
+    std::array<bool, pum::kLayerFloats> locks {};
+    int hoverIdx = -1;
+    std::function<void()> dataChanged;       // arvo muuttui (esikatselu, nimi)
+    std::function<void()> selectionChanged;  // padi tai kerros vaihtui
+    std::function<void (const juce::String&)> status;
+    std::atomic<float>& at (int idx) { return proc.kit.pad[(size_t) pad].layer[(size_t) layer].v[(size_t) idx]; }
+    float get (int idx) { return at (idx).load(); }
+    void set (int idx, float v) { at (idx).store (v); if (dataChanged) dataChanged(); }
+    pum::LayerSnap snap() { pum::LayerSnap s; pum::readLayer (proc.kit.pad[(size_t) pad].layer[(size_t) layer], s); return s; }
+};
+
+juce::String formatValue (const pum::Desc& d, float v);
+
+// Tekstipalkki: nimi, arvo ja palkki taustalla. Veto, shift = hieno, tuplaklikkaus = oletus,
+// rulla, oikea klikkaus = lukitus. Tyypillinen alue näkyy alareunan viivana.
+class BarRow : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    BarRow (Ctx& c, const pum::Desc& d, std::function<float()> get, std::function<void (float)> set, int lockIndex = -1);
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseEnter (const juce::MouseEvent&) override { ctx.hoverIdx = lockIdx; }
+    void mouseExit (const juce::MouseEvent&) override { if (ctx.hoverIdx == lockIdx) ctx.hoverIdx = -1; }
+    const pum::Desc desc;
+private:
+    void setNorm (float n);
+    Ctx& ctx;
+    std::function<float()> getter;
+    std::function<void (float)> setter;
+    int lockIdx;
+    float startNorm = 0;
+    bool dragging = false;
+};
+
+class PadGrid : public juce::Component
+{
+public:
+    explicit PadGrid (Ctx& c) : ctx (c) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    std::array<float, pum::kPads> flash {};
+private:
+    juce::Rectangle<int> cell (int p) const;
+    Ctx& ctx;
+};
+
+class LayerList : public juce::Component
+{
+public:
+    explicit LayerList (Ctx& c) : ctx (c) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+private:
+    Ctx& ctx;
+    pum::LayerSnap clip {}; bool hasClip = false;
+};
+
+class HitView : public juce::Component
+{
+public:
+    explicit HitView (Ctx& c) : ctx (c) {}
+    void setPreview (std::vector<float> l, std::vector<float> r, int n, double fs);
+    void paint (juce::Graphics&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+private:
+    struct Bar { float x, top, bottom; };
+    void layoutBars (std::vector<Bar>& out, pum::Schedule& sc) const;
+    juce::Rectangle<float> waveArea() const;
+    juce::Rectangle<float> specArea() const;
+    float viewMs() const;
+    juce::Rectangle<int> zoomTab (int i) const { return { getWidth() - 140 + i * 68, 3, 64, 16 }; }
+    bool full = false;
+    Ctx& ctx;
+    std::vector<float> L, R, spec;
+    int len = 0; double rate = 48000;
+    int hoverBar = -1, dragBar = -1;
+    float dragT0 = 0, dragL0 = 0;
+    float peakDb = -100;
+};
+
+class EnvEditor : public juce::Component
+{
+public:
+    explicit EnvEditor (Ctx& c) : ctx (c) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+private:
+    juce::Rectangle<float> plot() const;
+    juce::Rectangle<int> tab (int i) const;
+    pum::EnvPts read();
+    void write (const pum::EnvPts&);
+    int hitPoint (juce::Point<float> p, const pum::EnvPts& e) const;
+    Ctx& ctx;
+    int env = pum::eBurst, drag = -1, hover = -1;
+    float c0 = 0;
+};
+
+class SeqView : public juce::Component
+{
+public:
+    explicit SeqView (Ctx& c) : ctx (c) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    juce::Rectangle<int> grid() const { return getLocalBounds().withTrimmedTop (34).withTrimmedLeft (150).withTrimmedRight (8); }
+    int step = -1;
+private:
+    Ctx& ctx;
+};
+
+class TextPanel : public juce::Component
+{
+public:
+    void paint (juce::Graphics&) override;
+    juce::StringArray lines;
+};
+
+class SetupPanel : public juce::Component
+{
+public:
+    explicit SetupPanel (Ctx& c) : ctx (c) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    std::function<void()> themeChanged;
+private:
+    juce::Rectangle<int> row (int i) const { return { 20, 50 + i * 34, getWidth() - 40, 28 }; }
+    Ctx& ctx;
+    std::unique_ptr<juce::FileChooser> chooser;
+};
+
+class FKeyBar : public juce::Component
+{
+public:
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    std::function<void (int)> onKey;   // 1..11
+    std::array<bool, 12> lit {};
+private:
+    juce::Rectangle<int> key (int k) const;
+};
+
+class Look : public juce::LookAndFeel_V4
+{
+public:
+    Look();
+    void refresh();
+    juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
+    juce::Rectangle<int> getTooltipBounds (const juce::String& t, juce::Point<int> p, juce::Rectangle<int> a) override;
+    void drawTooltip (juce::Graphics& g, const juce::String& t, int w, int h) override;
+    juce::Font getPopupMenuFont() override { return mono (15.0f); }
+    void drawPopupMenuBackground (juce::Graphics& g, int w, int h) override;
+};
+} // namespace ui
+
+class PumEditor : public juce::AudioProcessorEditor, private juce::Timer
+{
+public:
+    explicit PumEditor (PumProcessor&);
+    ~PumEditor() override;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
+    // testeille
+    void pollNow() { timerCallback(); }
+    void testMode (int m) { showMode (m); }
+    void testSelect (int pad, int layer) { ctx.pad = pad; ctx.layer = layer; refreshAll(); }
+
+private:
+    void timerCallback() override;
+    void buildRows();
+    void fkey (int k);
+    void showMode (int m);   // 0 = parametrit, 1 = sekvensseri, 2 = ohje, 3 = asetukset
+    void randomize();
+    void applyStart();
+    void refreshAll();
+
+    PumProcessor& proc;
+    ui::Look look;
+    ui::Ctx ctx;
+    juce::TooltipWindow tips { this, 600 };
+
+    ui::PadGrid pads { ctx };
+    ui::LayerList layers { ctx };
+    ui::HitView hit { ctx };
+    ui::EnvEditor envEd { ctx };
+    ui::SeqView seq { ctx };
+    ui::TextPanel help;
+    ui::SetupPanel setup { ctx };
+    ui::FKeyBar fbar;
+    juce::TextEditor padName;
+    std::vector<std::unique_ptr<ui::BarRow>> rows, padRows, seqRows;
+    std::vector<std::pair<juce::String, juce::Rectangle<int>>> sections;
+    juce::Rectangle<int> paramArea, leftArea;
+
+    int mode = 0;
+    bool dirty = true;
+    juce::uint32 lastChange = 0;
+    uint32_t shownSeed = 0;
+    int shownVersion = -1, shownPad = -1;
+    juce::String nextName, statusText;
+    juce::uint32 statusTime = 0;
+    std::array<pum::LayerSnap, pum::kLayers> padClip {};
+    std::array<float, pum::kPadFloats> padClipP {};
+    bool hasPadClip = false;
+    juce::String padClipName;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PumEditor)
+};

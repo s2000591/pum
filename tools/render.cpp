@@ -1,0 +1,61 @@
+// Komentorivityökalu: renderöi lähtöpisteet WAVeiksi ja tulostaa tasot (testaus ilman JUCEa).
+//   g++ -O2 -std=c++17 -I Source -I lib/kirjasto/include tools/render.cpp -o /tmp/pum_render
+//   /tmp/pum_render out/   [nimi]
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include "Engine.h"
+#include "Presets.h"
+
+static void writeWav (const std::string& path, const std::vector<float>& L, const std::vector<float>& R, int fs)
+{
+    FILE* f = std::fopen (path.c_str(), "wb");
+    if (! f) return;
+    const uint32_t n = (uint32_t) L.size(), data = n * 4, riff = 36 + data;
+    auto u32 = [&] (uint32_t v) { std::fwrite (&v, 4, 1, f); };
+    auto u16 = [&] (uint16_t v) { std::fwrite (&v, 2, 1, f); };
+    std::fwrite ("RIFF", 1, 4, f); u32 (riff); std::fwrite ("WAVEfmt ", 1, 8, f);
+    u32 (16); u16 (1); u16 (2); u32 ((uint32_t) fs); u32 ((uint32_t) fs * 4); u16 (4); u16 (16);
+    std::fwrite ("data", 1, 4, f); u32 (data);
+    for (uint32_t i = 0; i < n; ++i)
+        for (float x : { L[i], R[i] }) { const int16_t s = (int16_t) std::lround (std::clamp (x, -1.0f, 1.0f) * 32767.0f); std::fwrite (&s, 2, 1, f); }
+    std::fclose (f);
+}
+
+int main (int argc, char** argv)
+{
+    const std::string out = argc > 1 ? argv[1] : "out/";
+    const char* only = argc > 2 ? argv[2] : nullptr;
+    const int fs = 48000;
+    pum::Engine eng (8);
+    eng.prepare (fs);
+    std::vector<float> L, R;
+    int idx = 0;
+    for (auto& s : pum::starts())
+    {
+        ++idx;
+        if (only && std::strcmp (only, s.name) != 0) continue;
+        const auto layers = s.make();
+        // neljä iskua peräkkäin (elävyys näkyy), 0,5 s välein
+        std::vector<float> AL, AR;
+        double rms = 0; float peak = 0; int len = 0;
+        for (int h = 0; h < 4; ++h)
+        {
+            const int n = pum::renderHit (eng, layers, 0.0f, 0.0f, h == 3 ? 0.6f : 1.0f, 1000u + (uint32_t) h, L, R);
+            if (h == 0) len = n;
+            AL.resize ((size_t) (fs / 2 * (h + 1)) + (size_t) n, 0.0f); AR.resize (AL.size(), 0.0f);
+            for (int i = 0; i < n; ++i)
+            {
+                AL[(size_t) (fs / 2 * h + i)] += L[(size_t) i]; AR[(size_t) (fs / 2 * h + i)] += R[(size_t) i];
+                if (h == 0) { rms += L[(size_t) i] * L[(size_t) i] + R[(size_t) i] * R[(size_t) i]; peak = std::max (peak, std::max (std::abs (L[(size_t) i]), std::abs (R[(size_t) i]))); }
+            }
+        }
+        // RMS 50 ms:n ikkunassa huipun ympäriltä
+        std::printf ("%-14s len %5.0f ms  peak %6.1f dB  rms %6.1f dB\n", s.name, len * 1000.0 / fs,
+                     20 * std::log10 (peak + 1e-9), 10 * std::log10 (rms / std::max (1, 2 * len) + 1e-12));
+        char name[64]; std::snprintf (name, sizeof name, "%02d_%s.wav", idx - 1, s.name);
+        std::string fn = name; for (auto& c : fn) if (c == ' ') c = '_';
+        writeWav (out + fn, AL, AR, fs);
+    }
+    return 0;
+}

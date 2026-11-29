@@ -1,0 +1,335 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+
+using namespace pum;
+
+static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
+{
+    using namespace juce;
+    std::vector<std::unique_ptr<RangedAudioParameter>> v;
+    v.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "volume", 1 }, "Volume", NormalisableRange<float> (-30.0f, 6.0f), -6.0f,
+                                                        AudioParameterFloatAttributes().withStringFromValueFunction ([] (float x, int) { return String (x, 1) + " dB"; })));
+    return { v.begin(), v.end() };
+}
+
+PumProcessor::PumProcessor()
+    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, "PARAMS", makeLayout())
+{
+    initKit (kit);
+    for (int p = 0; p < kPads; ++p)
+    {
+        const auto& s = starts();
+        padNames.add (p + 1 < (int) s.size() ? juce::String (s[(size_t) p + 1].name) : juce::String ("INIT"));
+        lastSeed[(size_t) p].store (1000u + (uint32_t) p);
+        lastVel[(size_t) p].store (1.0f);
+    }
+    volume = apvts.getRawParameterValue ("volume");
+
+    juce::PropertiesFile::Options o;
+    o.applicationName = "Pum";
+    o.filenameSuffix = ".settings";
+    o.folderName = "Pum";
+    o.osxLibrarySubFolder = "Application Support";
+    settings.setStorageParameters (o);
+}
+
+bool PumProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+}
+
+void PumProcessor::prepareToPlay (double sampleRate, int)
+{
+    sr = sampleRate;
+    engine.prepare (sampleRate);
+    safety.prepare (sampleRate);
+    volSmooth = juce::Decibels::decibelsToGain (volume->load());
+    prepared = true;
+}
+
+void PumProcessor::trigger (int pad, float vel)
+{
+    if (! juce::isPositiveAndBelow (pad, kPads)) return;
+    const uint32_t seed = newSeed();
+    engine.triggerFromKit (kit, pad, vel, seed);
+    lastSeed[(size_t) pad].store (seed);
+    lastVel[(size_t) pad].store (vel);
+    padFlash[(size_t) pad].store (1.0f);
+}
+
+void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    buffer.clear();
+    if (! prepared || buffer.getNumChannels() < 2)
+        return;
+
+    float* L = buffer.getWritePointer (0);
+    float* R = buffer.getWritePointer (1);
+    const int total = buffer.getNumSamples();
+
+    // editorin iskut lohkon alkuun
+    for (int p = 0; p < kPads; ++p)
+    {
+        const float v = pendingHit[(size_t) p].exchange (0.0f);
+        if (v > 0.0f) trigger (p, v);
+    }
+
+    // --- tapahtumat: MIDI + sekvensseri, näytetarkasti
+    struct Ev { int at; int pad; float vel; };
+    std::array<Ev, 128> evs; int nEv = 0;
+    for (const auto meta : midi)
+    {
+        const auto m = meta.getMessage();
+        if (m.isNoteOn() && nEv < (int) evs.size())
+        {
+            const int pad = m.getNoteNumber() - kFirstNote;
+            if (juce::isPositiveAndBelow (pad, kPads)) evs[(size_t) nEv++] = { juce::jlimit (0, total - 1, meta.samplePosition), pad, m.getFloatVelocity() };
+        }
+        else if (m.isAllSoundOff())
+            engine.allOff();
+    }
+
+    double bpm = kit.bpm.load();
+    bool hostPlaying = false;
+    double hostPpq = 0.0;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+        {
+            if (auto b = pos->getBpm()) bpm = *b;
+            hostPlaying = pos->getIsPlaying();
+            if (auto q = pos->getPpqPosition()) hostPpq = *q;
+        }
+    if (seqPlaying.load())
+    {
+        bpm = juce::jlimit (30.0, 300.0, bpm);
+        const double sps = bpm / 60.0 * 4.0 / sr;        // kuudestoistaosia näytettä kohti
+        if (hostPlaying) seqPos = hostPpq * 4.0;
+        const double a = seqPos, b = seqPos + sps * total;
+        const double swing = kit.swing.load();
+        for (long k = (long) std::floor (a) - 1; k <= (long) std::floor (b) + 1; ++k)
+        {
+            const double tk = (double) k + ((k & 1) ? swing * 0.5 : 0.0);
+            if (tk < a || tk >= b) continue;
+            const int at = juce::jlimit (0, total - 1, (int) ((tk - a) / sps));
+            const int step = (int) (((k % kSteps) + kSteps) % kSteps);
+            seqStepUi.store (step);
+            for (int p = 0; p < kPads; ++p)
+            {
+                const int st = kit.seq[(size_t) p][(size_t) step].load();
+                if (st > 0 && nEv < (int) evs.size()) evs[(size_t) nEv++] = { at, p, st == 2 ? 1.0f : 0.72f };
+            }
+        }
+        seqPos = b;
+    }
+    else
+    {
+        seqStepUi.store (-1);
+        seqPos = 0.0;
+    }
+    wasHostPlaying = hostPlaying;
+    std::sort (evs.begin(), evs.begin() + nEv, [] (const Ev& x, const Ev& y) { return x.at < y.at; });
+
+    int cursor = 0;
+    for (int e = 0; e < nEv; ++e)
+    {
+        const int at = evs[(size_t) e].at;
+        if (at > cursor) { engine.render (L + cursor, R + cursor, at - cursor); cursor = at; }
+        trigger (evs[(size_t) e].pad, evs[(size_t) e].vel);
+    }
+    if (cursor < total) engine.render (L + cursor, R + cursor, total - cursor);
+
+    // päävoimakkuus (pehmennetty)
+    const float target = juce::Decibels::decibelsToGain (volume->load());
+    const float step = (target - volSmooth) / (float) total;
+    for (int i = 0; i < total; ++i) { volSmooth += step; L[i] *= volSmooth; R[i] *= volSmooth; }
+
+    safety.process (L, R, total);
+    for (int ch = 2; ch < buffer.getNumChannels(); ++ch)
+        buffer.clear (ch, 0, total);
+}
+
+juce::AudioProcessorEditor* PumProcessor::createEditor() { return new PumEditor (*this); }
+
+// ---------------------------------------------------------------------------
+// Tila: kitti XML:nä (kerrokset pilkuilla eroteltuina float-listoina)
+static juce::String floatsToString (const float* v, int n)
+{
+    juce::String s;
+    s.preallocateBytes ((size_t) n * 8);
+    for (int i = 0; i < n; ++i) { if (i) s << ','; s << juce::String (v[i], 5).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."); }
+    return s;
+}
+static void stringToFloats (const juce::String& s, float* v, int n)
+{
+    juce::StringArray t; t.addTokens (s, ",", "");
+    for (int i = 0; i < n && i < t.size(); ++i) v[i] = t[i].getFloatValue();
+}
+
+void PumProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    juce::XmlElement root ("PUM");
+    root.setAttribute ("version", kStateVersion);
+    root.setAttribute ("bpm", (double) kit.bpm.load());
+    root.setAttribute ("swing", (double) kit.swing.load());
+    if (auto x = apvts.copyState().createXml()) root.addChildElement (x.release());
+    for (int p = 0; p < kPads; ++p)
+    {
+        auto* pe = root.createNewChildElement ("PAD");
+        pe->setAttribute ("i", p);
+        pe->setAttribute ("name", padNames[p]);
+        float pf[kPadFloats]; for (int i = 0; i < kPadFloats; ++i) pf[i] = kit.pad[(size_t) p].p[(size_t) i].load();
+        pe->setAttribute ("p", floatsToString (pf, kPadFloats));
+        juce::String sq; for (int s = 0; s < kSteps; ++s) sq << (int) kit.seq[(size_t) p][(size_t) s].load();
+        pe->setAttribute ("seq", sq);
+        for (int l = 0; l < kLayers; ++l)
+        {
+            LayerSnap snap; readLayer (kit.pad[(size_t) p].layer[(size_t) l], snap);
+            auto* le = pe->createNewChildElement ("LAYER");
+            le->setAttribute ("i", l);
+            le->setAttribute ("v", floatsToString (snap.data(), kLayerFloats));
+        }
+    }
+    copyXmlToBinary (root, destData);
+}
+
+void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    auto xml = getXmlFromBinary (data, sizeInBytes);
+    if (! xml || ! xml->hasTagName ("PUM")) return;
+    kit.bpm.store ((float) xml->getDoubleAttribute ("bpm", 120.0));
+    kit.swing.store ((float) xml->getDoubleAttribute ("swing", 0.0));
+    if (auto* ps = xml->getChildByName (apvts.state.getType()))
+        apvts.replaceState (juce::ValueTree::fromXml (*ps));
+    for (auto* pe : xml->getChildWithTagNameIterator ("PAD"))
+    {
+        const int p = pe->getIntAttribute ("i", -1);
+        if (! juce::isPositiveAndBelow (p, kPads)) continue;
+        padNames.set (p, pe->getStringAttribute ("name", "PAD"));
+        float pf[kPadFloats] {}; stringToFloats (pe->getStringAttribute ("p"), pf, kPadFloats);
+        for (int i = 0; i < kPadFloats; ++i) kit.pad[(size_t) p].p[(size_t) i].store (pf[i]);
+        const auto sq = pe->getStringAttribute ("seq");
+        for (int s = 0; s < kSteps; ++s) kit.seq[(size_t) p][(size_t) s].store ((uint8_t) juce::jlimit (0, 2, s < sq.length() ? sq[s] - '0' : 0));
+        for (auto* le : pe->getChildWithTagNameIterator ("LAYER"))
+        {
+            const int l = le->getIntAttribute ("i", -1);
+            if (! juce::isPositiveAndBelow (l, kLayers)) continue;
+            // puuttuvat (uudemmat) arvot saavat oletuksen
+            LayerSnap snap = defaultLayer();
+            stringToFloats (le->getStringAttribute ("v"), snap.data(), kLayerFloats);
+            writeLayer (kit.pad[(size_t) p].layer[(size_t) l], snap);
+        }
+    }
+    ++dataVersion;
+}
+
+// ---------------------------------------------------------------------------
+// Asetukset
+juce::File PumProcessor::outputFolder() const
+{
+    auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings();
+    const auto def = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Pum");
+    return s ? juce::File (s->getValue ("outputFolder", def.getFullPathName())) : def;
+}
+void PumProcessor::setOutputFolder (const juce::File& f) { setSetting ("outputFolder", f.getFullPathName()); }
+bool PumProcessor::normalizeOn() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getBoolValue ("normalize", true) : true; }
+int PumProcessor::theme() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getIntValue ("theme", 0) : 0; }
+bool PumProcessor::crtOn() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getBoolValue ("crt", true) : true; }
+void PumProcessor::setSetting (const juce::String& key, const juce::var& v)
+{
+    if (auto* s = settings.getUserSettings()) { s->setValue (key, v); s->saveIfNeeded(); }
+}
+
+// ---------------------------------------------------------------------------
+// WAV-tallennus: <kansio>/<kategoria><nnn>.wav, numero = suurin olemassa oleva + 1, ei dialogeja
+juce::File PumProcessor::nextFileFor (int pad) const
+{
+    const auto folder = outputFolder();
+    const juce::String prefix = categoryFile ((int) kit.pad[(size_t) pad].p[pCategory].load());
+    int maxN = 0;
+    if (folder.isDirectory())
+        for (const auto& e : juce::RangedDirectoryIterator (folder, false, prefix + "*.wav", juce::File::findFiles))
+        {
+            const auto name = e.getFile().getFileNameWithoutExtension();
+            const auto num = name.substring (prefix.length());
+            if (num.isNotEmpty() && num.containsOnly ("0123456789")) maxN = juce::jmax (maxN, num.getIntValue());
+        }
+    return folder.getChildFile (prefix + juce::String (maxN + 1).paddedLeft ('0', 3) + ".wav");
+}
+
+bool PumProcessor::writeWavFile (const juce::File& f, std::vector<float>& L, std::vector<float>& R, int n)
+{
+    if (n <= 0) return false;
+    if (normalizeOn())
+    {
+        float pk = 0.0f;
+        for (int i = 0; i < n; ++i) pk = juce::jmax (pk, std::abs (L[(size_t) i]), std::abs (R[(size_t) i]));
+        if (pk > 1e-6f) { const float g = juce::Decibels::decibelsToGain (-0.3f) / pk; for (int i = 0; i < n; ++i) { L[(size_t) i] *= g; R[(size_t) i] *= g; } }
+    }
+    for (int i = 0; i < n; ++i) { L[(size_t) i] = juce::jlimit (-1.0f, 1.0f, L[(size_t) i]); R[(size_t) i] = juce::jlimit (-1.0f, 1.0f, R[(size_t) i]); }
+    f.getParentDirectory().createDirectory();
+    std::unique_ptr<juce::OutputStream> out = std::make_unique<juce::FileOutputStream> (f);
+    if (! static_cast<juce::FileOutputStream*> (out.get())->openedOk()) return false;
+    juce::WavAudioFormat wav;
+    auto opts = juce::AudioFormatWriterOptions().withSampleRate (currentSampleRate()).withNumChannels (2).withBitsPerSample (24);
+    auto writer = wav.createWriterFor (out, opts);
+    if (! writer) return false;
+    const float* chans[2] = { L.data(), R.data() };
+    return writer->writeFromFloatArrays (chans, 2, n);
+}
+
+void PumProcessor::renderLayersToWav (int pad, const std::array<LayerSnap, kLayers>& layers, uint32_t seed, float vel, const juce::File& f)
+{
+    const juce::ScopedLock sl (offlineLock);
+    if (offlineRate != currentSampleRate()) { offline.prepare (currentSampleRate()); offlineRate = currentSampleRate(); }
+    std::vector<float> L, R;
+    const auto& pd = kit.pad[(size_t) pad];
+    const int n = renderHit (offline, layers, pd.p[pLevel].load(), pd.p[pPan].load(), vel, seed, L, R);
+    writeWavFile (f, L, R, n);
+}
+
+juce::File PumProcessor::saveWav (int pad)
+{
+    if (! juce::isPositiveAndBelow (pad, kPads)) return {};
+    const auto f = nextFileFor (pad);
+    renderLayersToWav (pad, padSnap (kit, pad), lastSeed[(size_t) pad].load(), lastVel[(size_t) pad].load(), f);
+    return f.existsAsFile() ? f : juce::File();
+}
+
+// Variaatiot: pieni satunnainen muunnelma tyypillisen alueen sisällä + uusi elävyyssiemen
+juce::Array<juce::File> PumProcessor::saveVariations (int pad, int count)
+{
+    juce::Array<juce::File> files;
+    if (! juce::isPositiveAndBelow (pad, kPads)) return files;
+    juce::Random rnd;
+    const auto base = padSnap (kit, pad);
+    for (int v = 0; v < count; ++v)
+    {
+        auto layers = base;
+        for (auto& s : layers)
+            for (const auto& d : descs())
+            {
+                if (d.idx < iNoiseA || d.unit == uChoice || d.unit == uInt) continue;   // valinnat ja määrät pysyvät
+                const float n = toNorm (d, s[(size_t) d.idx]) + (rnd.nextFloat() * 2.0f - 1.0f) * 0.04f;
+                s[(size_t) d.idx] = fromNorm (d, n);
+            }
+        const auto f = nextFileFor (pad);
+        renderLayersToWav (pad, layers, (uint32_t) rnd.nextInt(), lastVel[(size_t) pad].load(), f);
+        if (f.existsAsFile()) files.add (f);
+    }
+    return files;
+}
+
+int PumProcessor::renderPreview (int pad, std::vector<float>& L, std::vector<float>& R)
+{
+    const juce::ScopedLock sl (offlineLock);
+    if (offlineRate != currentSampleRate()) { offline.prepare (currentSampleRate()); offlineRate = currentSampleRate(); }
+    const auto& pd = kit.pad[(size_t) pad];
+    return renderHit (offline, padSnap (kit, pad), pd.p[pLevel].load(), pd.p[pPan].load(),
+                      lastVel[(size_t) pad].load(), lastSeed[(size_t) pad].load(), L, R, 3.0);
+}
+
+#ifndef PUM_NO_PLUGIN_ENTRY
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new PumProcessor(); }
+#endif
