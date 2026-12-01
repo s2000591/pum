@@ -497,8 +497,12 @@ public:
         const float pan = std::clamp (P (iPan) + padPan, -1.0f, 1.0f);
         gL = g * std::cos ((pan + 1.0f) * 0.25f * (float) kPi) * 1.41421f;
         gR = g * std::sin ((pan + 1.0f) * 0.25f * (float) kPi) * 1.41421f;
-        const double dec = 0.001 * std::max (10.0f, P (iHatDecay)) * (1.0 - 0.7 * P (iHatVelDecay) * (1.0 - vel));
-        rc.setDecay (dec, P (iHatLinear) > 0.5f);
+        // TUNE: ROM soi nopeammin; lineaarinen verho (crash, ride) kulkee 909:ssä ROMin tahdissa
+        const double speed = std::exp2 (std::clamp (P (iHatTune), -24.0f, 24.0f) / 12.0);
+        rc.setSpeed (speed);
+        const bool lin = P (iHatLinear) > 0.5f;
+        const double dec = 0.001 * std::max (10.0f, P (iHatDecay)) * (1.0 - 0.7 * P (iHatVelDecay) * (1.0 - vel)) / (lin ? speed : 1.0);
+        rc.setDecay (dec, lin);
         rc.setHighpass (std::clamp (P (iHatHp), 20.0f, 4000.0f));
         lpOn = P (iHatLp) < 19500.0f;
         if (lpOn) { lp.set (P (iHatLp), 0.707, fs); }

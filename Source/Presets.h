@@ -537,7 +537,7 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.2f, 0.2f, 1.5f, 1.4f, 1.4f, 0.0f, -0.2f, 1.1f, 3.0f, 6.5f, 3.1f, 4.0f, 2.4f, 1.9f };
+    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.3f, 2.1f, 1.2f, 1.7f, 2.3f, 2.2f, 2.4f, 1.3f, 3.5f, 7.7f, 4.1f, 2.8f, 0.9f, 1.5f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum

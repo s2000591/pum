@@ -42,8 +42,8 @@ enum Idx
     iHatMetal = 110, iHatModes, iHatBell, iHatDarken, iHatCore, iHatRomLen, iHatRomRate, iHatBits,
     iHatShimmer = 118, iHatFm, iHatSwing, iHatBloom,
     iHatHit = 122, iHatClick, iHatAttack,
-    iHatVelLevel = 125, iHatVelDecay, iHatJitter,
-    iHatFirst = iHatType, iHatLast = iHatJitter,
+    iHatVelLevel = 125, iHatVelDecay, iHatJitter, iHatTune,
+    iHatFirst = iHatType, iHatLast = iHatTune,
     // verhot: 3 kpl, kukin [määrä, 16 × (aika, taso, käyrä)]
     iEnvBase = 160, kEnvStride = 1 + 3 * kEnvPoints,
     // purskepylväät: 8 aikasiirtoa (ms) + 8 tasokerrointa
@@ -213,6 +213,8 @@ inline const std::vector<Desc>& descs()
           "Symbaalin tyyppi. Vaihto lataa tyypin 909-arvot kaikkiin CORE-, MOTION- ja STRIKE-säätimiin sekä AMP-decayhin." },
         { iHatTone, "CYMBAL", "TONE", -1, 1, 0, 0, uOct, -0.4f, 0.4f, nullptr, 0, "Siirtää koko profiilia oktaaveina: - = tummempi ja pienempi, + = kirkkaampi." },
         { iHatTilt, "CYMBAL", "TILT", -6, 6, 0, 0, uDbOct, -3, 3, nullptr, 0, "Spektrin kallistus dB/oktaavi 5 kHz:n ympäri (lisäys tyypin omaan). - = pehmeä, + = sihisevä." },
+        { iHatTune, "CYMBAL", "TUNE", -12, 12, 0, 0, uSemi, -4, 7, nullptr, 0,
+          "Soittonopeus kuten 909:n TUNE: ROM soi nopeammin tai hitaammin (sävel ja pituus yhdessä; crashin ja riden verho seuraa). 909:n nuppi 0 / 2 / 4 / 6 / 8 / 10 = crash -3,4 / -2,3 / 0 / +3,5 / +6,4 / +8,8 st, ride -6,4 / -5,2 / -2,6 / 0 / +3,4 / +6,7 st." },
         { iHatSeed, "CYMBAL", "SEED", 0, 999, 909, 0, uInt, 0, 999, nullptr, 0, "Osasävelten arvonta: eri siemen = eri symbaali samalla sävyllä. ROM on sama joka iskulla kuten 909:ssä." },
         // CORE
         { iHatMetal, "CORE", "METAL", 0, 1, 1, 0, uPct, 0.7f, 1, nullptr, 0, "Osasävelet (100 %) vai kohina (0 %). Pienempi = suhisevampi." },
@@ -220,8 +222,8 @@ inline const std::vector<Desc>& descs()
         { iHatBell, "CORE", "BELL", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Kellon iskuosat (riden kupu)." },
         { iHatDarken, "CORE", "DARKEN", -0.5f, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Korkeat osasävelet vaimenevat nopeammin (lisäys tyypin omaan): soitto tummuu ajan myötä." },
         { iHatCore, "CORE", "CORE DECAY", 0.05f, 10, 0.75f, 1, uSec, 0.2f, 6, nullptr, 0, "Ytimen oma soiton pituus sekunteina (ennen VCA:ta ja ROMin loppua)." },
-        { iHatRomLen, "CORE", "ROM LEN", 0.02f, 2, 0.245f, 0.3f, uSec, 0.1f, 1.2f, nullptr, 0, "ROMin pituus sekunteina: ääni katkeaa tähän, vaikka VCA olisi pidempi (909: avoin 245 ms)." },
-        { iHatRomRate, "CORE", "ROM RATE", 8000, 48000, 30310, 25000, uHz, 22000, 40000, nullptr, 0, "ROMin näytetaajuus. Ilman jälkisuodinta sen puolikkaan yli peilautuu 'heleys' (909: 30–37 kHz)." },
+        { iHatRomLen, "CORE", "ROM LEN", 0.02f, 2, 0.519f, 0.3f, uSec, 0.1f, 1.2f, nullptr, 0, "ROMin pituus sekunteina: ääni katkeaa tähän, vaikka VCA olisi pidempi (909: suljettu 260 ms, avoin 519 ms, crash ja ride 32 K näytettä)." },
+        { iHatRomRate, "CORE", "ROM RATE", 8000, 48000, 31570, 25000, uHz, 22000, 40000, nullptr, 0, "ROMin näytetaajuus. Ilman jälkisuodinta sen puolikkaan yli peilautuu 'heleys' (909: hatit 31,6 kHz, crash 33,7 kHz, ride 38,6 kHz)." },
         { iHatBits, "CORE", "BITS", 2, 16, 6, 0, uInt, 5, 8, nullptr, 0, "ROMin bittisyys (909: 6). Vähemmän = rakeisempi." },
         // MOTION
         { iHatShimmer, "MOTION", "SHIMMER", 0, 1, 0.5f, 0, uPct, 0.2f, 0.7f, nullptr, 0, "Osasävelten nopea huojunta: elävä pinta." },
@@ -233,7 +235,7 @@ inline const std::vector<Desc>& descs()
         { iHatClick, "STRIKE", "CLICK", 0, 1, 0.05f, 0, uPct, 0, 0.3f, nullptr, 0, "Kapulan napsahdus." },
         { iHatAttack, "STRIKE", "ATTACK", 0, 20, 2.5f, 3, uMs, 0, 5, nullptr, 0, "Nousuaika: pehmentää alun. Liian jyrkkä alku kuulostaa säröltä." },
         // AMP
-        { iHatDecay, "AMP", "DECAY", 10, 6000, 2000, 400, uMs, 60, 3000, nullptr, 0, "VCA:n decay (EXP: aika -60 dB:iin, LINEAR: aika nollaan)." },
+        { iHatDecay, "AMP", "DECAY", 10, 10000, 2250, 400, uMs, 60, 3000, nullptr, 0, "VCA:n decay (EXP: aika -60 dB:iin, LINEAR: aika nollaan). 909:n decay-nuppi 0 / 2 / 4 / 6 / 8 / 10 = suljettu 80 / 160 / 250 / 350 / 400 / 400 ms, avoin 0,8 / 1,3 / 2 / 2,5 / 6 / 10 s." },
         { iHatLinear, "AMP", "DECAY SHAPE", 0, 1, 0, 0, uChoice, 0, 1, expLin(), 2, "EXP = hatit, LINEAR = 909:n crash ja ride (hidas alku, kiihtyvä loppu)." },
         { iHatHp, "AMP", "HP FREQ", 20, 4000, 300, 400, uHz, 150, 1000, nullptr, 0, "Ylipäästö lähdössä." },
         { iHatLp, "AMP", "LP FREQ", 1000, 20000, 20000, 8000, uHz, 8000, 20000, nullptr, 0, "Alipäästö lähdössä (20 kHz = pois)." },
@@ -346,7 +348,7 @@ inline void hatTypeDefaults (LayerSnap& s, int type)
     using C = kdrum::RomCymbal;
     const auto r = C::resolved (type);
     s[iHatType] = (float) type;
-    s[iHatTone] = 0; s[iHatTilt] = 0; s[iHatDarken] = 0;
+    s[iHatTone] = 0; s[iHatTilt] = 0; s[iHatDarken] = 0; s[iHatTune] = 0;
     s[iHatMetal] = (float) r.metal; s[iHatModes] = (float) r.modes; s[iHatBell] = (float) r.bell;
     s[iHatCore] = (float) r.coreDecay; s[iHatRomLen] = (float) r.romLen; s[iHatRomRate] = (float) r.romRate; s[iHatBits] = (float) r.bits;
     s[iHatShimmer] = (float) r.shimmer; s[iHatFm] = (float) r.fmShare; s[iHatSwing] = (float) r.swing; s[iHatBloom] = (float) r.bloom;

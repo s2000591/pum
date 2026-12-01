@@ -120,7 +120,7 @@ int main (int argc, char** argv)
     { // symbaalit: padit 13-16 = 909 CLOSED, OPEN, CRASH, RIDE (ROMit valmiina viestisäikeeltä)
         PumProcessor proc;
         if (auto* v = proc.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
-        const double expectMs[] = { 90, 250, 900, 860 };
+        const double expectMs[] = { 250, 510, 940, 840 };
         for (int p = 12; p < 16; ++p)
         {
             auto a = render (proc, { { 0.05, pum::kFirstNote + p, 127 } }, 1.5);

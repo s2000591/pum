@@ -581,8 +581,9 @@ void EnvEditor::paintCymbal (juce::Graphics& g)
     const auto& c = pal();
     g.setColour (c.mid); g.setFont (mono (13.0f, true));
     g.drawText ("VCA", 8, 3, 60, 18, juce::Justification::left);
-    const float decMs = ctx.get (iHatDecay), romMs = 1000.0f * ctx.get (iHatRomLen);
     const bool lin = ctx.get (iHatLinear) > 0.5f;
+    const float speed = std::exp2 (ctx.get (iHatTune) / 12.0f);
+    const float decMs = ctx.get (iHatDecay) / (lin ? speed : 1.0f), romMs = 1000.0f * ctx.get (iHatRomLen) / speed;
     const float viewMs = juce::jlimit (50.0f, 6000.0f, std::max (std::min (decMs, romMs * 1.6f), romMs) * 1.15f);
     g.setColour (c.bright); g.setFont (mono (13.0f));
     g.drawText (juce::String (lin ? "LINEAR " : "EXP ") + formatValue (*descFor (iHatDecay), decMs) + "   ROM " + formatValue (*descFor (iHatRomLen), romMs / 1000.0f),

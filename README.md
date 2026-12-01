@@ -38,7 +38,8 @@ näytetaajuudellaan, soitetaan ilman jälkisuodinta (peilikuvat = "heleys"), sit
 
 ![Symbaali](samples/symbaali.png)
 
-- **CYMBAL**: TYPE (909 CLOSED / OPEN / CRASH / RIDE; vaihto lataa tyypin 909-arvot), TONE, TILT, SEED
+- **CYMBAL**: TYPE (909 CLOSED / OPEN / CRASH / RIDE; vaihto lataa tyypin 909-arvot), TUNE (909:n tapaan
+  ROMin soittonopeus; tooltipissä nupin asennot puolisävelinä), TONE, TILT, SEED
 - **CORE**: METAL (osasävelet vs. kohina), MODES, BELL, DARKEN, CORE DECAY, ROM LEN, ROM RATE, BITS
 - **MOTION**: SHIMMER, FM SHARE, SWING (heilahdus), BLOOM
 - **STRIKE**: HIT (jysähdys), CLICK (kapula), ATTACK (pehmeä alku)
@@ -78,6 +79,10 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **1.12.2026 (3):** symbaalit kalibroitu uudelleen täysikaistaista 909-sarjaa vasten (ensimmäisen kierroksen
+  näytteet olivat yläpäästä liian tummia): oikeat ROM-taajuudet (hatit 31,6 kHz) ja -pituudet (avoin 519 ms),
+  kirkkaampi yläpää, decay-nupin vaste, TUNE crashille ja ridelle. Ero oikeaan nyt 1,7–3 dB (spektri) ja
+  0,7–2,2 dB (verho). Suljetun hatin oletus-decay vastaa nuppia 5.
 - **1.12.2026 (2):** symbaaligeneraattori (CYMBAL) ja 14 symbaalilähtöpistettä; OPEN A–D ovat kuuntelukierroksen
   avoimen hatin vertailuversiot (E = 909 OPEN), kaikki saa säätimillä toisistaan. Uusi kategoria CYMBAL
   (`cymbal001.wav`). Lopun kompressori (COMP, COMP SPEED).
