@@ -8,6 +8,7 @@
 #include "Engine.h"
 #include "Presets.h"
 #include "SafetyChain.h"
+#include "Dynamics.h"
 
 namespace pum
 {
@@ -15,7 +16,7 @@ inline juce::String u8 (const char* s) { return juce::String::fromUTF8 (s); }
 constexpr int kStateVersion = 1;
 }
 
-class PumProcessor : public juce::AudioProcessor
+class PumProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
     PumProcessor();
@@ -74,6 +75,9 @@ public:
     // esikatselu: sama isku kuin viimeksi soitettu (editorin aaltomuoto)
     int renderPreview (int pad, std::vector<float>& L, std::vector<float>& R);
     double currentSampleRate() const { return sr > 0 ? sr : 48000.0; }
+    // symbaalien ROMit valmiiksi (viestisäie): kutsutaan ajastimesta ja kun kitti vaihtuu
+    void refreshRoms();
+    std::atomic<float> compGrDb { 0.0f };                        // lopun kompressorin vaimennus (näyttö)
 
 private:
     bool writeWavFile (const juce::File& f, std::vector<float>& L, std::vector<float>& R, int n);
@@ -81,6 +85,8 @@ private:
     void trigger (int pad, float vel);
     uint32_t newSeed() { hitCounter = hitCounter * 1664525u + 1013904223u; return hitCounter >> 4; }
 
+    void timerCallback() override { refreshRoms(); }
+    pum::HatRomBank romBank;
     pum::Engine engine { 24 };
     pum::Engine offline { 8 };
     double offlineRate = 0.0;
@@ -93,6 +99,9 @@ private:
     double seqPos = 0.0;
     bool wasHostPlaying = false;
     std::atomic<float>* volume = nullptr;
+    std::atomic<float>* compAmt = nullptr;
+    std::atomic<float>* compSpeed = nullptr;
+    kfx::Kompressori comp;
     float volSmooth = 0.5f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PumProcessor)

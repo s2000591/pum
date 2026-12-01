@@ -66,6 +66,8 @@ juce::String formatValue (const Desc& d, float v)
         case uOct: return (v > 0.005f ? "+" : "") + juce::String (v, 2) + " oct";
         case uInt: return juce::String (juce::roundToInt (v));
         case uRatio: return juce::String (v, 1);
+        case uSec: return v < 1.0f ? juce::String (juce::roundToInt (v * 1000.0f)) + " ms" : juce::String (v, 2) + " s";
+        case uDbOct: return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB/oct";
         case uChoice: return d.choices ? juce::String (d.choices[juce::jlimit (0, d.nChoices - 1, juce::roundToInt (v))]) : juce::String (juce::roundToInt (v));
         default:
             if (juce::String (d.name) == "PAN")
@@ -247,7 +249,7 @@ void LayerList::mouseDown (const juce::MouseEvent& e)
     repaint();
     if (! e.mods.isPopupMenu()) return;
     juce::PopupMenu m;
-    m.addItem (1, "Init clap"); m.addItem (2, "Copy layer"); m.addItem (3, "Paste layer", hasClip); m.addItem (4, "Clear (off)"); m.addItem (5, "Mute / unmute");
+    m.addItem (1, "Init clap"); m.addItem (6, "Init cymbal"); m.addItem (2, "Copy layer"); m.addItem (3, "Paste layer", hasClip); m.addItem (4, "Clear (off)"); m.addItem (5, "Mute / unmute");
     juce::Component::SafePointer<LayerList> sp (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [sp, l] (int r)
     {
@@ -255,6 +257,7 @@ void LayerList::mouseDown (const juce::MouseEvent& e)
         auto& cx = sp->ctx;
         auto& ld = cx.proc.kit.pad[(size_t) cx.pad].layer[(size_t) l];
         if (r == 1) writeLayer (ld, defaultLayer (gClap));
+        else if (r == 6) writeLayer (ld, defaultLayer (gHat));
         else if (r == 2) { readLayer (ld, sp->clip); sp->hasClip = true; }
         else if (r == 3 && sp->hasClip) writeLayer (ld, sp->clip);
         else if (r == 4) writeLayer (ld, emptyLayer());
@@ -331,6 +334,8 @@ juce::Rectangle<float> HitView::specArea() const { auto r = getLocalBounds().toF
 float HitView::viewMs() const
 {
     auto s = const_cast<HitView*> (this)->ctx.snap();
+    if ((int) s[iGen] == gHat)   // symbaali: alku lähikuvana tai koko soitto
+        return full ? juce::jlimit (60.0f, 2500.0f, (float) (len * 1000.0 / rate) * 1.05f) : 60.0f;
     EnvTable bt; bt.build (envFrom (s, eBurst));
     const auto sc = computeSchedule (s, bt, nullptr);
     float end = 0;
@@ -342,6 +347,8 @@ float HitView::viewMs() const
 void HitView::layoutBars (std::vector<Bar>& out, Schedule& sc) const
 {
     auto s = const_cast<HitView*> (this)->ctx.snap();
+    out.clear();
+    if ((int) s[iGen] == gHat) { sc = Schedule(); return; }   // symbaalilla ei purskeita
     EnvTable bt; bt.build (envFrom (s, eBurst));
     sc = computeSchedule (s, bt, nullptr);
     const auto a = waveArea();
@@ -361,6 +368,7 @@ void HitView::paint (juce::Graphics& g)
     box (g, all);
     const auto a = waveArea();
     const float vm = viewMs();
+    const bool cym = (int) ctx.get (iGen) == gHat;
     // ruudukko
     const float gridMs = vm > 1200 ? 200 : vm > 500 ? 100 : vm > 200 ? 50 : vm > 80 ? 20 : 10;
     g.setFont (mono (11.5f));
@@ -383,10 +391,10 @@ void HitView::paint (juce::Graphics& g)
         if ((i == 1) == full) { g.setColour (c.mid); g.fillRect (zr); g.setColour (c.bg); }
         else { g.setColour (c.dim); g.drawRect (zr, 1); g.setColour (c.mid); }
         g.setFont (mono (11.5f, true));
-        g.drawText (i == 0 ? "BURSTS" : "FULL", zr, juce::Justification::centred);
+        g.drawText (i == 0 ? (cym ? "ATTACK" : "BURSTS") : "FULL", zr, juce::Justification::centred);
     }
     g.setColour (c.dim); g.setFont (mono (11.5f));
-    g.drawText ("drag bars: time / level", getWidth() - 330, 3, 180, 16, juce::Justification::right);
+    g.drawText (cym ? "909 ROM cymbal" : "drag bars: time / level", getWidth() - 330, 3, 180, 16, juce::Justification::right);
 
     // aaltomuoto (min/max pikselisarakkeittain)
     if (len > 1)
@@ -528,6 +536,7 @@ void EnvEditor::paint (juce::Graphics& g)
 {
     const auto& c = pal();
     box (g, getLocalBounds().toFloat());
+    if ((int) ctx.get (iGen) == gHat) { paintCymbal (g); return; }
     static const char* names[] = { "BURST", "TAIL", "FILTER" };
     for (int i = 0; i < 3; ++i)
     {
@@ -566,13 +575,55 @@ void EnvEditor::paint (juce::Graphics& g)
     g.setColour (c.dim); g.setFont (mono (11.0f));
     g.drawText ("click add  drag move  dbl-click del  alt-drag curve", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
 }
+// symbaali: VCA-käyrä (EXP / LINEAR) ja ROMin loppu (ääni katkeaa siihen)
+void EnvEditor::paintCymbal (juce::Graphics& g)
+{
+    const auto& c = pal();
+    g.setColour (c.mid); g.setFont (mono (13.0f, true));
+    g.drawText ("VCA", 8, 3, 60, 18, juce::Justification::left);
+    const float decMs = ctx.get (iHatDecay), romMs = 1000.0f * ctx.get (iHatRomLen);
+    const bool lin = ctx.get (iHatLinear) > 0.5f;
+    const float viewMs = juce::jlimit (50.0f, 6000.0f, std::max (std::min (decMs, romMs * 1.6f), romMs) * 1.15f);
+    g.setColour (c.bright); g.setFont (mono (13.0f));
+    g.drawText (juce::String (lin ? "LINEAR " : "EXP ") + formatValue (*descFor (iHatDecay), decMs) + "   ROM " + formatValue (*descFor (iHatRomLen), romMs / 1000.0f),
+                60, 3, getWidth() - 66, 18, juce::Justification::right);
+    const auto r = plot();
+    g.setColour (c.dim.withAlpha (0.35f));
+    for (int i = 1; i < 4; ++i) g.drawHorizontalLine ((int) (r.getY() + r.getHeight() * i / 4), r.getX(), r.getRight());
+    g.setColour (c.dim); g.drawRect (r, 1.0f);
+    juce::Path p;
+    for (int i = 0; i <= 240; ++i)
+    {
+        const float t = viewMs * i / 240.0f;
+        float v = lin ? std::max (0.0f, 1.0f - t / decMs) : std::exp (-6.9078f * t / decMs);
+        if (t > romMs) v = 0.0f;
+        // näytetään desibeleinä (-60..0 dB), kuten korva kuulee
+        const float y = juce::jlimit (0.0f, 1.0f, 1.0f + 20.0f * std::log10 (std::max (1e-6f, v)) / 60.0f);
+        const auto pt = juce::Point<float> (r.getX() + r.getWidth() * i / 240.0f, r.getBottom() - r.getHeight() * y);
+        if (i == 0) p.startNewSubPath (pt); else p.lineTo (pt);
+    }
+    if (ctx.proc.crtOn()) { g.setColour (c.mid.withAlpha (0.2f)); g.strokePath (p, juce::PathStrokeType (3.5f)); }
+    g.setColour (c.mid); g.strokePath (p, juce::PathStrokeType (1.5f));
+    if (romMs < viewMs)
+    {
+        const float x = r.getX() + r.getWidth() * romMs / viewMs;
+        const float dash[] = { 3.0f, 3.0f };
+        g.setColour (c.dim); g.drawDashedLine ({ x, r.getY(), x, r.getBottom() }, dash, 2, 1.0f);
+        g.drawText ("ROM END", (int) x + 3, (int) r.getY() + 2, 70, 12, juce::Justification::left);
+    }
+    g.setColour (c.dim); g.setFont (mono (11.0f));
+    g.drawText ("dB scale, 0 .. -60 dB   (AMP: DECAY, DECAY SHAPE; CORE: ROM LEN)", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
+}
+
 void EnvEditor::mouseMove (const juce::MouseEvent& e)
 {
+    if ((int) ctx.get (iGen) == gHat) return;
     const int h = hitPoint (e.position, read());
     if (h != hover) { hover = h; repaint(); }
 }
 void EnvEditor::mouseDown (const juce::MouseEvent& e)
 {
+    if ((int) ctx.get (iGen) == gHat) return;
     for (int i = 0; i < 3; ++i) if (tab (i).contains (e.getPosition())) { env = i; repaint(); return; }
     auto pts = read();
     drag = hitPoint (e.position, pts);
@@ -592,6 +643,7 @@ void EnvEditor::mouseDown (const juce::MouseEvent& e)
 }
 void EnvEditor::mouseDrag (const juce::MouseEvent& e)
 {
+    if ((int) ctx.get (iGen) == gHat) return;
     if (drag < 0) return;
     auto pts = read();
     if (drag >= pts.n) return;
@@ -613,6 +665,7 @@ void EnvEditor::mouseDrag (const juce::MouseEvent& e)
 }
 void EnvEditor::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if ((int) ctx.get (iGen) == gHat) return;
     auto pts = read();
     const int i = hitPoint (e.position, pts);
     if (i <= 0 || i >= pts.n - 1) return;
@@ -843,12 +896,14 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
         juce::String::fromUTF8 ("         Alareunan viiva = rumpualue. Oikea klikkaus tai F4 hiiren alla = lukitus."),
         juce::String::fromUTF8 ("HIT: purskepylväät vedettävissä (aika ja taso), tuplaklikkaus palauttaa. Klikkaus tyhjään = soita."),
         juce::String::fromUTF8 ("VERHOT: BURST = yhden purskeen muoto, TAIL = hännän muoto, FILTER = suotimen liike."),
+        juce::String::fromUTF8 ("CYMBAL: 909-tyyppinen ROM-symbaali. TYPE lataa tyypin arvot; oikealla VCA-käyrä ja ROMin loppu."),
+        juce::String::fromUTF8 ("MASTER: COMP = pieni kompressori lopussa kuunteluun (ei vaikuta tallennuksiin)."),
         "#KEYS",
         juce::String::fromUTF8 ("F2 RAND     satunnaistaa kerroksen rumpualueen sisällä (lukitut pysyvät)"),
         juce::String::fromUTF8 ("F3 VAR x8   kahdeksan pientä muunnelmaa suoraan WAVeiksi"),
         juce::String::fromUTF8 ("F5 SEQ      sekvensseri: klikkaus = isku, oikea klikkaus / shift = aksentti; F9 = play"),
         juce::String::fromUTF8 ("F6/F7       kopioi / liitä koko padi"),
-        juce::String::fromUTF8 ("F8 INIT     lähtöpisteet genreittäin (42): classic, acoustic, 80s, chip, techno, house, goa/psy, trap, experimental"),
+        juce::String::fromUTF8 ("F8 INIT     lähtöpisteet genreittäin (56): classic, acoustic, 80s, chip, techno, house, goa/psy, trap, experimental, cymbal"),
         juce::String::fromUTF8 ("F10 SAVE    tallentaa juuri kuullun iskun: <kansio>/<kategoria><nnn>.wav, ei dialogeja"),
         juce::String::fromUTF8 ("F11 SETUP   tallennuskansio, normalisointi, teema"),
         juce::String::fromUTF8 ("SPACE       soita valittu padi"),
@@ -867,12 +922,36 @@ PumEditor::~PumEditor()
     setLookAndFeel (nullptr);
 }
 
+int PumEditor::viewGen() { return (int) ctx.get (iGen) == gHat ? gHat : gClap; }
+
+void PumEditor::setLayerValue (int idx, float v)
+{
+    const int before = viewGen();
+    ctx.set (idx, v);
+    if (idx == iHatType || (idx == iGen && (int) v == gHat && ! hatParamsValid (ctx.snap())))
+    {
+        // tyypin vaihto lataa sen 909-arvot (vanhoissa tiloissa symbaalin arvot ovat nollia)
+        auto s = ctx.snap();
+        hatTypeDefaults (s, juce::jlimit (0, 3, juce::roundToInt (idx == iHatType ? v : s[iHatType])));
+        for (int i = iHatFirst; i <= iHatLast; ++i) ctx.at (i).store (s[(size_t) i]);
+        ctx.dataChanged();
+    }
+    if (idx == iGen || idx == iLevel || idx == iMute) layers.repaint();
+    if (viewGen() != before || idx == iHatType) { refreshAll(); envEd.repaint(); }
+}
+
 void PumEditor::buildRows()
 {
     // kerroksen parametrit osioittain viiteen sarakkeeseen
-    static const std::vector<std::vector<juce::String>> cols = {
+    // generaattorikohtaiset sarakkeet: rivit rakennetaan kerran, näkyvyys vaihtuu kerroksen generaattorin mukaan
+    static const std::vector<std::vector<juce::String>> clapCols = {
         { "LAYER", "NOISE" }, { "CLAPPERS", "BURSTS" }, { "FILTER" }, { "TAIL" }, { "COLOUR", "LIFE" } };
+    static const std::vector<std::vector<juce::String>> hatCols = {
+        { "LAYER", "CYMBAL" }, { "CORE" }, { "MOTION", "STRIKE" }, { "AMP" } };
     const int x0 = 264, y0 = 314, colW = 186, gap = 8, rowH = 19, hdrH = 22;
+    for (int gview : { gClap, gHat })
+    {
+    const auto& cols = gview == gHat ? hatCols : clapCols;
     for (int ci = 0; ci < (int) cols.size(); ++ci)
     {
         int y = y0;
@@ -880,25 +959,28 @@ void PumEditor::buildRows()
         for (auto& sec : cols[(size_t) ci])
         {
             sections.push_back ({ sec, { x, y, colW, hdrH - 2 } });
+            sectionGen.push_back (gview);
             y += hdrH;
             for (auto& d : descs())
             {
                 if (sec != d.section) continue;
                 const int idx = d.idx;
                 auto r = std::make_unique<ui::BarRow> (ctx, d, [this, idx] { return ctx.get (idx); },
-                                                       [this, idx] (float v) { ctx.set (idx, v); if (idx == iGen || idx == iLevel || idx == iMute) layers.repaint(); }, idx);
+                                                       [this, idx] (float v) { setLayerValue (idx, v); }, idx);
                 r->setBounds (x, y, colW, rowH - 1);
-                addAndMakeVisible (*r);
+                addChildComponent (*r);
                 rows.push_back (std::move (r));
+                rowGen.push_back (gview);
                 y += rowH;
             }
             y += 6;
         }
     }
+    }
 
     // padin rivit (vasen sarake)
     static const char* chokeNames[] = { "OFF", "1", "2", "3", "4" };
-    static const char* catNames[] = { "CLAP", "KICK", "SNARE", "HAT", "TOM", "PERC", "FX" };
+    static const char* catNames[] = { "CLAP", "KICK", "SNARE", "HAT", "TOM", "PERC", "FX", "CYMBAL" };
     static const Desc padDescs[] = {
         { pCategory, "PAD", "CATEGORY", 0, catCount - 1, 0, 0, uChoice, 0, catCount - 1, catNames, catCount, "Kategoria: tiedostonimen etuliite (clap001.wav) ja ruudukon lyhenne." },
         { pLevel, "PAD", "LEVEL", -36, 6, 0, 0, uDb, -12, 0, nullptr, 0, "Padin taso." },
@@ -924,6 +1006,19 @@ void PumEditor::buildRows()
     vr->setBounds (12, 596, 240, 18);
     addAndMakeVisible (*vr);
     padRows.push_back (std::move (vr));
+    // pieni kompressori ketjun lopussa (testausta varten, ei vaikuta WAVeihin)
+    static const Desc compDesc { 0, "MASTER", "COMP", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0,
+        "Pieni kompressori ketjun lopussa: kuuntele kittiä valmiimpana ilman erillistä efektiä (0 = pois). Automaattinen tasonkorjaus. Ei vaikuta tallennettuihin WAVeihin." };
+    static const Desc compSpDesc { 0, "MASTER", "COMP SPEED", 0, 1, 0.7f, 0, uPct, 0.3f, 0.9f, nullptr, 0, "Kompressorin nopeus: pieni = hidas (isku läpi, pumppaa), suuri = nopea (tasoittaa)." };
+    for (auto pr : { std::make_pair (&compDesc, "comp"), std::make_pair (&compSpDesc, "compSpeed") })
+    {
+        auto* cp = proc.apvts.getParameter (pr.second);
+        auto cr = std::make_unique<ui::BarRow> (ctx, *pr.first, [cp] { return cp->convertFrom0to1 (cp->getValue()); },
+                                                [cp] (float v) { cp->setValueNotifyingHost (cp->convertTo0to1 (v)); });
+        cr->setBounds (12, pr.first == &compDesc ? 615 : 634, 240, 18);
+        addAndMakeVisible (*cr);
+        padRows.push_back (std::move (cr));
+    }
 
     // sekvensserin rivit
     static const Desc bpmDesc { 0, "SEQ", "BPM", 40, 240, 120, 0, uInt, 70, 180, nullptr, 0, "Sekvensserin tempo (isännän tempo, jos isäntä soittaa)." };
@@ -980,11 +1075,18 @@ void PumEditor::paint (juce::Graphics& g)
     ui::header (g, { 12, 282, 240, 18 }, "PAD");
     ui::header (g, { 12, 444, 240, 18 }, "LAYERS");
     ui::header (g, { 12, 576, 240, 18 }, "MASTER");
+    if (proc.compGrDb.load() > 0.05f)
+    {
+        g.setColour (c.mid); g.setFont (ui::mono (12.0f));
+        g.drawText ("GR -" + juce::String (proc.compGrDb.load(), 1) + " dB", 12, 576, 236, 18, juce::Justification::right);
+    }
     g.setColour (c.dim); g.setFont (ui::mono (12.0f));
     g.drawText (juce::String::fromUTF8 ("F8 = starting points"), 12, 412, 240, 18, juce::Justification::left);
     if (mode == 0)
-        for (auto& s : sections)
+        for (size_t si = 0; si < sections.size(); ++si)
         {
+            const auto& s = sections[si];
+            if (sectionGen[si] != viewGen()) continue;
             ui::header (g, s.second, s.first);
             g.setColour (c.dim.withAlpha (0.6f));
             g.drawHorizontalLine (s.second.getBottom(), (float) s.second.getX() + 80, (float) s.second.getRight());
@@ -1000,7 +1102,7 @@ void PumEditor::paint (juce::Graphics& g)
 void PumEditor::showMode (int m)
 {
     mode = m;
-    for (auto& r : rows) r->setVisible (m == 0);
+    for (size_t i = 0; i < rows.size(); ++i) rows[i]->setVisible (m == 0 && rowGen[i] == viewGen());
     for (auto& r : seqRows) r->setVisible (m == 1);
     seq.setVisible (m == 1);
     help.setVisible (m == 2);
@@ -1015,8 +1117,10 @@ void PumEditor::refreshAll()
 {
     padName.setText (proc.padNames[ctx.pad], juce::dontSendNotification);
     nextName = proc.nextFileFor (ctx.pad).getFileName();
+    if (mode == 0) for (size_t i = 0; i < rows.size(); ++i) rows[i]->setVisible (rowGen[i] == viewGen());
     for (auto& r : rows) r->repaint();
     for (auto& r : padRows) r->repaint();
+    repaint (paramArea);
     pads.repaint(); layers.repaint(); envEd.repaint(); seq.repaint(); setup.repaint();
     dirty = true;
     repaint (0, 0, getWidth(), 46);
@@ -1027,7 +1131,7 @@ void PumEditor::randomize()
     juce::Random rnd;
     for (const auto& d : descs())
     {
-        if (d.idx < iNoiseA || ctx.locks[(size_t) d.idx]) continue;
+        if (d.idx < iNoiseA || ctx.locks[(size_t) d.idx] || ! descForGen (d.idx, viewGen()) || d.idx == iHatType) continue;
         if (d.unit == uChoice)
         {
             if (rnd.nextFloat() < 0.3f) ctx.at (d.idx).store ((float) rnd.nextInt (d.nChoices));
@@ -1066,6 +1170,9 @@ void PumEditor::applyStart()
         const auto L = makeStart (r - 1);
         for (int l = 0; l < kLayers; ++l) writeLayer (e.proc.kit.pad[(size_t) e.ctx.pad].layer[(size_t) l], L[(size_t) l]);
         e.proc.padNames.set (e.ctx.pad, st.name);
+        auto& pp = e.proc.kit.pad[(size_t) e.ctx.pad].p;
+        if (st.category != catClap) pp[pCategory].store ((float) st.category);
+        if (st.choke >= 0) pp[pChoke].store ((float) st.choke);
         e.ctx.layer = 0;
         e.ctx.dataChanged();
         e.refreshAll();

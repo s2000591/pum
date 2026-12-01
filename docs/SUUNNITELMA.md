@@ -122,7 +122,7 @@ Lähtö kulkee aina kirjaston `kh::SafetyChain`in läpi (NaN-vahti, DC-esto, lim
 ## Vaiheet
 1. Runko, data-arkkitehtuuri, taputusgeneraattori, pääteulkoasu, WAV-tallennus, sekvensseri (v0.1).
 2. Sävy/pudotus-generaattori (kick, tom) ja kohinageneraattori (snare, hat).
-3. Metalli ja FM-pari (hatit, symbaalit, kellot).
+3. Metalli ja FM-pari (hatit, symbaalit, kellot). *909-tyyppiset ROM-symbaalit tehty (CYMBAL, 1.12.2026).*
 4. Chip, modaali, KS.
 5. Modulaatiomatriisi kerrosten välillä.
 

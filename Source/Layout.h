@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <initializer_list>
 #include <vector>
 #include "Drums.h"
@@ -20,7 +21,7 @@ constexpr int kPads = 16, kLayers = 4, kLayerFloats = 384, kPadFloats = 16, kSte
 constexpr int kMaxClappers = 8, kMaxBursts = 8, kEnvPoints = kdrum::kBpMax, kNumEnvs = 3;
 constexpr int kFirstNote = 36; // C1 = pad 1
 
-enum Generator { gOff = 0, gClap = 1, gCount };
+enum Generator { gOff = 0, gClap = 1, gHat = 2, gCount };
 
 // --- Kerroksen indeksit. 0..7 yhteiset kaikille generaattoreille.
 enum Idx
@@ -36,6 +37,13 @@ enum Idx
     iRoomMix, iRoomSize, iRoomDamp, iRoomGate,
     iTransient = 80, iDriveType, iDriveAmt, iDriveTone, iExciter, iHaas, iWidth, iCombMs, iCombFb, iCombMix,
     iLifeTime = 96, iLifeTone, iLifeLevel, iLifeBurst, iVelLevel, iVelTone,
+    // symbaali (kdrum::RomCymbal) 102..127
+    iHatType = 102, iHatTone, iHatTilt, iHatSeed, iHatDecay, iHatLinear, iHatHp, iHatLp,
+    iHatMetal = 110, iHatModes, iHatBell, iHatDarken, iHatCore, iHatRomLen, iHatRomRate, iHatBits,
+    iHatShimmer = 118, iHatFm, iHatSwing, iHatBloom,
+    iHatHit = 122, iHatClick, iHatAttack,
+    iHatVelLevel = 125, iHatVelDecay, iHatJitter,
+    iHatFirst = iHatType, iHatLast = iHatJitter,
     // verhot: 3 kpl, kukin [määrä, 16 × (aika, taso, käyrä)]
     iEnvBase = 160, kEnvStride = 1 + 3 * kEnvPoints,
     // purskepylväät: 8 aikasiirtoa (ms) + 8 tasokerrointa
@@ -48,25 +56,25 @@ static_assert (iBarL + kMaxBursts <= kLayerFloats, "pylväät eivät mahdu");
 
 // --- Padin indeksit
 enum PadIdx { pCategory = 0, pLevel, pPan, pChoke };
-enum Category { catClap = 0, catKick, catSnare, catHat, catTom, catPerc, catFx, catCount };
+enum Category { catClap = 0, catKick, catSnare, catHat, catTom, catPerc, catFx, catCymbal, catCount };
 inline const char* categoryName (int c)
 {
-    static const char* n[] = { "CLAP", "KICK", "SNARE", "HAT", "TOM", "PERC", "FX" };
+    static const char* n[] = { "CLAP", "KICK", "SNARE", "HAT", "TOM", "PERC", "FX", "CYMBAL" };
     return n[std::clamp (c, 0, catCount - 1)];
 }
 inline const char* categoryFile (int c)
 {
-    static const char* n[] = { "clap", "kick", "snare", "hat", "tom", "perc", "fx" };
+    static const char* n[] = { "clap", "kick", "snare", "hat", "tom", "perc", "fx", "cymbal" };
     return n[std::clamp (c, 0, catCount - 1)];
 }
 inline const char* categoryShort (int c)
 {
-    static const char* n[] = { "CP", "BD", "SD", "HH", "TM", "PC", "FX" };
+    static const char* n[] = { "CP", "BD", "SD", "HH", "TM", "PC", "FX", "CY" };
     return n[std::clamp (c, 0, catCount - 1)];
 }
 
 // --- Parametrikuvaus
-enum Unit { uPlain, uMs, uHz, uDb, uPct, uSemi, uOct, uInt, uChoice, uRatio };
+enum Unit { uPlain, uMs, uHz, uDb, uPct, uSemi, uOct, uInt, uChoice, uRatio, uSec, uDbOct };
 
 struct Desc
 {
@@ -103,7 +111,12 @@ inline const char* const* driveNames()
 }
 constexpr int kDriveTypes = 14;
 inline const char* const* threshNames() { static const char* n[] = { "TIME", "THRESHOLD" }; return n; }
-inline const char* const* genNames() { static const char* n[] = { "OFF", "CLAP" }; return n; }
+inline const char* const* genNames() { static const char* n[] = { "OFF", "CLAP", "CYMBAL" }; return n; }
+inline const char* const* cymbalNames() { static const char* n[] = { "909 CLOSED", "909 OPEN", "909 CRASH", "909 RIDE" }; return n; }
+inline const char* const* expLin() { static const char* n[] = { "EXP", "LINEAR" }; return n; }
+// kuuluuko parametri generaattorille (editorin rivit, satunnaistus, variaatiot)
+inline bool isHatIdx (int idx) { return idx >= iHatFirst && idx <= iHatLast; }
+inline bool descForGen (int idx, int gen) { return idx < iNoiseA || (gen == gHat ? isHatIdx (idx) : ! isHatIdx (idx)); }
 inline const char* const* offOn() { static const char* n[] = { "OFF", "ON" }; return n; }
 
 // Taulukon järjestys = näyttöjärjestys osioittain.
@@ -195,6 +208,38 @@ inline const std::vector<Desc>& descs()
         { iLifeBurst, "LIFE", "BURST JITTER", 0, 1, 0.2f, 0, uPct, 0, 0.4f, nullptr, 0, "Purskeiden tasot vaihtelevat iskusta toiseen." },
         { iVelLevel, "LIFE", "VEL > LEVEL", 0, 1, 0.7f, 0, uPct, 0.3f, 1, nullptr, 0, "Velocityn vaikutus tasoon." },
         { iVelTone, "LIFE", "VEL > TONE", 0, 1, 0.3f, 0, uOct, 0, 0.6f, nullptr, 0, "Velocityn vaikutus sävyyn: kovempi isku = kirkkaampi." },
+        // CYMBAL (909-tyyppinen ROM-symbaali ilman näytteitä: kdrum::RomCymbal)
+        { iHatType, "CYMBAL", "TYPE", 0, 3, 1, 0, uChoice, 0, 3, cymbalNames(), 4,
+          "Symbaalin tyyppi. Vaihto lataa tyypin 909-arvot kaikkiin CORE-, MOTION- ja STRIKE-säätimiin sekä AMP-decayhin." },
+        { iHatTone, "CYMBAL", "TONE", -1, 1, 0, 0, uOct, -0.4f, 0.4f, nullptr, 0, "Siirtää koko profiilia oktaaveina: - = tummempi ja pienempi, + = kirkkaampi." },
+        { iHatTilt, "CYMBAL", "TILT", -6, 6, 0, 0, uDbOct, -3, 3, nullptr, 0, "Spektrin kallistus dB/oktaavi 5 kHz:n ympäri (lisäys tyypin omaan). - = pehmeä, + = sihisevä." },
+        { iHatSeed, "CYMBAL", "SEED", 0, 999, 909, 0, uInt, 0, 999, nullptr, 0, "Osasävelten arvonta: eri siemen = eri symbaali samalla sävyllä. ROM on sama joka iskulla kuten 909:ssä." },
+        // CORE
+        { iHatMetal, "CORE", "METAL", 0, 1, 1, 0, uPct, 0.7f, 1, nullptr, 0, "Osasävelet (100 %) vai kohina (0 %). Pienempi = suhisevampi." },
+        { iHatModes, "CORE", "MODES", 20, 1000, 250, 200, uInt, 80, 400, nullptr, 0, "Osasävelten määrä: vähän = helisevä ja sointuva, paljon = tiheä ja sihisevä." },
+        { iHatBell, "CORE", "BELL", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Kellon iskuosat (riden kupu)." },
+        { iHatDarken, "CORE", "DARKEN", -0.5f, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Korkeat osasävelet vaimenevat nopeammin (lisäys tyypin omaan): soitto tummuu ajan myötä." },
+        { iHatCore, "CORE", "CORE DECAY", 0.05f, 10, 0.75f, 1, uSec, 0.2f, 6, nullptr, 0, "Ytimen oma soiton pituus sekunteina (ennen VCA:ta ja ROMin loppua)." },
+        { iHatRomLen, "CORE", "ROM LEN", 0.02f, 2, 0.245f, 0.3f, uSec, 0.1f, 1.2f, nullptr, 0, "ROMin pituus sekunteina: ääni katkeaa tähän, vaikka VCA olisi pidempi (909: avoin 245 ms)." },
+        { iHatRomRate, "CORE", "ROM RATE", 8000, 48000, 30310, 25000, uHz, 22000, 40000, nullptr, 0, "ROMin näytetaajuus. Ilman jälkisuodinta sen puolikkaan yli peilautuu 'heleys' (909: 30–37 kHz)." },
+        { iHatBits, "CORE", "BITS", 2, 16, 6, 0, uInt, 5, 8, nullptr, 0, "ROMin bittisyys (909: 6). Vähemmän = rakeisempi." },
+        // MOTION
+        { iHatShimmer, "MOTION", "SHIMMER", 0, 1, 0.5f, 0, uPct, 0.2f, 0.7f, nullptr, 0, "Osasävelten nopea huojunta: elävä pinta." },
+        { iHatFm, "MOTION", "FM SHARE", 0, 1, 0.1f, 0, uPct, 0, 1, nullptr, 0, "Huojunnasta taajuusvaellusta (100 %) vai pelkkää tason aaltoilua (0 %)." },
+        { iHatSwing, "MOTION", "SWING", 0, 1, 0.15f, 0, uPct, 0, 0.6f, nullptr, 0, "Heilahdus: kaistat aaltoilevat hitaasti iskun jälkeen (symbaalin keinunta)." },
+        { iHatBloom, "MOTION", "BLOOM", 0, 1, 0.3f, 0, uPct, 0, 0.6f, nullptr, 0, "Diskantit nousevat hetken iskun jälkeen: energia siirtyy ylös." },
+        // STRIKE
+        { iHatHit, "STRIKE", "HIT", 0, 1, 0.2f, 0, uPct, 0, 0.6f, nullptr, 0, "Matala-keskialueen jysähdys iskun hetkellä." },
+        { iHatClick, "STRIKE", "CLICK", 0, 1, 0.05f, 0, uPct, 0, 0.3f, nullptr, 0, "Kapulan napsahdus." },
+        { iHatAttack, "STRIKE", "ATTACK", 0, 20, 2.5f, 3, uMs, 0, 5, nullptr, 0, "Nousuaika: pehmentää alun. Liian jyrkkä alku kuulostaa säröltä." },
+        // AMP
+        { iHatDecay, "AMP", "DECAY", 10, 6000, 2000, 400, uMs, 60, 3000, nullptr, 0, "VCA:n decay (EXP: aika -60 dB:iin, LINEAR: aika nollaan)." },
+        { iHatLinear, "AMP", "DECAY SHAPE", 0, 1, 0, 0, uChoice, 0, 1, expLin(), 2, "EXP = hatit, LINEAR = 909:n crash ja ride (hidas alku, kiihtyvä loppu)." },
+        { iHatHp, "AMP", "HP FREQ", 20, 4000, 300, 400, uHz, 150, 1000, nullptr, 0, "Ylipäästö lähdössä." },
+        { iHatLp, "AMP", "LP FREQ", 1000, 20000, 20000, 8000, uHz, 8000, 20000, nullptr, 0, "Alipäästö lähdössä (20 kHz = pois)." },
+        { iHatVelLevel, "AMP", "VEL > LEVEL", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Velocityn vaikutus tasoon." },
+        { iHatVelDecay, "AMP", "VEL > DECAY", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Hiljaisempi isku = lyhyempi decay." },
+        { iHatJitter, "AMP", "LEVEL JITTER", 0, 6, 0, 0, uDb, 0, 1.5f, nullptr, 0, "Joka iskussa pieni tasoero." },
     };
     return d;
 }
@@ -295,12 +340,58 @@ inline EnvPts defaultEnv (int e)
     }
 }
 
+// symbaalityypin 909-arvot kerrokseen (CORE, MOTION, STRIKE, AMP-decay; TONE, TILT ja DARKEN ovat lisäyksiä -> 0)
+inline void hatTypeDefaults (LayerSnap& s, int type)
+{
+    using C = kdrum::RomCymbal;
+    const auto r = C::resolved (type);
+    s[iHatType] = (float) type;
+    s[iHatTone] = 0; s[iHatTilt] = 0; s[iHatDarken] = 0;
+    s[iHatMetal] = (float) r.metal; s[iHatModes] = (float) r.modes; s[iHatBell] = (float) r.bell;
+    s[iHatCore] = (float) r.coreDecay; s[iHatRomLen] = (float) r.romLen; s[iHatRomRate] = (float) r.romRate; s[iHatBits] = (float) r.bits;
+    s[iHatShimmer] = (float) r.shimmer; s[iHatFm] = (float) r.fmShare; s[iHatSwing] = (float) r.swing; s[iHatBloom] = (float) r.bloom;
+    s[iHatHit] = (float) r.hit; s[iHatClick] = (float) r.click; s[iHatAttack] = (float) r.attack;
+    bool lin = false;
+    s[iHatDecay] = (float) (1000.0 * C::defaultDecay (type, lin));
+    s[iHatLinear] = lin ? 1.0f : 0.0f;
+}
+// kerroksen symbaaliparametrit -> RomCymbal-muoto
+inline kdrum::RomCymbal::Shape hatShape (const LayerSnap& s)
+{
+    kdrum::RomCymbal::Shape h;
+    h.type = std::clamp ((int) std::lround (s[iHatType]), 0, 3);
+    h.tone = s[iHatTone]; h.tilt = s[iHatTilt]; h.seed = (uint32_t) std::lround (std::max (0.0f, s[iHatSeed]));
+    h.metal = std::clamp (s[iHatMetal], 0.0f, 1.0f); h.modes = std::clamp ((int) std::lround (s[iHatModes]), 8, 1000);
+    h.bell = std::clamp (s[iHatBell], 0.0f, 1.0f); h.darken = s[iHatDarken];
+    h.coreDecay = std::clamp (s[iHatCore], 0.05f, 10.0f); h.romLen = std::clamp (s[iHatRomLen], 0.02f, 2.0f);
+    h.romRate = std::clamp (s[iHatRomRate], 8000.0f, 48000.0f); h.bits = std::clamp (s[iHatBits], 2.0f, 16.0f);
+    h.shimmer = std::clamp (s[iHatShimmer], 0.0f, 1.0f); h.fmShare = std::clamp (s[iHatFm], 0.0f, 1.0f);
+    h.swing = std::clamp (s[iHatSwing], 0.0f, 1.0f); h.bloom = std::clamp (s[iHatBloom], 0.0f, 1.0f);
+    h.hit = std::clamp (s[iHatHit], 0.0f, 1.0f); h.click = std::clamp (s[iHatClick], 0.0f, 1.0f); h.attack = std::clamp (s[iHatAttack], 0.0f, 20.0f);
+    return h;
+}
+// ROMin tunniste: muuttuu vain, kun ROMiin vaikuttava säädin muuttuu (FNV-1a)
+inline uint64_t hatKey (const LayerSnap& s)
+{
+    uint64_t h = 1469598103934665603ull;
+    for (int i : { iHatType, iHatTone, iHatTilt, iHatSeed, iHatMetal, iHatModes, iHatBell, iHatDarken, iHatCore, iHatRomLen, iHatRomRate,
+                   iHatBits, iHatShimmer, iHatFm, iHatSwing, iHatBloom, iHatHit, iHatClick, iHatAttack })
+    {
+        uint32_t b; const float v = s[(size_t) i]; std::memcpy (&b, &v, 4);
+        for (int k = 0; k < 4; ++k) { h ^= (b >> (8 * k)) & 0xffu; h *= 1099511628211ull; }
+    }
+    return h;
+}
+// vanhoissa tiloissa symbaalin indeksit ovat nollia
+inline bool hatParamsValid (const LayerSnap& s) { return s[iHatRomRate] >= 8000.0f && s[iHatDecay] >= 10.0f; }
+
 // oletuskerros generaattorille
 inline LayerSnap defaultLayer (int gen = gClap)
 {
     LayerSnap s {};
     for (auto& d : descs()) if (d.idx >= 0) s[(size_t) d.idx] = d.def;
     s[iGen] = (float) gen;
+    hatTypeDefaults (s, 1);
     for (int e = 0; e < kNumEnvs; ++e) envTo (s, e, defaultEnv (e));
     for (int b = 0; b < kMaxBursts; ++b) { s[(size_t) (iBarT + b)] = 0.0f; s[(size_t) (iBarL + b)] = 1.0f; }
     return s;

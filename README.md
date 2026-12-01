@@ -10,7 +10,7 @@ Ulkoasu on 80-luvun pääte: musta pohja, meripihkan värinen fosforiteksti (my�
 
 Suunnitelma: [docs/SUUNNITELMA.md](docs/SUUNNITELMA.md)
 
-## Versio 0.1: runko ja taputusgeneraattori
+## Versio 0.2: runko, taputus- ja symbaaligeneraattori
 
 - 16 padia (MIDI C1–D#2), jokaisessa 1–4 kerrosta, kategoria (tiedostonimi), taso, panorointi, choke-ryhmä.
 - **Taputusgeneraattori**
@@ -30,9 +30,39 @@ Suunnitelma: [docs/SUUNNITELMA.md](docs/SUUNNITELMA.md)
 - Pieni 16 askeleen sekvensseri (F5, F9), seuraa isännän tempoa.
 - Yleiskäyttöiset osat (kohinalähteet, piirrettävä verho, murska, pieni huone) ovat kirjastossa: `kirjasto/include/Drums.h`.
 
+## Symbaaligeneraattori (CYMBAL)
+
+909-tyyppiset hatit, crash ja ride ilman näytteitä (kirjaston `kdrum::RomCymbal`, kalibroitu oikeisiin
+TR-909-näytteisiin). Ketju kuten 909:ssä: tiheä metalliydin renderöidään 6-bittiseen ROMiin omalla
+näytetaajuudellaan, soitetaan ilman jälkisuodinta (peilikuvat = "heleys"), sitten VCA, ylipäästö ja alipäästö.
+
+![Symbaali](samples/symbaali.png)
+
+- **CYMBAL**: TYPE (909 CLOSED / OPEN / CRASH / RIDE; vaihto lataa tyypin 909-arvot), TONE, TILT, SEED
+- **CORE**: METAL (osasävelet vs. kohina), MODES, BELL, DARKEN, CORE DECAY, ROM LEN, ROM RATE, BITS
+- **MOTION**: SHIMMER, FM SHARE, SWING (heilahdus), BLOOM
+- **STRIKE**: HIT (jysähdys), CLICK (kapula), ATTACK (pehmeä alku)
+- **AMP**: DECAY, DECAY SHAPE (EXP / LINEAR), HP, LP, velocity → taso ja decay, tasovaihtelu
+- Oikean yläkulman näkymä näyttää VCA-käyrän desibeleinä ja kohdan, jossa ROM loppuu.
+- Sama pad soi alusta uudelleen (kuten 909), choke-ryhmä katkaisee avoimen hatin 10 ms:ssa.
+- ROMit rakennetaan taustalla (4–30 ms / ROM) aina, kun ROMiin vaikuttava säädin muuttuu; äänisäie vain kopioi
+  valmiin ROMin, joten säätäminen soiton aikana ei napsu.
+
+Uuden kitin padit 13–16 ovat 909 CLOSED, OPEN (choke 1), CRASH ja RIDE. Kerroksen oikean klikkauksen
+valikossa on *Init cymbal*.
+
+Esimerkki: [groove 128 BPM](samples/cymbal_groove.mp3) (909-lähtöpisteen taputus, suljettu/avoin hatti chokella,
+ride ja crash).
+
+## Kompressori ketjun lopussa
+
+MASTER-osiossa **COMP** ja **COMP SPEED**: pieni väyläkompressori (kirjaston `kfx::Kompressori`,
+automaattinen tasonkorjaus) kittiä kuunneltaessa, ettei testaamiseen tarvita erillistä efektiä. 0 % = pois.
+Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
+
 ## Lähtöpisteet ja näytteet
 
-42 taputusta genreittäin (F8). Jokaisesta neljä iskua: elävyys kuuluu, viimeinen on hiljaisempi.
+42 taputusta genreittäin ja 14 symbaalia (F8). Jokaisesta neljä iskua: elävyys kuuluu, viimeinen on hiljaisempi.
 
 - **INIT**: [INIT](samples/00_init.mp3)
 - **CLASSIC**: [808](samples/01_808.mp3) · [909](samples/02_909.mp3) · [LINN](samples/03_linn.mp3) · [707](samples/09_707.mp3) · [DMX](samples/10_dmx.mp3) · [SP-1200](samples/11_sp-1200.mp3)
@@ -43,9 +73,14 @@ Suunnitelma: [docs/SUUNNITELMA.md](docs/SUUNNITELMA.md)
 - **HOUSE**: [GARAGE](samples/27_garage.mp3) · [DEEP HOUSE](samples/28_deep_house.mp3) · [DISCO](samples/29_disco.mp3)
 - **GOA / PSY**: [GOA](samples/08_goa.mp3) · [PSY TIGHT](samples/30_psy_tight.mp3) · [FULL-ON](samples/31_full-on.mp3) · [DARK PSY](samples/32_dark_psy.mp3)
 - **TRAP / HIPHOP**: [TRAP STACK](samples/07_trap_stack.mp3) · [LOFI HIPHOP](samples/33_lofi_hiphop.mp3) · [BOOM BAP](samples/34_boom_bap.mp3) · [DRILL](samples/35_drill.mp3)
+- **CYMBAL**: [909 CLOSED](samples/42_909_closed.mp3) · [909 OPEN](samples/43_909_open.mp3) · [909 CRASH](samples/44_909_crash.mp3) · [909 RIDE](samples/45_909_ride.mp3) · [OPEN A (RAW)](samples/46_open_a_raw.mp3) · [OPEN B](samples/47_open_b.mp3) · [OPEN C](samples/48_open_c.mp3) · [OPEN D](samples/49_open_d.mp3) · [DARK CLOSED](samples/50_dark_closed.mp3) · [PEDAL](samples/51_pedal.mp3) · [LONG OPEN](samples/52_long_open.mp3) · [LOFI HAT](samples/53_lofi_hat.mp3) · [CHINA](samples/54_china.mp3) · [RIDE BELL](samples/55_ride_bell.mp3)
 - **EXPERIMENTAL**: [PHASER](samples/36_phaser.mp3) · [VOWEL](samples/37_vowel.mp3) · [METAL BELL](samples/38_metal_bell.mp3) · [RADIO](samples/39_radio.mp3) · [SERGE PING](samples/40_serge_ping.mp3) · [RUST](samples/41_rust.mp3)
 
 ## Muutokset
+
+- **1.12.2026 (2):** symbaaligeneraattori (CYMBAL) ja 14 symbaalilähtöpistettä; OPEN A–D ovat kuuntelukierroksen
+  avoimen hatin vertailuversiot (E = 909 OPEN), kaikki saa säätimillä toisistaan. Uusi kategoria CYMBAL
+  (`cymbal001.wav`). Lopun kompressori (COMP, COMP SPEED).
 
 - **1.12.2026:** 909-lähtöpiste kalibroitu oikeita TR-909-taputuksia vasten (1 ms:n ja 10 ms:n verhot, purskeiden
   ja hännän spektrit). Neljä pursketta 0, 11, 23 ja 32 ms:n kohdalla, häntä alkaa heti ja kaartuu alas ~450 ms:ssa,

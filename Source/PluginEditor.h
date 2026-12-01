@@ -118,6 +118,7 @@ public:
 private:
     juce::Rectangle<float> plot() const;
     juce::Rectangle<int> tab (int i) const;
+    void paintCymbal (juce::Graphics&);
     pum::EnvPts read();
     void write (const pum::EnvPts&);
     int hitPoint (juce::Point<float> p, const pum::EnvPts& e) const;
@@ -203,6 +204,8 @@ private:
     void randomize();
     void applyStart();
     void refreshAll();
+    int viewGen();                       // näkyvä parametriasettelu: gClap tai gHat
+    void setLayerValue (int idx, float v);
 
     PumProcessor& proc;
     ui::Look look;
@@ -220,6 +223,7 @@ private:
     juce::TextEditor padName;
     std::vector<std::unique_ptr<ui::BarRow>> rows, padRows, seqRows;
     std::vector<std::pair<juce::String, juce::Rectangle<int>>> sections;
+    std::vector<int> rowGen, sectionGen;
     juce::Rectangle<int> paramArea, leftArea;
 
     int mode = 0;

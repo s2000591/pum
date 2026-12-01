@@ -117,6 +117,54 @@ int main (int argc, char** argv)
         }
         check (onsets >= 2, "sekvensseri: iskuja " + String (onsets));
     }
+    { // symbaalit: padit 13-16 = 909 CLOSED, OPEN, CRASH, RIDE (ROMit valmiina viestisäikeeltä)
+        PumProcessor proc;
+        if (auto* v = proc.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+        const double expectMs[] = { 90, 250, 900, 860 };
+        for (int p = 12; p < 16; ++p)
+        {
+            auto a = render (proc, { { 0.05, pum::kFirstNote + p, 127 } }, 1.5);
+            float peak = 0; bool finite = true; int last = 0;
+            for (int n = 0; n < a.getNumSamples(); ++n)
+            {
+                const float v = std::abs (a.getSample (0, n)); finite &= std::isfinite (v); peak = jmax (peak, v);
+                if (v > 1e-3f) last = n;
+            }
+            const double ms = (last / SR - 0.05) * 1000.0;
+            check (finite && peak > 0.3f && peak <= 1.0f && std::abs (ms - expectMs[p - 12]) < 0.25 * expectMs[p - 12],
+                   "pad " + String (p + 1) + " " + proc.padNames[p] + String::formatted (": peak %.2f, soi %.0f ms", peak, ms));
+            writeWav (dir.getChildFile ("cymbal_" + String (p) + ".wav"), a);
+        }
+        // choke: pitkä avoin (ROM 1 s) katkeaa, kun suljettu soi (sama choke-ryhmä 1)
+        proc.kit.pad[13].layer[0].v[pum::iHatRomLen].store (1.0f);
+        proc.kit.pad[13].layer[0].v[pum::iHatDecay].store (3000.0f);
+        proc.refreshRoms();
+        auto energy = [] (const AudioBuffer<float>& a, double t0, double t1) {
+            double e = 0; for (int n = (int) (t0 * SR); n < (int) (t1 * SR); ++n) e += a.getSample (0, n) * a.getSample (0, n); return e; };
+        auto alone = render (proc, { { 0.05, pum::kFirstNote + 13, 127 } }, 1.0);
+        auto choked = render (proc, { { 0.05, pum::kFirstNote + 13, 127 }, { 0.2, pum::kFirstNote + 12, 127 } }, 1.0);
+        const double ea = energy (alone, 0.45, 0.9), ec = energy (choked, 0.45, 0.9);
+        check (ea > 1e-3 && ec < ea * 1e-4, String::formatted ("choke: avoin %.4f -> %.8f suljetun jälkeen", ea, ec));
+        // säädin muuttaa ROMia (uusi rakennus viestisäikeessä)
+        proc.kit.pad[13].layer[0].v[pum::iHatTone].store (-0.8f);
+        proc.refreshRoms();
+        auto dark = render (proc, { { 0.05, pum::kFirstNote + 13, 127 } }, 0.5);
+        double d = 0; for (int n = 0; n < dark.getNumSamples(); ++n) d = jmax (d, (double) std::abs (dark.getSample (0, n) - alone.getSample (0, n)));
+        check (d > 0.05, String::formatted ("TONE muuttaa ROMin: suurin ero %.3f", d));
+    }
+    { // lopun kompressori: kova ja hiljainen isku lähenevät toisiaan, vaimennus näkyy
+        PumProcessor proc;
+        auto ratioDb = [] (const AudioBuffer<float>& a) {
+            const float p1 = a.getMagnitude (0, 0, (int) (0.5 * SR)), p2 = a.getMagnitude (0, (int) (0.6 * SR), (int) (0.5 * SR));
+            return Decibels::gainToDecibels (p1 / jmax (1e-6f, p2)); };
+        const std::vector<Ev> ev { { 0.05, 36, 127 }, { 0.65, 36, 45 } };
+        const float r0 = ratioDb (render (proc, ev, 1.2));
+        if (auto* v = proc.apvts.getParameter ("comp")) v->setValueNotifyingHost (0.7f);
+        const auto b = render (proc, ev, 1.2);
+        const float r1 = ratioDb (b);
+        check (r1 < r0 - 1.0f && b.getMagnitude (0, b.getNumSamples()) <= 1.0f,
+               String::formatted ("kompressori: kova/hiljainen %.1f -> %.1f dB, GR %.1f dB", r0, r1, proc.compGrDb.load()));
+    }
     { // editori
         PumProcessor proc;
         render (proc, { { 0.01, 36 + 4, 127 } }, 0.2);
@@ -131,6 +179,9 @@ int main (int argc, char** argv)
         };
         if (pe) pe->testSelect (4, 0);
         shot ("editor.png");
+        render (proc, { { 0.01, 36 + 13, 127 } }, 0.3);
+        if (pe) pe->testSelect (13, 0);
+        shot ("editor_cymbal.png");
         if (pe) { pe->testSelect (7, 0); pe->testMode (1); }
         shot ("editor_seq.png");
         if (pe) pe->testMode (2);

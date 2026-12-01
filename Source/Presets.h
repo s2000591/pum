@@ -4,11 +4,14 @@
 
 namespace pum
 {
+inline bool sameName (const char* a, const char* b) { while (*a && *a == *b) { ++a; ++b; } return *a == *b; }
 struct Start
 {
     const char* name;
     const char* group;   // valikon alaryhmä
     std::array<LayerSnap, kLayers> (*make)();
+    int category = catClap;   // ladattaessa padin kategoria
+    int choke = -1;           // ladattaessa padin choke-ryhmä (-1 = ei muuteta)
 };
 inline float startTrim (int i);
 
@@ -409,6 +412,59 @@ inline Pads rust()
     s[iDriveType] = D::fuzz; s[iDriveAmt] = 0.5f; s[iDriveTone] = 0.4f; s[iBodyType] = B::pol; s[iBodyHz] = 1100; s[iBodyQ] = 3;
     return one (s);
 }
+// --- Symbaalit: 909-tyyppinen ROM ilman näytteitä (kdrum::RomCymbal), kalibroitu oikeisiin 909-näytteisiin
+inline LayerSnap cym (int type, float levelDb)
+{
+    auto s = defaultLayer (gHat);
+    hatTypeDefaults (s, type);
+    s[iLevel] = levelDb;
+    return s;
+}
+inline Pads hat909c() { return one (cym (0, 0)); }
+inline Pads hat909o() { return one (cym (1, 0)); }
+inline Pads crash909() { return one (cym (2, 0)); }
+inline Pads ride909() { return one (cym (3, 0)); }
+// avoimen hatin vertailuversiot A-D (E = 909 OPEN): A raaka (FM-vaellus, napakka alku, ei kallistusta)
+inline LayerSnap openA()
+{
+    auto s = cym (1, 0);
+    s[iHatMetal] = 0.85f; s[iHatFm] = 1.0f; s[iHatTilt] = -2.5f; s[iHatAttack] = 0.0f; s[iHatClick] = 0.25f;
+    return s;
+}
+inline Pads openAp() { return one (openA()); }
+inline Pads openB() { auto s = openA(); s[iHatMetal] = 1.0f; return one (s); }
+inline Pads openC() { auto s = openA(); s[iHatMetal] = 1.0f; s[iHatFm] = 0.1f; return one (s); }
+inline Pads openD() { auto s = openA(); s[iHatMetal] = 1.0f; s[iHatFm] = 0.1f; s[iHatModes] = 100; return one (s); }
+inline Pads darkClosed()
+{
+    auto s = cym (0, 0); s[iHatTone] = -0.4f; s[iHatTilt] = -2.0f; s[iHatDarken] = 0.4f; s[iHatDecay] = 160;
+    return one (s);
+}
+inline Pads pedalHat()
+{
+    auto s = cym (0, 0); s[iHatAttack] = 6.0f; s[iHatHit] = 0.5f; s[iHatClick] = 0.0f; s[iHatDecay] = 70; s[iHatTone] = -0.15f;
+    return one (s);
+}
+inline Pads longOpen()
+{
+    auto s = cym (1, 0); s[iHatRomLen] = 0.9f; s[iHatCore] = 1.4f; s[iHatDecay] = 900; s[iHatSwing] = 0.35f;
+    return one (s);
+}
+inline Pads lofiHat()
+{
+    auto s = cym (0, 0); s[iHatBits] = 4; s[iHatRomRate] = 16000; s[iHatModes] = 60; s[iHatHp] = 600;
+    return one (s);
+}
+inline Pads china()
+{
+    auto s = cym (2, 0); s[iHatModes] = 70; s[iHatTilt] = 2.0f; s[iHatShimmer] = 0.8f; s[iHatFm] = 0.6f; s[iHatBell] = 0.2f; s[iHatTone] = -0.2f;
+    return one (s);
+}
+inline Pads rideBell()
+{
+    auto s = cym (3, 0); s[iHatBell] = 0.9f; s[iHatModes] = 120; s[iHatTilt] = -1.0f;
+    return one (s);
+}
 } // namespace st
 
 inline const std::vector<Start>& starts()
@@ -429,6 +485,13 @@ inline const std::vector<Start>& starts()
         { "LOFI HIPHOP", "TRAP / HIPHOP", lofiHiphop }, { "BOOM BAP", "TRAP / HIPHOP", boomBap }, { "DRILL", "TRAP / HIPHOP", drill },
         { "PHASER", "EXPERIMENTAL", phaserClap }, { "VOWEL", "EXPERIMENTAL", vowelClap }, { "METAL BELL", "EXPERIMENTAL", metalBell },
         { "RADIO", "EXPERIMENTAL", radioClap }, { "SERGE PING", "EXPERIMENTAL", sergePing }, { "RUST", "EXPERIMENTAL", rust },
+        { "909 CLOSED", "CYMBAL", hat909c, catHat, 1 }, { "909 OPEN", "CYMBAL", hat909o, catHat, 1 },
+        { "909 CRASH", "CYMBAL", crash909, catCymbal, 0 }, { "909 RIDE", "CYMBAL", ride909, catCymbal, 0 },
+        { "OPEN A (RAW)", "CYMBAL", openAp, catHat, 1 }, { "OPEN B", "CYMBAL", openB, catHat, 1 },
+        { "OPEN C", "CYMBAL", openC, catHat, 1 }, { "OPEN D", "CYMBAL", openD, catHat, 1 },
+        { "DARK CLOSED", "CYMBAL", darkClosed, catHat, 1 }, { "PEDAL", "CYMBAL", pedalHat, catHat, 1 },
+        { "LONG OPEN", "CYMBAL", longOpen, catHat, 1 }, { "LOFI HAT", "CYMBAL", lofiHat, catHat, 1 },
+        { "CHINA", "CYMBAL", china, catCymbal, 0 }, { "RIDE BELL", "CYMBAL", rideBell, catCymbal, 0 },
     };
     return s;
 }
@@ -442,7 +505,17 @@ inline std::array<LayerSnap, kLayers> makeStart (int i)
     return L;
 }
 
-// Uuden kitin oletus: padit 1-8 = lähtöpisteet, loput INIT
+// Uuden kitin oletus: padit 1-12 = taputuksen lähtöpisteet, 13-16 = 909 CLOSED, OPEN (choke 1), CRASH, RIDE
+inline int kitStart (int p)
+{
+    if (p >= 12)
+    {
+        static const char* n[] = { "909 CLOSED", "909 OPEN", "909 CRASH", "909 RIDE" };
+        const auto& s = starts();
+        for (int i = 0; i < (int) s.size(); ++i) if (sameName (s[(size_t) i].name, n[std::min (p - 12, 3)])) return i;
+    }
+    return p + 1 < (int) starts().size() ? p + 1 : 0;
+}
 inline void initKit (Kit& kit)
 {
     const auto& s = starts();
@@ -450,8 +523,10 @@ inline void initKit (Kit& kit)
     {
         auto& pd = kit.pad[(size_t) p];
         for (auto& x : pd.p) x.store (0.0f);
-        pd.p[pCategory].store ((float) catClap);
-        const auto L = makeStart (p + 1 < (int) s.size() ? p + 1 : 0);
+        const int si = kitStart (p);
+        pd.p[pCategory].store ((float) s[(size_t) si].category);
+        if (s[(size_t) si].choke > 0) pd.p[pChoke].store ((float) s[(size_t) si].choke);
+        const auto L = makeStart (si);
         for (int l = 0; l < kLayers; ++l) writeLayer (pd.layer[(size_t) l], L[(size_t) l]);
         for (auto& stp : kit.seq[(size_t) p]) stp.store (0);
     }
@@ -462,7 +537,7 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f };
+    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.2f, 0.2f, 1.5f, 1.4f, 1.4f, 0.0f, -0.2f, 1.1f, 3.0f, 6.5f, 3.1f, 4.0f, 2.4f, 1.9f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum

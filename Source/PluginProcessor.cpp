@@ -9,6 +9,11 @@ static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
     std::vector<std::unique_ptr<RangedAudioParameter>> v;
     v.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "volume", 1 }, "Volume", NormalisableRange<float> (-30.0f, 6.0f), -6.0f,
                                                         AudioParameterFloatAttributes().withStringFromValueFunction ([] (float x, int) { return String (x, 1) + " dB"; })));
+    // pieni kompressori ketjun lopussa (testausta varten: kitti kuulostaa valmiimmalta ilman erillistä efektiä).
+    // Ei vaikuta tallennettuihin WAVeihin.
+    auto pct = AudioParameterFloatAttributes().withStringFromValueFunction ([] (float x, int) { return String (roundToInt (x * 100.0f)) + " %"; });
+    v.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "comp", 1 }, "Comp", NormalisableRange<float> (0.0f, 1.0f), 0.0f, pct));
+    v.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "compSpeed", 1 }, "Comp Speed", NormalisableRange<float> (0.0f, 1.0f), 0.7f, pct));
     return { v.begin(), v.end() };
 }
 
@@ -20,11 +25,16 @@ PumProcessor::PumProcessor()
     for (int p = 0; p < kPads; ++p)
     {
         const auto& s = starts();
-        padNames.add (p + 1 < (int) s.size() ? juce::String (s[(size_t) p + 1].name) : juce::String ("INIT"));
+        padNames.add (juce::String (s[(size_t) kitStart (p)].name));
         lastSeed[(size_t) p].store (1000u + (uint32_t) p);
         lastVel[(size_t) p].store (1.0f);
     }
     volume = apvts.getRawParameterValue ("volume");
+    compAmt = apvts.getRawParameterValue ("comp");
+    compSpeed = apvts.getRawParameterValue ("compSpeed");
+    engine.setRomBank (&romBank);
+    refreshRoms();
+    startTimerHz (15);
 
     juce::PropertiesFile::Options o;
     o.applicationName = "Pum";
@@ -44,6 +54,8 @@ void PumProcessor::prepareToPlay (double sampleRate, int)
     sr = sampleRate;
     engine.prepare (sampleRate);
     safety.prepare (sampleRate);
+    comp.prepare (sampleRate);
+    comp.setMakeup (true);
     volSmooth = juce::Decibels::decibelsToGain (volume->load());
     prepared = true;
 }
@@ -140,6 +152,19 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     }
     if (cursor < total) engine.render (L + cursor, R + cursor, total - cursor);
 
+    // pieni kompressori (testausta varten; 0 = ohi)
+    {
+        const float a = compAmt->load();
+        comp.set (0.65 * a, compSpeed->load(), 0.3, 1.0);   // 100 % = kynnys -28 dB, suhde 5:1 (ei lyttäävä)
+        if (a > 0.0005f)
+        {
+            double gr = 0;
+            for (int i = 0; i < total; ++i) { comp.process (L[i], R[i]); gr = std::max (gr, comp.gainReductionDb()); }
+            compGrDb.store ((float) gr);
+        }
+        else compGrDb.store (0.0f);
+    }
+
     // päävoimakkuus (pehmennetty)
     const float target = juce::Decibels::decibelsToGain (volume->load());
     const float step = (target - volSmooth) / (float) total;
@@ -148,6 +173,17 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     safety.process (L, R, total);
     for (int ch = 2; ch < buffer.getNumChannels(); ++ch)
         buffer.clear (ch, 0, total);
+}
+
+void PumProcessor::refreshRoms()
+{
+    LayerSnap s;
+    for (int p = 0; p < kPads; ++p)
+        for (int l = 0; l < kLayers; ++l)
+        {
+            readLayer (kit.pad[(size_t) p].layer[(size_t) l], s);
+            if ((int) s[iGen] == gHat && hatParamsValid (s)) romBank.update (p * kLayers + l, s);
+        }
 }
 
 juce::AudioProcessorEditor* PumProcessor::createEditor() { return new PumEditor (*this); }
@@ -310,7 +346,7 @@ juce::Array<juce::File> PumProcessor::saveVariations (int pad, int count)
         for (auto& s : layers)
             for (const auto& d : descs())
             {
-                if (d.idx < iNoiseA || d.unit == uChoice || d.unit == uInt) continue;   // valinnat ja määrät pysyvät
+                if (d.idx < iNoiseA || d.unit == uChoice || d.unit == uInt || ! descForGen (d.idx, (int) s[iGen])) continue;   // valinnat ja määrät pysyvät
                 const float n = toNorm (d, s[(size_t) d.idx]) + (rnd.nextFloat() * 2.0f - 1.0f) * 0.04f;
                 s[(size_t) d.idx] = fromNorm (d, n);
             }

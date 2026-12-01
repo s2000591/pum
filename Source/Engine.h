@@ -8,6 +8,7 @@
 //   → lovi → alipäästö → transientti → huone (FDN, portti) → särö → exciter → kampa → Haas/leveys
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -418,15 +419,131 @@ private:
 };
 
 // ---------------------------------------------------------------------------
+// Symbaalien ROMit valmiiksi rakennettuina (rakennus 4–30 ms on liian raskas äänisäikeelle).
+// Viestisäie kutsuu update()-funktiota, kun kitti muuttuu; äänisäie kopioi valmiin ROMin soittimeen.
+// Jokaisella padin kerroksella on kaksi puskuria: toinen soitettavana, toiseen rakennetaan.
+class HatRomBank
+{
+public:
+    // viestisäie: rakentaa, jos ROMiin vaikuttavat säätimet ovat muuttuneet
+    void update (int slot, const LayerSnap& s)
+    {
+        auto& S = slots[(size_t) slot];
+        const uint64_t k = hatKey (s);
+        const int r = S.ready.load();
+        if (r >= 0 && S.key[r].load() == k) return;
+        const int w = r == 0 ? 1 : 0;
+        while (S.reading.load()) {}   // äänisäie kopioi juuri (mikrosekunteja)
+        S.buf[w].build (hatShape (s));
+        S.key[w].store (k);
+        S.ready.store (w);
+    }
+    // äänisäie: kopioi valmiin ROMin, jos se vastaa tunnistetta
+    bool fetch (int slot, uint64_t k, kdrum::RomCymbal& dst)
+    {
+        auto& S = slots[(size_t) slot];
+        S.reading.store (true);
+        const int r = S.ready.load();
+        const bool ok = r >= 0 && S.key[r].load() == k;
+        if (ok) dst.copyRomFrom (S.buf[r]);
+        S.reading.store (false);
+        return ok;
+    }
+
+private:
+    struct Slot
+    {
+        kdrum::RomCymbal buf[2];
+        std::atomic<uint64_t> key[2] { { 0 }, { 0 } };
+        std::atomic<int> ready { -1 };
+        std::atomic<bool> reading { false };
+    };
+    std::array<Slot, (size_t) (kPads * kLayers)> slots;
+};
+
+// ---------------------------------------------------------------------------
+// Symbaali: 909-tyyppinen ROM (kdrum::RomCymbal) -> VCA -> ylipäästö -> alipäästö -> panorointi
+class HatVoice
+{
+public:
+    bool active = false;
+    int pad = 0, layer = 0, choke = 0;
+    uint32_t age = 0;
+    static constexpr size_t kRomMax = 96000 + 16;   // 2 s × 48 kHz
+
+    void prepare (double sampleRate)
+    {
+        fs = sampleRate;
+        rc.prepare (fs);
+        rc.reserveRom (kRomMax);
+        built = false; active = false;
+    }
+
+    void start (const LayerSnap& s, int padIdx, int layerIdx, int chokeGroup, float padGainDb, float padPan, float vel, uint32_t hitSeed,
+                HatRomBank* bank)
+    {
+        pad = padIdx; layer = layerIdx; choke = chokeGroup;
+        auto P = [&] (int i) { return s[(size_t) i]; };
+        const uint64_t k = hatKey (s);
+        if (! built || k != key)
+        {
+            if (! (bank && bank->fetch (padIdx * kLayers + layerIdx, k, rc))) rc.build (hatShape (s));
+            key = k; built = true;
+        }
+        vel = std::clamp (vel, 0.0f, 1.0f);
+        Rng hit (hitSeed * 613u + (uint32_t) layerIdx * 97u + 5u);
+        float g = kGain * std::pow (10.0f, (P (iLevel) + padGainDb + P (iHatJitter) * hit.bi() * 0.5f) / 20.0f);
+        g *= 1.0f - P (iHatVelLevel) * (1.0f - std::pow (vel, 1.5f));
+        const float pan = std::clamp (P (iPan) + padPan, -1.0f, 1.0f);
+        gL = g * std::cos ((pan + 1.0f) * 0.25f * (float) kPi) * 1.41421f;
+        gR = g * std::sin ((pan + 1.0f) * 0.25f * (float) kPi) * 1.41421f;
+        const double dec = 0.001 * std::max (10.0f, P (iHatDecay)) * (1.0 - 0.7 * P (iHatVelDecay) * (1.0 - vel));
+        rc.setDecay (dec, P (iHatLinear) > 0.5f);
+        rc.setHighpass (std::clamp (P (iHatHp), 20.0f, 4000.0f));
+        lpOn = P (iHatLp) < 19500.0f;
+        if (lpOn) { lp.set (P (iHatLp), 0.707, fs); }
+        lp.reset();
+        wait = (int) (P (iDelay) * 0.001 * fs);
+        rc.trigger (1.0f);
+        active = true;
+    }
+    void release() { rc.choke(); }
+
+    void render (float* outL, float* outR, int n)
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            if (wait > 0) { --wait; continue; }
+            double x = rc.tick();
+            if (lpOn) { double bp, hp; x = lp.tick (x, bp, hp); }
+            outL[i] += (float) x * gL; outR[i] += (float) x * gR;
+            if (! rc.active()) { active = false; return; }
+        }
+    }
+
+private:
+    static constexpr float kGain = 0.5f;   // huippu noin -6 dBFS täydellä velocityllä ja 0 dB:n tasolla
+    double fs = 48000;
+    kdrum::RomCymbal rc;
+    kfx::Svf lp; bool lpOn = false;
+    uint64_t key = 0; bool built = false;
+    float gL = 1, gR = 1;
+    int wait = 0;
+};
+
+// ---------------------------------------------------------------------------
 class Engine
 {
 public:
-    explicit Engine (int numVoices = 24) : voices ((size_t) numVoices) {}
+    explicit Engine (int numVoices = 24, int numHats = 12) : voices ((size_t) numVoices), hats ((size_t) numHats) {}
+    // reaaliaikamoottori: valmiit ROMit viestisäikeeltä (offline-moottori rakentaa itse)
+    void setRomBank (HatRomBank* b) { bank = b; }
 
     void prepare (double sampleRate)
     {
         fs = sampleRate;
         for (auto& v : voices) v.prepare (fs);
+        for (auto& h : hats) h.prepare (fs);
         // transienttiseuraajien kertoimet näytetaajuudesta
         for (auto& v : voices)
         {
@@ -439,11 +556,25 @@ public:
     void triggerPad (int pad, const std::array<LayerSnap, kLayers>& layers, int choke, float padGainDb, float padPan, float vel, uint32_t hitSeed)
     {
         if (choke > 0)
+        {
             for (auto& v : voices) if (v.active && v.choke == choke && v.pad != pad) v.release();
+            for (auto& h : hats) if (h.active && h.choke == choke && h.pad != pad) h.release();
+        }
         for (int l = 0; l < kLayers; ++l)
         {
             const auto& s = layers[(size_t) l];
-            if ((int) s[iGen] != gClap || s[iMute] > 0.5f) continue;
+            if (s[iMute] > 0.5f) continue;
+            if ((int) s[iGen] == gHat)
+            {
+                // sama pad+kerros: sama ääni alkaa alusta (909:n tapaan)
+                HatVoice* hv = nullptr;
+                for (auto& h : hats) if (h.active && h.pad == pad && h.layer == l) { hv = &h; break; }
+                if (! hv) hv = &freeHat();
+                hv->start (s, pad, l, choke, padGainDb, padPan, vel, hitSeed, bank);
+                hv->age = ++counter;
+                continue;
+            }
+            if ((int) s[iGen] != gClap) continue;
             // sama pad+kerros soi enintään kahdesti päällekkäin
             int same = 0; ClapVoice* oldest = nullptr;
             for (auto& v : voices)
@@ -466,9 +597,15 @@ public:
     void render (float* L, float* R, int n)
     {
         for (auto& v : voices) if (v.active) v.render (L, R, n);
+        for (auto& h : hats) if (h.active) h.render (L, R, n);
     }
-    bool anyActive() const { for (auto& v : voices) if (v.active) return true; return false; }
-    void allOff() { for (auto& v : voices) v.active = false; }
+    bool anyActive() const
+    {
+        for (auto& v : voices) if (v.active) return true;
+        for (auto& h : hats) if (h.active) return true;
+        return false;
+    }
+    void allOff() { for (auto& v : voices) v.active = false; for (auto& h : hats) h.active = false; }
 
 private:
     float coef (double sec) const { return 1.0f - (float) std::exp (-1.0 / (sec * fs)); }
@@ -479,7 +616,16 @@ private:
         for (auto& v : voices) if (v.age < o->age) o = &v;
         return *o;
     }
+    HatVoice& freeHat()
+    {
+        for (auto& h : hats) if (! h.active) return h;
+        HatVoice* o = &hats[0];
+        for (auto& h : hats) if (h.age < o->age) o = &h;
+        return *o;
+    }
     std::vector<ClapVoice> voices;
+    std::vector<HatVoice> hats;
+    HatRomBank* bank = nullptr;
     double fs = 48000;
     uint32_t counter = 0;
 };
