@@ -196,7 +196,8 @@ int main (int argc, char** argv)
             File f = dir.getChildFile (name); f.deleteFile();
             if (auto os = f.createOutputStream()) PNGImageFormat().writeImageToStream (img, *os);
         };
-        if (pe) pe->testSelect (4, 0);
+        render (proc, { { 0.01, 36 + 1, 127 } }, 0.3);
+        if (pe) pe->testSelect (1, 0);
         shot ("editor.png");
         render (proc, { { 0.01, 36 + 13, 127 } }, 0.3);
         if (pe) pe->testSelect (13, 0);

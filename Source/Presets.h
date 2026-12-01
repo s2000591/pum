@@ -59,6 +59,21 @@ inline Pads tr909()
     return one (s);
 }
 
+// TR-909 B: kalibroitu Rob Royn 909-sarjan taputuksiin (1995, kuiva). Kapeampi ja tummempi kuin 909:
+// purskeet kaistanpäästettyinä ~1 kHz:n ympäriltä, neljäs purske venyy häntään, häntä kapea ~1 kHz.
+inline Pads tr909b()
+{
+    auto s = tr909()[0];
+    s[iBarT + 2] = 2; s[iBarT + 3] = -1;
+    bars (s, { 0.9f, 1.0f, 0.75f, 0.8f });
+    s[iBodyType] = 0; s[iBodyHz] = 950; s[iBodyQ] = 1.0f; s[iBodyAmt] = 0.62f;
+    s[iHpHz] = 600; s[iLpHz] = 16000;
+    s[iTailLevel] = 0.3f; s[iTailLen] = 700; s[iTailHz] = 950; s[iTailQ] = 5.0f; s[iTailStart] = -30;
+    envTo (s, eTail, makeEnv ({ { 0, 0, 0 }, { 0.015f, 0.4f, 0 }, { 0.07f, 1, 0 }, { 0.14f, 0.25f, 0 }, { 0.3f, 0.08f, 0 }, { 1, 0, 0.6f } }));
+    envTo (s, eBurst, makeEnv ({ { 0, 0, 0 }, { 0.005f, 1, 0 }, { 1, 0, 0.1f } }));
+    return one (s);
+}
+
 // Vanha 909-lähtöpiste (ennen kalibrointia); TRAP STACKin pohja pysyy ennallaan
 inline Pads tr909Old()
 {
@@ -521,6 +536,20 @@ inline Pads kickGabber()
 inline Pads kickFm() { return one (kick (KM::mFm)); }
 inline Pads kickAcoustic() { return one (kick (KM::mMembrane)); }
 inline Pads kickAcousticDead() { return one (kick (KM::mMembrane, { { iKDecay, 180 }, { iKPort, 0.6f }, { iKModes, 0.25f }, { iKTune, 55 } })); }
+// 2010-luvun klikkikerros: sävelletty tikki hieman ennen runkoa
+inline Pads kickEdmClick()
+{
+    return one (kick (KM::mSine, { { iKTune, 50 }, { iKPitch, 28 }, { iKPitchT, 10 }, { iKDecay, 380 }, { iKCurve, 0.3f },
+                                   { iKClickType, KM::cTick }, { iKClick, 0.6f }, { iKClickLen, 2.5f }, { iKClickHz, 1800 }, { iKTickDrop, 2.5f },
+                                   { iKClickOffset, -1.5f }, { iKKnock, 0.2f }, { iKKnockHz, 120 }, { iKDriveType, KM::dSoft }, { iKOutDrive, 0.35f } }));
+}
+inline Pads kickPsyTik()
+{
+    auto L = kickPsy();
+    auto& s = L[0];
+    s[iKClickType] = KM::cTick; s[iKClick] = 0.45f; s[iKClickLen] = 1.2f; s[iKClickHz] = 2500; s[iKTickDrop] = 2.0f; s[iKClickOffset] = 0;
+    return L;
+}
 inline Pads kickNes() { return one (kick (KM::mNes)); }
 inline Pads kickGb() { return one (kick (KM::mGb)); }
 } // namespace st
@@ -557,6 +586,8 @@ inline const std::vector<Start>& starts()
         { "HARDSTYLE", "KICK", kickHardstyle, catKick, 0 }, { "GABBER", "KICK", kickGabber, catKick, 0 }, { "FM KICK", "KICK", kickFm, catKick, 0 },
         { "ACOUSTIC KICK", "KICK", kickAcoustic, catKick, 0 }, { "DEAD KICK", "KICK", kickAcousticDead, catKick, 0 },
         { "NES KICK", "KICK", kickNes, catKick, 0 }, { "GB KICK", "KICK", kickGb, catKick, 0 },
+        { "EDM CLICK KICK", "KICK", kickEdmClick, catKick, 0 }, { "PSY TIK", "KICK", kickPsyTik, catKick, 0 },
+        { "909 B (ROB ROY)", "CLASSIC", tr909b },
     };
     return s;
 }
@@ -604,7 +635,7 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.3f, 2.1f, 1.2f, 1.7f, 2.3f, 2.2f, 2.4f, 1.3f, 3.5f, 7.7f, 4.1f, 2.8f, 0.9f, 1.5f, -1.8f, -2.0f, -1.3f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.5f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f };
+    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.3f, 2.1f, 1.2f, 1.7f, 2.3f, 2.2f, 2.4f, 1.3f, 3.5f, 7.7f, 4.1f, 2.8f, 0.9f, 1.5f, -1.8f, -2.0f, -1.3f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.5f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum

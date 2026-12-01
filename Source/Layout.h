@@ -59,7 +59,8 @@ enum Idx
     // bassorummun jatko purskepylväiden jälkeen
     iKKnockDecay = 326, iKSub, iKSubDecay, iKDriveType, iKBodyDrive, iKOutDrive, iKLp, iKHp,
     iKRumble = 334, iKRumbleSize, iKRumbleLp, iKRumbleDuck,
-    iKLast = iKRumbleDuck,
+    iKClickOffset = 338, iKTickDrop,
+    iKLast = iKTickDrop,
 };
 enum EnvId { eBurst = 0, eTail = 1, eFilter = 2 };
 constexpr int envIdx (int e) { return iEnvBase + e * kEnvStride; }
@@ -126,7 +127,7 @@ constexpr int kDriveTypes = 14;
 inline const char* const* threshNames() { static const char* n[] = { "TIME", "THRESHOLD" }; return n; }
 inline const char* const* genNames() { static const char* n[] = { "OFF", "CLAP", "CYMBAL", "KICK" }; return n; }
 inline const char* const* kickModelNames() { static const char* n[] = { "SINE", "909", "808", "FM", "MEMBRANE", "NES", "GB", "HARD" }; return n; }
-inline const char* const* kickClickNames() { static const char* n[] = { "PULSE", "NOISE", "IMPULSE", "BEATER" }; return n; }
+inline const char* const* kickClickNames() { static const char* n[] = { "PULSE", "NOISE", "IMPULSE", "BEATER", "TICK" }; return n; }
 inline const char* const* kickDriveNames() { static const char* n[] = { "CLEAN", "SOFT", "TUBE", "TAPE", "FOLD", "HARD" }; return n; }
 inline const char* const* chipWaveNames() { static const char* n[] = { "SINE", "TRIANGLE", "SAW", "PULSE 25", "DOUBLE SAW", "HOLLOW" }; return n; }
 inline const char* const* decayUnitNames() { static const char* n[] = { "MS", "1/16 STEPS" }; return n; }
@@ -297,10 +298,12 @@ inline const std::vector<Desc>& descs()
         { iKCurve, "AMP", "CURVE", -1, 1, 0, 0, uPct, -0.3f, 0.6f, nullptr, 0, "- = nopea alku, 0 = eksponentti, + = pitää ja putoaa lopussa (punch)." },
         { iKVelLevel, "AMP", "VEL > LEVEL", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Velocityn vaikutus tasoon." },
         // CLICK
-        { iKClickType, "CLICK", "TYPE", 0, 3, 0, 0, uChoice, 0, 3, kickClickNames(), 4, "PULSE = 909:n tapainen porras, NOISE = kohinapurske, IMPULSE = terävät napsut, BEATER = kapulan tömähdys." },
+        { iKClickType, "CLICK", "TYPE", 0, 4, 0, 0, uChoice, 0, 4, kickClickNames(), 5, "PULSE = 909:n tapainen porras, NOISE = kohinapurske, IMPULSE = terävät napsut, BEATER = kapulan tömähdys, TICK = sävelletty tikki (2010-luvun klikkikerros: putoava sini)." },
         { iKClick, "CLICK", "LEVEL", 0, 1, 0.3f, 0, uPct, 0.1f, 0.6f, nullptr, 0, "Iskun taso." },
         { iKClickLen, "CLICK", "LENGTH", 0.2f, 20, 2, 2, uMs, 0.5f, 6, nullptr, 0, "Iskun pituus." },
         { iKClickHz, "CLICK", "FREQ", 200, 12000, 3000, 2500, uHz, 1000, 6000, nullptr, 0, "Iskun suodin (NOISE kaistanpäästö, IMPULSE ylipäästö, PULSE ja BEATER alipäästö)." },
+        { iKTickDrop, "CLICK", "TICK DROP", 0, 5, 3, 0, uOct, 1, 4, nullptr, 0, "TICK: alkusävel näin monta oktaavia FREQ:n yläpuolella. Pieni = 'tok', suuri = 'tsik'." },
+        { iKClickOffset, "CLICK", "OFFSET", -10, 10, 0, 0, uMs, -3, 3, nullptr, 0, "Iskun ajoitus rungon suhteen: - = isku ennen runkoa (runko viivästyy), + = isku rungon jälkeen. Muutama ms erottaa iskun omaksi kerroksekseen." },
         { iKVelClick, "CLICK", "VEL > CLICK", 0, 1, 0.5f, 0, uPct, 0.2f, 0.8f, nullptr, 0, "Kovempi isku = enemmän napsua." },
         // KNOCK
         { iKKnock, "KNOCK", "LEVEL", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Iskulla soiva resonanssi: psy- ja goa-kickien 'nakutus'." },
@@ -515,7 +518,7 @@ inline kdrum::Kick::Params kickParams (const LayerSnap& s, float vel, double bpm
     p.attack = s[iKAttack]; p.hold = s[iKHold]; p.curve = s[iKCurve];
     p.decay = s[iKDecayUnit] > 0.5f ? s[iKDecaySteps] * 60000.0 / (4.0 * std::clamp (bpm, 30.0, 300.0)) : s[iKDecay];
     p.clickType = (int) std::lround (s[iKClickType]); p.click = s[iKClick] * (1.0f - s[iKVelClick] * (1.0f - v));
-    p.clickLen = s[iKClickLen]; p.clickHz = s[iKClickHz];
+    p.clickLen = s[iKClickLen]; p.clickHz = s[iKClickHz]; p.tickDrop = s[iKTickDrop]; p.clickOffset = s[iKClickOffset];
     p.knock = s[iKKnock]; p.knockHz = s[iKKnockHz]; p.knockDecay = s[iKKnockDecay];
     p.sub = s[iKSub]; p.subDecay = s[iKSubDecay];
     p.driveType = (int) std::lround (s[iKDriveType]); p.bodyDrive = s[iKBodyDrive]; p.outDrive = s[iKOutDrive];

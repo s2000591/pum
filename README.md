@@ -67,7 +67,8 @@ Kirjaston `kdrum::Kick`: kahdeksan rungon mallia ja yhteinen ketju (isku, knock,
 - **MODEL**: SHAPE, FM RATIO / INDEX / DECAY, MODES ja PORT (kalvo), CHIP WAVE (GB)
 - **AMP**: attack, hold, decay millisekunteina tai **kuudestoistaosina tempon mukaan** (psy: kick loppuu ennen
   bassoa), CURVE (punch), velocity → taso
-- **CLICK** (PULSE, NOISE, IMPULSE, BEATER), **KNOCK** (iskettävä resonanssi), **SUB**, **DRIVE** (rungolle ja
+- **CLICK** (PULSE, NOISE, IMPULSE, BEATER, **TICK** = 2010-luvun sävelletty klikki, TICK DROP), **OFFSET**
+  (isku ennen tai jälkeen rungon), **KNOCK** (iskettävä resonanssi), **SUB**, **DRIVE** (rungolle ja
   lähtöön), **OUT** (LP, HP), **RUMBLE** (kaiku, alipäästö, duckaus)
 - Oikean yläkulman näkymä näyttää sävelen (log Hz) ja tason käyrät.
 - 909-malli on mitattu Rob Royn 909-sarjasta: alku ~270 Hz, loppu ~49,4 Hz, TUNE-nuppi muuttaa vain pudotuksen
@@ -86,7 +87,7 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Lähtöpisteet ja näytteet
 
-42 taputusta genreittäin, 14 symbaalia ja 18 kickiä (F8). Jokaisesta neljä iskua: elävyys kuuluu, viimeinen on hiljaisempi.
+42 taputusta genreittäin, 14 symbaalia ja 20 kickiä (F8). Jokaisesta neljä iskua: elävyys kuuluu, viimeinen on hiljaisempi.
 
 - **INIT**: [INIT](samples/00_init.mp3)
 - **CLASSIC**: [808](samples/01_808.mp3) · [909](samples/02_909.mp3) · [LINN](samples/03_linn.mp3) · [707](samples/09_707.mp3) · [DMX](samples/10_dmx.mp3) · [SP-1200](samples/11_sp-1200.mp3)
@@ -97,12 +98,17 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 - **HOUSE**: [GARAGE](samples/27_garage.mp3) · [DEEP HOUSE](samples/28_deep_house.mp3) · [DISCO](samples/29_disco.mp3)
 - **GOA / PSY**: [GOA](samples/08_goa.mp3) · [PSY TIGHT](samples/30_psy_tight.mp3) · [FULL-ON](samples/31_full-on.mp3) · [DARK PSY](samples/32_dark_psy.mp3)
 - **TRAP / HIPHOP**: [TRAP STACK](samples/07_trap_stack.mp3) · [LOFI HIPHOP](samples/33_lofi_hiphop.mp3) · [BOOM BAP](samples/34_boom_bap.mp3) · [DRILL](samples/35_drill.mp3)
+- **909 B (ROB ROY)** (CLASSIC-valikossa): [kuuntele](samples/76_909_b_rob_roy.mp3)
 - **CYMBAL**: [909 CLOSED](samples/42_909_closed.mp3) · [909 OPEN](samples/43_909_open.mp3) · [909 CRASH](samples/44_909_crash.mp3) · [909 RIDE](samples/45_909_ride.mp3) · [OPEN A (RAW)](samples/46_open_a_raw.mp3) · [OPEN B](samples/47_open_b.mp3) · [OPEN C](samples/48_open_c.mp3) · [OPEN D](samples/49_open_d.mp3) · [DARK CLOSED](samples/50_dark_closed.mp3) · [PEDAL](samples/51_pedal.mp3) · [LONG OPEN](samples/52_long_open.mp3) · [LOFI HAT](samples/53_lofi_hat.mp3) · [CHINA](samples/54_china.mp3) · [RIDE BELL](samples/55_ride_bell.mp3)
-- **KICK**: [909 KICK](samples/56_909_kick.mp3) · [909 LONG](samples/57_909_long.mp3) · [909 SHORT](samples/58_909_short.mp3) · [808 KICK](samples/59_808_kick.mp3) · [808 SHORT](samples/60_808_short.mp3) · [SINE KICK](samples/61_sine_kick.mp3) · [PSY KICK](samples/62_psy_kick.mp3) · [GOA KICK](samples/63_goa_kick.mp3) · [FULL-ON KICK](samples/64_full-on_kick.mp3) · [RUMBLE KICK](samples/65_rumble_kick.mp3) · [HARD TECHNO KICK](samples/66_hard_techno_kick.mp3) · [HARDSTYLE](samples/67_hardstyle.mp3) · [GABBER](samples/68_gabber.mp3) · [FM KICK](samples/69_fm_kick.mp3) · [ACOUSTIC KICK](samples/70_acoustic_kick.mp3) · [DEAD KICK](samples/71_dead_kick.mp3) · [NES KICK](samples/72_nes_kick.mp3) · [GB KICK](samples/73_gb_kick.mp3)
+- **KICK**: [909 KICK](samples/56_909_kick.mp3) · [909 LONG](samples/57_909_long.mp3) · [909 SHORT](samples/58_909_short.mp3) · [808 KICK](samples/59_808_kick.mp3) · [808 SHORT](samples/60_808_short.mp3) · [SINE KICK](samples/61_sine_kick.mp3) · [PSY KICK](samples/62_psy_kick.mp3) · [GOA KICK](samples/63_goa_kick.mp3) · [FULL-ON KICK](samples/64_full-on_kick.mp3) · [RUMBLE KICK](samples/65_rumble_kick.mp3) · [HARD TECHNO KICK](samples/66_hard_techno_kick.mp3) · [HARDSTYLE](samples/67_hardstyle.mp3) · [GABBER](samples/68_gabber.mp3) · [FM KICK](samples/69_fm_kick.mp3) · [ACOUSTIC KICK](samples/70_acoustic_kick.mp3) · [DEAD KICK](samples/71_dead_kick.mp3) · [NES KICK](samples/72_nes_kick.mp3) · [GB KICK](samples/73_gb_kick.mp3) · [EDM CLICK KICK](samples/74_edm_click_kick.mp3) · [PSY TIK](samples/75_psy_tik.mp3)
 - **EXPERIMENTAL**: [PHASER](samples/36_phaser.mp3) · [VOWEL](samples/37_vowel.mp3) · [METAL BELL](samples/38_metal_bell.mp3) · [RADIO](samples/39_radio.mp3) · [SERGE PING](samples/40_serge_ping.mp3) · [RUST](samples/41_rust.mp3)
 
 ## Muutokset
 
+- **2.12.2026 (2):** kickiin TICK-isku ja OFFSET, lähtöpisteet EDM CLICK KICK ja PSY TIK. Uusi taputus
+  **909 B (ROB ROY)**, kalibroitu Rob Royn 909-sarjan taputukseen: kapeampi ja tummempi (purskeet
+  kaistanpäästetty ~1 kHz, neljäs purske venyy, häntä kapea ~950 Hz). Ero oikeaan: spektri 3,3 dB,
+  verho 2,1 dB (10 ms) / 3,7 dB (1 ms).
 - **2.12.2026:** bassorumpugeneraattori (KICK) ja 18 lähtöpistettä, padit 9–12 kickeiksi, sekvensserin
   peruskuvio. Uusi kategoria-asetus KICK lähtöpisteille.
 - **1.12.2026 (3):** symbaalit kalibroitu uudelleen täysikaistaista 909-sarjaa vasten (ensimmäisen kierroksen
