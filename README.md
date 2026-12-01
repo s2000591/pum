@@ -45,6 +45,13 @@ Suunnitelma: [docs/SUUNNITELMA.md](docs/SUUNNITELMA.md)
 - **TRAP / HIPHOP**: [TRAP STACK](samples/07_trap_stack.mp3) · [LOFI HIPHOP](samples/33_lofi_hiphop.mp3) · [BOOM BAP](samples/34_boom_bap.mp3) · [DRILL](samples/35_drill.mp3)
 - **EXPERIMENTAL**: [PHASER](samples/36_phaser.mp3) · [VOWEL](samples/37_vowel.mp3) · [METAL BELL](samples/38_metal_bell.mp3) · [RADIO](samples/39_radio.mp3) · [SERGE PING](samples/40_serge_ping.mp3) · [RUST](samples/41_rust.mp3)
 
+## Muutokset
+
+- **1.12.2026:** 909-lähtöpiste kalibroitu oikeita TR-909-taputuksia vasten (1 ms:n ja 10 ms:n verhot, purskeiden
+  ja hännän spektrit). Neljä pursketta 0, 11, 23 ja 32 ms:n kohdalla, häntä alkaa heti ja kaartuu alas ~450 ms:ssa,
+  häntä on leveä kaistanpäästö ~700 Hz:ssä. Mitattu ero oikeaan: spektrit 1,5–3 dB, verhot ~3–5 dB (rms).
+  Vanhaan 909-pohjaan perustuvat lähtöpisteet (TRAP STACK ym.) ovat ennallaan.
+
 ## Kääntäminen
 
 ```

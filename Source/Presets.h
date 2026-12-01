@@ -37,8 +37,27 @@ inline Pads tr808()
     return one (s);
 }
 
-// TR-909: nopeammat purskeet, kirkkaampi runko, pidempi häntä
+// TR-909: kalibroitu oikeita 909-taputuksia vasten (verhot 1 ms / 10 ms ja purske- ja häntäspektrit).
+// Neljä purskettava 0, 11, 23 ja 32 ms:n kohdalla (1. hiljaisempi), jokainen putoaa ~4 dB/ms. Häntä alkaa heti,
+// lattia purskeiden välissä ~-20 dB, ja se kaartuu alas ~450 ms:ssa. Häntä on leveä kaistanpäästö ~700 Hz:ssä,
+// purskeet tasaisia 400 Hz – 7 kHz.
 inline Pads tr909()
+{
+    auto s = defaultLayer();
+    s[iNoiseA] = 0; s[iNoiseMix] = 0; s[iClappers] = 1; s[iPalmAmt] = 0;
+    s[iBursts] = 4; s[iSpacing] = 11; s[iBurstLen] = 9; s[iTilt] = 0;
+    envTo (s, eBurst, makeEnv ({ { 0, 0, 0 }, { 0.005f, 1, 0 }, { 1, 0, 0.41f } }));
+    s[iBarT + 2] = 1; s[iBarT + 3] = -1;
+    bars (s, { 0.51f, 0.97f, 1.0f, 0.6f });
+    s[iHpHz] = 320; s[iBodyType] = 0; s[iBodyHz] = 900; s[iBodyQ] = 1.08f; s[iBodyAmt] = 0;
+    s[iLpHz] = 10000; s[iTailLevel] = 0.17f; s[iTailLen] = 450; s[iTailHz] = 725; s[iTailQ] = 1.03f; s[iTailStart] = -30;
+    envTo (s, eTail, makeEnv ({ { 0, 0, 0 }, { 0.04f, 1, 0 }, { 1, 0, 0.35f } }));
+    s[iFenvAmt] = 0; s[iRoomMix] = 0; s[iLifeTime] = 0.2f;
+    return one (s);
+}
+
+// Vanha 909-lähtöpiste (ennen kalibrointia); TRAP STACKin pohja pysyy ennallaan
+inline Pads tr909Old()
 {
     auto s = defaultLayer();
     s[iNoiseA] = 0; s[iNoiseMix] = 0; s[iClappers] = 1; s[iPalmAmt] = 0;
@@ -113,7 +132,7 @@ inline Pads technoMetal()
 // Trap-pino: kolme kerrosta pienin viivein, eri sävyt ja suunnat
 inline Pads trapStack()
 {
-    auto a = tr909()[0];
+    auto a = tr909Old()[0];
     a[iBursts] = 3; a[iSpacing] = 6; a[iTailLen] = 130; a[iLevel] = -2;
     auto b = crowd()[0];
     b[iClappers] = 5; b[iTimeSpread] = 9; b[iDelay] = 7; b[iTone] = 0.35f; b[iRoomMix] = 0.2f; b[iLevel] = -5; b[iPan] = 0.15f;
@@ -147,7 +166,7 @@ inline EnvPts expDecay (float att, float c) { return makeEnv ({ { 0, 0, 0 }, { a
 // --- klassikot
 inline Pads tr707()
 {
-    auto s = tr909()[0];
+    auto s = tr909Old()[0];
     s[iNoiseA] = W::white; s[iNoiseB] = W::velvet; s[iNoiseMix] = 0.35f; s[iVelvet] = 5000;
     s[iBursts] = 2; s[iSpacing] = 9; s[iBurstLen] = 14; s[iBodyHz] = 1600; s[iBodyQ] = 1.4f; s[iHpHz] = 800;
     s[iTailLen] = 150; s[iTailHz] = 1600; s[iRoomMix] = 0.15f; s[iRoomSize] = 0.25f; s[iBits] = 10; s[iRate] = 25000;
@@ -212,14 +231,14 @@ inline Pads fingerSnap()
 // --- 80-luku
 inline Pads gated80s()
 {
-    auto s = tr909()[0];
+    auto s = tr909Old()[0];
     s[iRoomMix] = 0.7f; s[iRoomSize] = 0.85f; s[iRoomDamp] = 0.35f; s[iRoomGate] = 230; s[iTailLevel] = 0.3f;
     s[iTransient] = 0.3f; s[iWidth] = 1.3f;
     return one (s);
 }
 inline Pads reverse()
 {
-    auto s = tr909()[0];
+    auto s = tr909Old()[0];
     s[iSwellLevel] = 0.8f; s[iSwellLen] = 180; s[iTailLevel] = 0.15f; s[iTailLen] = 80;
     envTo (s, eTail, makeEnv ({ { 0, 0, 0 }, { 0.02f, 1, 0 }, { 1, 0, 0.3f } }));
     s[iRoomMix] = 0.2f;
@@ -227,7 +246,7 @@ inline Pads reverse()
 }
 inline Pads powerClap()
 {
-    auto s = tr909()[0];
+    auto s = tr909Old()[0];
     s[iRoomMix] = 0.5f; s[iRoomSize] = 0.7f; s[iRoomGate] = 160; s[iDriveType] = D::ts808; s[iDriveAmt] = 0.4f;
     s[iExciter] = 0.35f; s[iTransient] = 0.45f; s[iHaas] = 8;
     return one (s);
@@ -251,7 +270,7 @@ inline Pads c64()
 }
 inline Pads amiga()
 {
-    auto s = tr909()[0];
+    auto s = tr909Old()[0];
     s[iBits] = 8; s[iRate] = 16726; s[iLpHz] = 7000; s[iRoomMix] = 0;
     return one (s);
 }
@@ -259,7 +278,7 @@ inline Pads amiga()
 // --- tekno
 inline Pads warehouse()
 {
-    auto s = tr909()[0];
+    auto s = tr909Old()[0];
     s[iRoomMix] = 0.38f; s[iRoomSize] = 0.75f; s[iRoomDamp] = 0.6f; s[iDriveType] = D::rat; s[iDriveAmt] = 0.18f; s[iDriveTone] = 0.45f;
     s[iTailLen] = 320;
     return one (s);
@@ -282,7 +301,7 @@ inline Pads industrial()
 }
 inline Pads hardTechno()
 {
-    auto s = tr909()[0];
+    auto s = tr909Old()[0];
     s[iBursts] = 3; s[iSpacing] = 6; s[iBurstLen] = 7; s[iDriveType] = D::muff; s[iDriveAmt] = 0.45f; s[iDriveTone] = 0.6f;
     s[iTransient] = 0.5f; s[iTailLen] = 180; s[iHpHz] = 900;
     return one (s);
@@ -292,7 +311,7 @@ inline Pads hardTechno()
 inline Pads garage()
 {
     auto a = fingerSnap()[0]; a[iLevel] = -3;
-    auto b = tr909()[0]; b[iDelay] = 4; b[iLevel] = -4; b[iTailLen] = 200; b[iPan] = 0.1f;
+    auto b = tr909Old()[0]; b[iDelay] = 4; b[iLevel] = -4; b[iTailLen] = 200; b[iPan] = 0.1f;
     return { a, b, emptyLayer(), emptyLayer() };
 }
 inline Pads deepHouse()
@@ -319,7 +338,7 @@ inline Pads psyTight()
 inline Pads fullOn()
 {
     auto a = goa()[0];
-    auto b = tr909()[0]; b[iDelay] = 3; b[iLevel] = -5; b[iRoomMix] = 0.4f; b[iRoomSize] = 0.7f; b[iHaas] = 11; b[iExciter] = 0.4f;
+    auto b = tr909Old()[0]; b[iDelay] = 3; b[iLevel] = -5; b[iRoomMix] = 0.4f; b[iRoomSize] = 0.7f; b[iHaas] = 11; b[iExciter] = 0.4f;
     return { a, b, emptyLayer(), emptyLayer() };
 }
 inline Pads darkPsy()
@@ -347,14 +366,14 @@ inline Pads boomBap()
 inline Pads drill()
 {
     auto a = fingerSnap()[0]; a[iLevel] = -2;
-    auto b = tr909()[0]; b[iBursts] = 2; b[iSpacing] = 5; b[iTailLen] = 110; b[iDelay] = 2; b[iLevel] = -5; b[iExciter] = 0.4f; b[iHpHz] = 1100;
+    auto b = tr909Old()[0]; b[iBursts] = 2; b[iSpacing] = 5; b[iTailLen] = 110; b[iDelay] = 2; b[iLevel] = -5; b[iExciter] = 0.4f; b[iHpHz] = 1100;
     return { a, b, emptyLayer(), emptyLayer() };
 }
 
 // --- kokeelliset
 inline Pads phaserClap()
 {
-    auto s = tr909()[0];
+    auto s = tr909Old()[0];
     s[iBodyType] = B::zPhaser; s[iBodyMorph] = 0.2f; s[iBodyQ] = 4; s[iFenvAmt] = 2.0f; s[iFenvTime] = 220; s[iTailLen] = 300;
     envTo (s, eFilter, makeEnv ({ { 0, 0, 0 }, { 1, 1, -0.3f } }));
     return one (s);
@@ -367,7 +386,7 @@ inline Pads vowelClap()
 }
 inline Pads metalBell()
 {
-    auto s = tr909()[0];
+    auto s = tr909Old()[0];
     s[iBodyType] = B::zMetal; s[iBodyMorph] = 0.4f; s[iBodyQ] = 5; s[iCombMs] = 2.2f; s[iCombFb] = 0.7f; s[iCombMix] = 0.35f; s[iTailLen] = 350;
     return one (s);
 }
@@ -443,7 +462,7 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, -0.2f, -0.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f };
+    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum
