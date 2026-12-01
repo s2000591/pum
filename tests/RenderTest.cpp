@@ -152,6 +152,25 @@ int main (int argc, char** argv)
         double d = 0; for (int n = 0; n < dark.getNumSamples(); ++n) d = jmax (d, (double) std::abs (dark.getSample (0, n) - alone.getSample (0, n)));
         check (d > 0.05, String::formatted ("TONE muuttaa ROMin: suurin ero %.3f", d));
     }
+    { // bassorummut: padit 9-12, 1/16-decay seuraa tempoa
+        PumProcessor proc;
+        if (auto* v = proc.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+        for (int p = 8; p < 12; ++p)
+        {
+            auto a = render (proc, { { 0.05, pum::kFirstNote + p, 127 } }, 1.5);
+            float peak = 0; bool finite = true;
+            for (int n = 0; n < a.getNumSamples(); ++n) { const float v = std::abs (a.getSample (0, n)); finite &= std::isfinite (v); peak = jmax (peak, v); }
+            check (finite && peak > 0.2f && peak <= 1.0f, "pad " + String (p + 1) + " " + proc.padNames[p] + String::formatted (": peak %.2f", peak));
+            writeWav (dir.getChildFile ("kick_" + String (p) + ".wav"), a);
+        }
+        auto lenAt = [&] (double bpm) {
+            proc.kit.bpm.store ((float) bpm);
+            auto a = render (proc, { { 0.05, pum::kFirstNote + 10, 127 } }, 1.5);   // PSY KICK: decay 1,6 × 1/16
+            int last = 0; for (int n = 0; n < a.getNumSamples(); ++n) if (std::abs (a.getSample (0, n)) > 1e-3f) last = n;
+            return last / SR - 0.05; };
+        const double l1 = lenAt (140.0), l2 = lenAt (70.0);
+        check (l2 > 1.6 * l1 && l2 < 2.4 * l1, String::formatted ("PSY KICK: 1/16-decay seuraa tempoa: 140 BPM %.0f ms, 70 BPM %.0f ms", l1 * 1000, l2 * 1000));
+    }
     { // lopun kompressori: kova ja hiljainen isku lähenevät toisiaan, vaimennus näkyy
         PumProcessor proc;
         auto ratioDb = [] (const AudioBuffer<float>& a) {
@@ -182,6 +201,9 @@ int main (int argc, char** argv)
         render (proc, { { 0.01, 36 + 13, 127 } }, 0.3);
         if (pe) pe->testSelect (13, 0);
         shot ("editor_cymbal.png");
+        render (proc, { { 0.01, 36 + 10, 127 } }, 0.4);
+        if (pe) pe->testSelect (10, 0);
+        shot ("editor_kick.png");
         if (pe) { pe->testSelect (7, 0); pe->testMode (1); }
         shot ("editor_seq.png");
         if (pe) pe->testMode (2);

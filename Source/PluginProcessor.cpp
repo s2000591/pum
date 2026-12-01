@@ -113,6 +113,8 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
             hostPlaying = pos->getIsPlaying();
             if (auto q = pos->getPpqPosition()) hostPpq = *q;
         }
+    engine.setTempo (juce::jlimit (30.0, 300.0, bpm));
+    tempoNow.store (juce::jlimit (30.0, 300.0, bpm));
     if (seqPlaying.load())
     {
         bpm = juce::jlimit (30.0, 300.0, bpm);
@@ -321,6 +323,7 @@ void PumProcessor::renderLayersToWav (int pad, const std::array<LayerSnap, kLaye
     if (offlineRate != currentSampleRate()) { offline.prepare (currentSampleRate()); offlineRate = currentSampleRate(); }
     std::vector<float> L, R;
     const auto& pd = kit.pad[(size_t) pad];
+    offline.setTempo (tempoNow.load());
     const int n = renderHit (offline, layers, pd.p[pLevel].load(), pd.p[pPan].load(), vel, seed, L, R);
     writeWavFile (f, L, R, n);
 }
@@ -362,6 +365,7 @@ int PumProcessor::renderPreview (int pad, std::vector<float>& L, std::vector<flo
     const juce::ScopedLock sl (offlineLock);
     if (offlineRate != currentSampleRate()) { offline.prepare (currentSampleRate()); offlineRate = currentSampleRate(); }
     const auto& pd = kit.pad[(size_t) pad];
+    offline.setTempo (tempoNow.load());
     return renderHit (offline, padSnap (kit, pad), pd.p[pLevel].load(), pd.p[pPan].load(),
                       lastVel[(size_t) pad].load(), lastSeed[(size_t) pad].load(), L, R, 3.0);
 }

@@ -77,7 +77,8 @@ public:
     double currentSampleRate() const { return sr > 0 ? sr : 48000.0; }
     // symbaalien ROMit valmiiksi (viestisäie): kutsutaan ajastimesta ja kun kitti vaihtuu
     void refreshRoms();
-    std::atomic<float> compGrDb { 0.0f };                        // lopun kompressorin vaimennus (näyttö)
+    std::atomic<float> compGrDb { 0.0f };
+    std::atomic<double> tempoNow { 120.0 };                      // isännän tai sekvensserin tempo (kickin 1/16-decay)                        // lopun kompressorin vaimennus (näyttö)
 
 private:
     bool writeWavFile (const juce::File& f, std::vector<float>& L, std::vector<float>& R, int n);

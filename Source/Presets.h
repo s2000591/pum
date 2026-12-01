@@ -465,6 +465,64 @@ inline Pads rideBell()
     auto s = cym (3, 0); s[iHatBell] = 0.9f; s[iHatModes] = 120; s[iHatTilt] = -1.0f;
     return one (s);
 }
+// --- Bassorummut (kdrum::Kick)
+inline LayerSnap kick (int model, std::initializer_list<std::pair<int, float>> v = {})
+{
+    auto s = defaultLayer (gKick);
+    kickModelDefaults (s, model);
+    for (auto& x : v) s[(size_t) x.first] = x.second;
+    return s;
+}
+using KM = kdrum::Kick;
+inline float k909t (float knob) { return (float) KM::tr909PitchTime (knob); }
+inline float k909d (float knob) { return (float) KM::tr909Decay (knob); }
+inline Pads kick909() { return one (kick (KM::m909)); }
+inline Pads kick909Long() { return one (kick (KM::m909, { { iKPitchT, k909t (10) }, { iKDecay, k909d (10) }, { iKClick, 0.35f } })); }
+inline Pads kick909Short() { return one (kick (KM::m909, { { iKPitchT, k909t (0) }, { iKDecay, k909d (3) } })); }
+inline Pads kick808() { return one (kick (KM::m808)); }
+inline Pads kick808Short() { return one (kick (KM::m808, { { iKDecay, 320 }, { iKTune, 58 }, { iKClick, 0.2f } })); }
+inline Pads kickSine() { return one (kick (KM::mSine)); }
+// psy: tiukka, decay kuudestoistaosina tempon mukaan (loppuu ennen bassoa), knock ja napakka isku
+inline Pads kickPsy()
+{
+    return one (kick (KM::mSine, { { iKTune, 46.25f }, { iKPitch, 36 }, { iKPitchT, 6 }, { iKDecayUnit, 1 }, { iKDecaySteps, 1.6f },
+                                   { iKCurve, 0.45f }, { iKKnock, 0.35f }, { iKKnockHz, 170 }, { iKKnockDecay, 35 },
+                                   { iKClickType, KM::cImpulse }, { iKClick, 0.35f }, { iKClickHz, 2500 }, { iKPhase, 30 },
+                                   { iKDriveType, KM::dTube }, { iKOutDrive, 0.2f } }));
+}
+inline Pads kickGoa()
+{
+    return one (kick (KM::mSine, { { iKTune, 49 }, { iKPitch, 30 }, { iKPitchT, 9 }, { iKDecayUnit, 1 }, { iKDecaySteps, 2.5f },
+                                   { iKKnock, 0.25f }, { iKKnockHz, 140 }, { iKKnockDecay, 50 }, { iKSub, 0.2f }, { iKSubDecay, 300 },
+                                   { iKClickType, KM::cNoise }, { iKClick, 0.25f }, { iKClickHz, 4000 }, { iKDriveType, KM::dTape }, { iKOutDrive, 0.15f } }));
+}
+inline Pads kickFullOn()
+{
+    return one (kick (KM::mFm, { { iKTune, 48 }, { iKPitch, 32 }, { iKPitchT, 7 }, { iKFmRatio, 2 }, { iKFmIndex, 2.5f }, { iKFmDecay, 8 },
+                                 { iKDecayUnit, 1 }, { iKDecaySteps, 1.8f }, { iKCurve, 0.4f }, { iKKnock, 0.3f }, { iKKnockHz, 200 },
+                                 { iKClickType, KM::cImpulse }, { iKClick, 0.3f }, { iKDriveType, KM::dSoft }, { iKOutDrive, 0.25f } }));
+}
+inline Pads kickRumble()
+{
+    return one (kick (KM::m909, { { iKPitchT, k909t (5) }, { iKDecay, 300 }, { iKRumble, 0.45f }, { iKRumbleSize, 0.75f }, { iKRumbleLp, 220 },
+                                  { iKRumbleDuck, 0.85f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.3f } }));
+}
+inline Pads kickHardTechno()
+{
+    return one (kick (KM::m909, { { iKPitch, 33 }, { iKPitchT, 14 }, { iKDecay, 450 }, { iKDriveType, KM::dHard }, { iKOutDrive, 0.55f },
+                                  { iKLp, 7000 }, { iKRumble, 0.3f }, { iKRumbleSize, 0.6f }, { iKRumbleLp, 300 } }));
+}
+inline Pads kickHardstyle() { return one (kick (KM::mHard)); }
+inline Pads kickGabber()
+{
+    return one (kick (KM::m909, { { iKTune, 55 }, { iKPitchT, k909t (8) }, { iKDecay, 500 }, { iKDriveType, KM::dHard }, { iKBodyDrive, 0.6f },
+                                  { iKOutDrive, 0.6f }, { iKLp, 8000 } }));
+}
+inline Pads kickFm() { return one (kick (KM::mFm)); }
+inline Pads kickAcoustic() { return one (kick (KM::mMembrane)); }
+inline Pads kickAcousticDead() { return one (kick (KM::mMembrane, { { iKDecay, 180 }, { iKPort, 0.6f }, { iKModes, 0.25f }, { iKTune, 55 } })); }
+inline Pads kickNes() { return one (kick (KM::mNes)); }
+inline Pads kickGb() { return one (kick (KM::mGb)); }
 } // namespace st
 
 inline const std::vector<Start>& starts()
@@ -492,6 +550,13 @@ inline const std::vector<Start>& starts()
         { "DARK CLOSED", "CYMBAL", darkClosed, catHat, 1 }, { "PEDAL", "CYMBAL", pedalHat, catHat, 1 },
         { "LONG OPEN", "CYMBAL", longOpen, catHat, 1 }, { "LOFI HAT", "CYMBAL", lofiHat, catHat, 1 },
         { "CHINA", "CYMBAL", china, catCymbal, 0 }, { "RIDE BELL", "CYMBAL", rideBell, catCymbal, 0 },
+        { "909 KICK", "KICK", kick909, catKick, 0 }, { "909 LONG", "KICK", kick909Long, catKick, 0 }, { "909 SHORT", "KICK", kick909Short, catKick, 0 },
+        { "808 KICK", "KICK", kick808, catKick, 0 }, { "808 SHORT", "KICK", kick808Short, catKick, 0 }, { "SINE KICK", "KICK", kickSine, catKick, 0 },
+        { "PSY KICK", "KICK", kickPsy, catKick, 0 }, { "GOA KICK", "KICK", kickGoa, catKick, 0 }, { "FULL-ON KICK", "KICK", kickFullOn, catKick, 0 },
+        { "RUMBLE KICK", "KICK", kickRumble, catKick, 0 }, { "HARD TECHNO KICK", "KICK", kickHardTechno, catKick, 0 },
+        { "HARDSTYLE", "KICK", kickHardstyle, catKick, 0 }, { "GABBER", "KICK", kickGabber, catKick, 0 }, { "FM KICK", "KICK", kickFm, catKick, 0 },
+        { "ACOUSTIC KICK", "KICK", kickAcoustic, catKick, 0 }, { "DEAD KICK", "KICK", kickAcousticDead, catKick, 0 },
+        { "NES KICK", "KICK", kickNes, catKick, 0 }, { "GB KICK", "KICK", kickGb, catKick, 0 },
     };
     return s;
 }
@@ -505,14 +570,14 @@ inline std::array<LayerSnap, kLayers> makeStart (int i)
     return L;
 }
 
-// Uuden kitin oletus: padit 1-12 = taputuksen lähtöpisteet, 13-16 = 909 CLOSED, OPEN (choke 1), CRASH, RIDE
+// Uuden kitin oletus: padit 1-8 = taputuksen lähtöpisteet, 9-12 = kickit, 13-16 = 909 CLOSED, OPEN (choke 1), CRASH, RIDE
 inline int kitStart (int p)
 {
-    if (p >= 12)
+    if (p >= 8)
     {
-        static const char* n[] = { "909 CLOSED", "909 OPEN", "909 CRASH", "909 RIDE" };
+        static const char* n[] = { "909 KICK", "808 KICK", "PSY KICK", "RUMBLE KICK", "909 CLOSED", "909 OPEN", "909 CRASH", "909 RIDE" };
         const auto& s = starts();
-        for (int i = 0; i < (int) s.size(); ++i) if (sameName (s[(size_t) i].name, n[std::min (p - 12, 3)])) return i;
+        for (int i = 0; i < (int) s.size(); ++i) if (sameName (s[(size_t) i].name, n[std::min (p - 8, 7)])) return i;
     }
     return p + 1 < (int) starts().size() ? p + 1 : 0;
 }
@@ -530,14 +595,16 @@ inline void initKit (Kit& kit)
         for (int l = 0; l < kLayers; ++l) writeLayer (pd.layer[(size_t) l], L[(size_t) l]);
         for (auto& stp : kit.seq[(size_t) p]) stp.store (0);
     }
-    // sekvensseriin peruskuvio: taputus 2 ja 4
+    // sekvensseriin peruskuvio: kick neljäsosin (pad 9), taputus 2 ja 4, suljettu hatti välikahdeksasosin
     kit.seq[0][4].store (1); kit.seq[0][12].store (1);
+    for (int st = 0; st < kSteps; st += 4) kit.seq[8][(size_t) st].store (2);
+    for (int st = 2; st < kSteps; st += 4) kit.seq[12][(size_t) st].store (1);
     kit.bpm.store (120.0f); kit.swing.store (0.0f);
 }
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.3f, 2.1f, 1.2f, 1.7f, 2.3f, 2.2f, 2.4f, 1.3f, 3.5f, 7.7f, 4.1f, 2.8f, 0.9f, 1.5f };
+    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.3f, 2.1f, 1.2f, 1.7f, 2.3f, 2.2f, 2.4f, 1.3f, 3.5f, 7.7f, 4.1f, 2.8f, 0.9f, 1.5f, -1.8f, -2.0f, -1.3f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.5f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum

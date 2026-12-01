@@ -14,6 +14,7 @@
 #include <initializer_list>
 #include <vector>
 #include "Drums.h"
+#include "Kicks.h"
 
 namespace pum
 {
@@ -21,7 +22,7 @@ constexpr int kPads = 16, kLayers = 4, kLayerFloats = 384, kPadFloats = 16, kSte
 constexpr int kMaxClappers = 8, kMaxBursts = 8, kEnvPoints = kdrum::kBpMax, kNumEnvs = 3;
 constexpr int kFirstNote = 36; // C1 = pad 1
 
-enum Generator { gOff = 0, gClap = 1, gHat = 2, gCount };
+enum Generator { gOff = 0, gClap = 1, gHat = 2, gKick = 3, gCount };
 
 // --- Kerroksen indeksit. 0..7 yhteiset kaikille generaattoreille.
 enum Idx
@@ -44,15 +45,27 @@ enum Idx
     iHatHit = 122, iHatClick, iHatAttack,
     iHatVelLevel = 125, iHatVelDecay, iHatJitter, iHatTune,
     iHatFirst = iHatType, iHatLast = iHatTune,
+    // bassorumpu (kdrum::Kick) 129..159 ja 326..
+    iKModel = 129, iKTune, iKSnap, iKPhase,
+    iKPitch = 133, iKPitchT, iKPitch2, iKPitch2T, iKFollow, iKVelPitch,
+    iKShape = 139, iKFmRatio, iKFmIndex, iKFmDecay, iKModes, iKPort, iKWave,
+    iKAttack = 146, iKHold, iKDecay, iKDecayUnit, iKDecaySteps, iKCurve, iKVelLevel,
+    iKClickType = 153, iKClick, iKClickLen, iKClickHz, iKVelClick,
+    iKKnock = 158, iKKnockHz,
     // verhot: 3 kpl, kukin [määrä, 16 × (aika, taso, käyrä)]
     iEnvBase = 160, kEnvStride = 1 + 3 * kEnvPoints,
     // purskepylväät: 8 aikasiirtoa (ms) + 8 tasokerrointa
     iBarT = 310, iBarL = 318,
+    // bassorummun jatko purskepylväiden jälkeen
+    iKKnockDecay = 326, iKSub, iKSubDecay, iKDriveType, iKBodyDrive, iKOutDrive, iKLp, iKHp,
+    iKRumble = 334, iKRumbleSize, iKRumbleLp, iKRumbleDuck,
+    iKLast = iKRumbleDuck,
 };
 enum EnvId { eBurst = 0, eTail = 1, eFilter = 2 };
 constexpr int envIdx (int e) { return iEnvBase + e * kEnvStride; }
 static_assert (envIdx (kNumEnvs) <= iBarT, "verhot eivät mahdu");
-static_assert (iBarL + kMaxBursts <= kLayerFloats, "pylväät eivät mahdu");
+static_assert (iBarL + kMaxBursts <= iKKnockDecay, "pylväät eivät mahdu");
+static_assert (iKLast < kLayerFloats, "bassorumpu ei mahdu");
 
 // --- Padin indeksit
 enum PadIdx { pCategory = 0, pLevel, pPan, pChoke };
@@ -74,7 +87,7 @@ inline const char* categoryShort (int c)
 }
 
 // --- Parametrikuvaus
-enum Unit { uPlain, uMs, uHz, uDb, uPct, uSemi, uOct, uInt, uChoice, uRatio, uSec, uDbOct };
+enum Unit { uPlain, uMs, uHz, uDb, uPct, uSemi, uOct, uInt, uChoice, uRatio, uSec, uDbOct, uNote, uDeg };
 
 struct Desc
 {
@@ -111,12 +124,24 @@ inline const char* const* driveNames()
 }
 constexpr int kDriveTypes = 14;
 inline const char* const* threshNames() { static const char* n[] = { "TIME", "THRESHOLD" }; return n; }
-inline const char* const* genNames() { static const char* n[] = { "OFF", "CLAP", "CYMBAL" }; return n; }
+inline const char* const* genNames() { static const char* n[] = { "OFF", "CLAP", "CYMBAL", "KICK" }; return n; }
+inline const char* const* kickModelNames() { static const char* n[] = { "SINE", "909", "808", "FM", "MEMBRANE", "NES", "GB", "HARD" }; return n; }
+inline const char* const* kickClickNames() { static const char* n[] = { "PULSE", "NOISE", "IMPULSE", "BEATER" }; return n; }
+inline const char* const* kickDriveNames() { static const char* n[] = { "CLEAN", "SOFT", "TUBE", "TAPE", "FOLD", "HARD" }; return n; }
+inline const char* const* chipWaveNames() { static const char* n[] = { "SINE", "TRIANGLE", "SAW", "PULSE 25", "DOUBLE SAW", "HOLLOW" }; return n; }
+inline const char* const* decayUnitNames() { static const char* n[] = { "MS", "1/16 STEPS" }; return n; }
 inline const char* const* cymbalNames() { static const char* n[] = { "909 CLOSED", "909 OPEN", "909 CRASH", "909 RIDE" }; return n; }
 inline const char* const* expLin() { static const char* n[] = { "EXP", "LINEAR" }; return n; }
 // kuuluuko parametri generaattorille (editorin rivit, satunnaistus, variaatiot)
 inline bool isHatIdx (int idx) { return idx >= iHatFirst && idx <= iHatLast; }
-inline bool descForGen (int idx, int gen) { return idx < iNoiseA || (gen == gHat ? isHatIdx (idx) : ! isHatIdx (idx)); }
+inline bool isKickIdx (int idx) { return (idx >= iKModel && idx <= iKKnockHz) || (idx >= iKKnockDecay && idx <= iKLast); }
+inline bool descForGen (int idx, int gen)
+{
+    if (idx < iNoiseA) return true;
+    if (gen == gHat) return isHatIdx (idx);
+    if (gen == gKick) return isKickIdx (idx);
+    return ! isHatIdx (idx) && ! isKickIdx (idx);
+}
 inline const char* const* offOn() { static const char* n[] = { "OFF", "ON" }; return n; }
 
 // Taulukon järjestys = näyttöjärjestys osioittain.
@@ -242,6 +267,60 @@ inline const std::vector<Desc>& descs()
         { iHatVelLevel, "AMP", "VEL > LEVEL", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Velocityn vaikutus tasoon." },
         { iHatVelDecay, "AMP", "VEL > DECAY", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Hiljaisempi isku = lyhyempi decay." },
         { iHatJitter, "AMP", "LEVEL JITTER", 0, 6, 0, 0, uDb, 0, 1.5f, nullptr, 0, "Joka iskussa pieni tasoero." },
+        // KICK (kdrum::Kick)
+        { iKModel, "KICK", "MODEL", 0, 7, 0, 0, uChoice, 0, 7, kickModelNames(), 8,
+          "Rungon malli. Vaihto lataa mallin lähtöarvot. SINE puhdas, 909 mitattu oikeasta (kolmio + muotoilu), 808 bridged-T-resonaattori, FM, MEMBRANE kalvon moodit, NES kolmiokanava, GB aaltokanava, HARD saha ja kova särö." },
+        { iKTune, "KICK", "TUNE", 25, 200, 50, 55, uNote, 40, 70, nullptr, 0, "Loppusävel: sävelen nimi ja taajuus. Viritä basson sävellajiin." },
+        { iKSnap, "KICK", "SNAP", 0, 1, 0, 0, uChoice, 0, 0, offOn(), 2, "Pyöristä loppusävel lähimpään tasavireiseen säveleen (A4 = 440 Hz)." },
+        { iKPhase, "KICK", "PHASE", 0, 180, 0, 0, uDeg, 0, 90, nullptr, 0, "Rungon alkuvaihe: 90 = alkaa huipusta (kova isku, napsahdus), 0 = nollasta." },
+        // PITCH
+        { iKPitch, "PITCH", "AMOUNT", 0, 48, 24, 0, uSemi, 12, 36, nullptr, 0, "Alkusävel puolisävelinä loppusävelen yläpuolella (909: 29 st)." },
+        { iKPitchT, "PITCH", "TIME", 1, 200, 15, 20, uMs, 5, 40, nullptr, 0, "Pudotuksen aikavakio (909:n TUNE-nuppi 0 / 3 / 7 / 10 = 8 / 11 / 18 / 30 ms)." },
+        { iKPitch2, "PITCH", "AMOUNT 2", 0, 24, 0, 0, uSemi, 0, 7, nullptr, 0, "Toinen, hidas pudotus (pitkä 808 / hardstyle)." },
+        { iKPitch2T, "PITCH", "TIME 2", 10, 1000, 150, 150, uMs, 60, 400, nullptr, 0, "Hitaan pudotuksen aikavakio." },
+        { iKFollow, "PITCH", "FOLLOW", -12, 12, 0, 0, uSemi, 0, 3, nullptr, 0, "Sävel seuraa tasoa kuten kalvon jännitys: täydellä tasolla näin monta puolisäveltä ylempänä. Velocity muuttaa pudotusta luonnostaan." },
+        { iKVelPitch, "PITCH", "VEL > PITCH", 0, 1, 0.3f, 0, uPct, 0, 0.6f, nullptr, 0, "Hiljaisempi isku = pienempi pudotus." },
+        // MODEL
+        { iKShape, "MODEL", "SHAPE", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "SINE: pyöristys kohti kanttia; 909: kolmio (0) .. sini (100 %); HARD: saha .. kantti." },
+        { iKFmRatio, "MODEL", "FM RATIO", 0.25f, 8, 1.5f, 1.5f, uRatio, 0.5f, 3, nullptr, 0, "FM: modulaattorin taajuussuhde." },
+        { iKFmIndex, "MODEL", "FM INDEX", 0, 10, 2, 2, uRatio, 0.5f, 4, nullptr, 0, "FM: modulaation määrä iskun hetkellä." },
+        { iKFmDecay, "MODEL", "FM DECAY", 1, 300, 30, 30, uMs, 10, 80, nullptr, 0, "FM: modulaation häipymisen aikavakio." },
+        { iKModes, "MODEL", "MODES", 0, 1, 0.4f, 0, uPct, 0.2f, 0.7f, nullptr, 0, "MEMBRANE: kalvon yläosasävelet (Besselin moodit)." },
+        { iKPort, "MODEL", "PORT", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "MEMBRANE: aukollisen etukalvon matala boom." },
+        { iKWave, "MODEL", "CHIP WAVE", 0, 5, 1, 0, uChoice, 0, 5, chipWaveNames(), 6, "GB: aaltokanavan 4-bittinen taulukko." },
+        // AMP
+        { iKAttack, "AMP", "ATTACK", 0, 20, 0.3f, 2, uMs, 0, 2, nullptr, 0, "Nousuaika." },
+        { iKHold, "AMP", "HOLD", 0, 200, 0, 30, uMs, 0, 40, nullptr, 0, "Pito täydellä tasolla ennen decayta." },
+        { iKDecay, "AMP", "DECAY", 20, 3000, 400, 400, uMs, 150, 900, nullptr, 0, "Aika -60 dB:iin (909:n DECAY-nuppi 0 / 3 / 7 / 10 = 80 / 210 / 390 / 635 ms)." },
+        { iKDecayUnit, "AMP", "DECAY UNIT", 0, 1, 0, 0, uChoice, 0, 0, decayUnitNames(), 2, "MS = DECAY millisekunteina, 1/16 STEPS = DECAY STEPS kuudestoistaosina tempon mukaan (psy: kick loppuu ennen bassoa)." },
+        { iKDecaySteps, "AMP", "DECAY STEPS", 0.25f, 16, 2, 2, uRatio, 1, 4, nullptr, 0, "Decay kuudestoistaosina (kun DECAY UNIT = 1/16 STEPS)." },
+        { iKCurve, "AMP", "CURVE", -1, 1, 0, 0, uPct, -0.3f, 0.6f, nullptr, 0, "- = nopea alku, 0 = eksponentti, + = pitää ja putoaa lopussa (punch)." },
+        { iKVelLevel, "AMP", "VEL > LEVEL", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Velocityn vaikutus tasoon." },
+        // CLICK
+        { iKClickType, "CLICK", "TYPE", 0, 3, 0, 0, uChoice, 0, 3, kickClickNames(), 4, "PULSE = 909:n tapainen porras, NOISE = kohinapurske, IMPULSE = terävät napsut, BEATER = kapulan tömähdys." },
+        { iKClick, "CLICK", "LEVEL", 0, 1, 0.3f, 0, uPct, 0.1f, 0.6f, nullptr, 0, "Iskun taso." },
+        { iKClickLen, "CLICK", "LENGTH", 0.2f, 20, 2, 2, uMs, 0.5f, 6, nullptr, 0, "Iskun pituus." },
+        { iKClickHz, "CLICK", "FREQ", 200, 12000, 3000, 2500, uHz, 1000, 6000, nullptr, 0, "Iskun suodin (NOISE kaistanpäästö, IMPULSE ylipäästö, PULSE ja BEATER alipäästö)." },
+        { iKVelClick, "CLICK", "VEL > CLICK", 0, 1, 0.5f, 0, uPct, 0.2f, 0.8f, nullptr, 0, "Kovempi isku = enemmän napsua." },
+        // KNOCK
+        { iKKnock, "KNOCK", "LEVEL", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Iskulla soiva resonanssi: psy- ja goa-kickien 'nakutus'." },
+        { iKKnockHz, "KNOCK", "FREQ", 60, 800, 180, 180, uHz, 120, 300, nullptr, 0, "Nakutuksen taajuus." },
+        { iKKnockDecay, "KNOCK", "DECAY", 5, 300, 40, 40, uMs, 15, 80, nullptr, 0, "Nakutuksen soiton pituus." },
+        // SUB
+        { iKSub, "SUB", "LEVEL", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Puhdas sini loppusävelessä: pidempi sub-häntä." },
+        { iKSubDecay, "SUB", "DECAY", 50, 3000, 600, 600, uMs, 200, 1200, nullptr, 0, "Sub-hännän pituus." },
+        // DRIVE
+        { iKDriveType, "DRIVE", "TYPE", 0, 5, 0, 0, uChoice, 0, 5, kickDriveNames(), 6, "Särön tyyppi. TUBE lisää parillisia, FOLD taittaa (hardstyle), HARD leikkaa." },
+        { iKBodyDrive, "DRIVE", "BODY", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Särö rungolle ennen tasoverhoa (sävy pysyy samana koko soiton)." },
+        { iKOutDrive, "DRIVE", "OUT", 0, 1, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Särö koko kickille iskun jälkeen (alku särkyy eniten)." },
+        // OUT
+        { iKLp, "OUT", "LP FREQ", 200, 20000, 20000, 3000, uHz, 2000, 20000, nullptr, 0, "Alipäästö (20 kHz = pois)." },
+        { iKHp, "OUT", "HP FREQ", 10, 200, 20, 30, uHz, 15, 40, nullptr, 0, "Ylipäästö (subsonic)." },
+        // RUMBLE
+        { iKRumble, "RUMBLE", "LEVEL", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Techno-rumble: kick kaikuun, alipäästö ja duckaus kickin tahdissa." },
+        { iKRumbleSize, "RUMBLE", "SIZE", 0, 1, 0.6f, 0, uPct, 0.3f, 0.9f, nullptr, 0, "Kaiun koko ja pituus." },
+        { iKRumbleLp, "RUMBLE", "LP FREQ", 40, 2000, 250, 250, uHz, 120, 500, nullptr, 0, "Rumblen alipäästö." },
+        { iKRumbleDuck, "RUMBLE", "DUCK", 0, 1, 0.8f, 0, uPct, 0.5f, 1, nullptr, 0, "Kuinka paljon kick painaa rumblea alas." },
     };
     return d;
 }
@@ -387,6 +466,64 @@ inline uint64_t hatKey (const LayerSnap& s)
 // vanhoissa tiloissa symbaalin indeksit ovat nollia
 inline bool hatParamsValid (const LayerSnap& s) { return s[iHatRomRate] >= 8000.0f && s[iHatDecay] >= 10.0f; }
 
+// bassorummun mallin lähtöarvot (kaikki KICK-säätimet; muut generaattorit ennallaan)
+inline void kickModelDefaults (LayerSnap& s, int model)
+{
+    for (auto& d : descs()) if (isKickIdx (d.idx)) s[(size_t) d.idx] = d.def;
+    s[iKModel] = (float) model;
+    auto set = [&] (std::initializer_list<std::pair<int, float>> v) { for (auto& x : v) s[(size_t) x.first] = x.second; };
+    using K = kdrum::Kick;
+    switch (model)
+    {
+        case K::m909:   // nupit TUNE 7, DECAY 7 (mitattu Rob Royn 909-sarjasta)
+            set ({ { iKTune, 49.4f }, { iKPitch, 29.4f }, { iKPitchT, (float) K::tr909PitchTime (7) }, { iKDecay, (float) K::tr909Decay (7) },
+                   { iKShape, 0.15f }, { iKClick, 0.25f }, { iKClickLen, 1.3f }, { iKClickHz, 3000 }, { iKVelPitch, 0 },
+                   { iKDriveType, K::dSoft }, { iKBodyDrive, 0.15f } }); break;
+        case K::m808:
+            set ({ { iKTune, 52 }, { iKPitch, 4 }, { iKPitchT, 12 }, { iKFollow, 1.5f }, { iKDecay, 900 }, { iKClick, 0.12f },
+                   { iKClickLen, 1 }, { iKClickHz, 1500 }, { iKAttack, 0.5f } }); break;
+        case K::mFm:
+            set ({ { iKTune, 50 }, { iKPitch, 24 }, { iKPitchT, 12 }, { iKFmRatio, 1.5f }, { iKFmIndex, 3 }, { iKFmDecay, 25 },
+                   { iKDecay, 450 }, { iKClick, 0 } }); break;
+        case K::mMembrane:
+            set ({ { iKTune, 60 }, { iKPitch, 5 }, { iKPitchT, 8 }, { iKFollow, 3 }, { iKModes, 0.45f }, { iKPort, 0.3f },
+                   { iKDecay, 350 }, { iKClickType, K::cBeater }, { iKClick, 0.5f }, { iKClickLen, 4 }, { iKClickHz, 2500 }, { iKCurve, -0.2f } }); break;
+        case K::mNes:
+            set ({ { iKTune, 55 }, { iKPitch, 30 }, { iKPitchT, 25 }, { iKDecay, 300 }, { iKClick, 0 }, { iKAttack, 0 }, { iKVelPitch, 0 } }); break;
+        case K::mGb:
+            set ({ { iKTune, 55 }, { iKPitch, 30 }, { iKPitchT, 25 }, { iKWave, 1 }, { iKDecay, 350 }, { iKClick, 0 }, { iKAttack, 0 }, { iKVelPitch, 0 } }); break;
+        case K::mHard:
+            set ({ { iKTune, 50 }, { iKPitch, 30 }, { iKPitchT, 8 }, { iKPitch2, 5 }, { iKPitch2T, 120 }, { iKShape, 0.2f },
+                   { iKDriveType, K::dFold }, { iKBodyDrive, 0.55f }, { iKOutDrive, 0.3f }, { iKDecay, 500 }, { iKCurve, 0.5f },
+                   { iKHold, 20 }, { iKClickType, K::cImpulse }, { iKClick, 0.3f }, { iKLp, 9000 } }); break;
+        default:
+            set ({ { iKTune, 50 }, { iKPitch, 24 }, { iKPitchT, 15 }, { iKClick, 0.25f }, { iKClickLen, 1.5f }, { iKClickHz, 4000 }, { iKDecay, 450 } }); break;
+    }
+}
+inline bool kickParamsValid (const LayerSnap& s) { return s[iKTune] >= 20.0f && s[iKDecay] >= 10.0f; }
+// kerros -> kdrum::Kick-parametrit (velocity ja tempo mukana)
+inline kdrum::Kick::Params kickParams (const LayerSnap& s, float vel, double bpm)
+{
+    kdrum::Kick::Params p;
+    p.model = std::clamp ((int) std::lround (s[iKModel]), 0, kdrum::Kick::mModelCount - 1);
+    p.tune = s[iKTune]; p.snap = s[iKSnap] > 0.5f; p.phase = s[iKPhase];
+    const float v = std::clamp (vel, 0.0f, 1.0f);
+    p.pitch = s[iKPitch] * (1.0f - s[iKVelPitch] * (1.0f - v)); p.pitchTime = s[iKPitchT];
+    p.pitch2 = s[iKPitch2]; p.pitch2Time = s[iKPitch2T]; p.follow = s[iKFollow];
+    p.shape = s[iKShape]; p.fmRatio = s[iKFmRatio]; p.fmIndex = s[iKFmIndex]; p.fmDecay = s[iKFmDecay];
+    p.modes = s[iKModes]; p.port = s[iKPort]; p.chipWave = (int) std::lround (s[iKWave]);
+    p.attack = s[iKAttack]; p.hold = s[iKHold]; p.curve = s[iKCurve];
+    p.decay = s[iKDecayUnit] > 0.5f ? s[iKDecaySteps] * 60000.0 / (4.0 * std::clamp (bpm, 30.0, 300.0)) : s[iKDecay];
+    p.clickType = (int) std::lround (s[iKClickType]); p.click = s[iKClick] * (1.0f - s[iKVelClick] * (1.0f - v));
+    p.clickLen = s[iKClickLen]; p.clickHz = s[iKClickHz];
+    p.knock = s[iKKnock]; p.knockHz = s[iKKnockHz]; p.knockDecay = s[iKKnockDecay];
+    p.sub = s[iKSub]; p.subDecay = s[iKSubDecay];
+    p.driveType = (int) std::lround (s[iKDriveType]); p.bodyDrive = s[iKBodyDrive]; p.outDrive = s[iKOutDrive];
+    p.lp = s[iKLp]; p.hp = s[iKHp];
+    p.rumble = s[iKRumble]; p.rumbleSize = s[iKRumbleSize]; p.rumbleLp = s[iKRumbleLp]; p.rumbleDuck = s[iKRumbleDuck];
+    return p;
+}
+
 // oletuskerros generaattorille
 inline LayerSnap defaultLayer (int gen = gClap)
 {
@@ -394,6 +531,7 @@ inline LayerSnap defaultLayer (int gen = gClap)
     for (auto& d : descs()) if (d.idx >= 0) s[(size_t) d.idx] = d.def;
     s[iGen] = (float) gen;
     hatTypeDefaults (s, 1);
+    kickModelDefaults (s, kdrum::Kick::m909);
     for (int e = 0; e < kNumEnvs; ++e) envTo (s, e, defaultEnv (e));
     for (int b = 0; b < kMaxBursts; ++b) { s[(size_t) (iBarT + b)] = 0.0f; s[(size_t) (iBarL + b)] = 1.0f; }
     return s;

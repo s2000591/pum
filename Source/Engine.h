@@ -536,10 +536,55 @@ private:
 };
 
 // ---------------------------------------------------------------------------
+// Bassorumpu: kdrum::Kick (kahdeksan mallia, isku, knock, sub, särö, rumble) -> taso ja panorointi
+class KickVoice
+{
+public:
+    bool active = false;
+    int pad = 0, layer = 0, choke = 0;
+    uint32_t age = 0;
+
+    void prepare (double sampleRate) { fs = sampleRate; k.prepare (fs); active = false; }
+    void start (const LayerSnap& s, int padIdx, int layerIdx, int chokeGroup, float padGainDb, float padPan, float vel, uint32_t hitSeed, double bpm)
+    {
+        pad = padIdx; layer = layerIdx; choke = chokeGroup;
+        auto P = [&] (int i) { return s[(size_t) i]; };
+        vel = std::clamp (vel, 0.0f, 1.0f);
+        float g = kGain * std::pow (10.0f, (P (iLevel) + padGainDb) / 20.0f);
+        g *= 1.0f - P (iKVelLevel) * (1.0f - std::pow (vel, 1.5f));
+        const float pan = std::clamp (P (iPan) + padPan, -1.0f, 1.0f);
+        gL = g * std::cos ((pan + 1.0f) * 0.25f * (float) kPi) * 1.41421f;
+        gR = g * std::sin ((pan + 1.0f) * 0.25f * (float) kPi) * 1.41421f;
+        wait = (int) (P (iDelay) * 0.001 * fs);
+        k.trigger (kickParams (s, vel, bpm), hitSeed * 31u + (uint32_t) layerIdx);
+        active = true;
+    }
+    void release() { k.release(); }
+    void render (float* outL, float* outR, int n)
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            if (wait > 0) { --wait; continue; }
+            float l, r; k.tick (l, r);
+            outL[i] += l * gL; outR[i] += r * gR;
+            if (! k.active()) { active = false; return; }
+        }
+    }
+
+private:
+    static constexpr float kGain = 0.55f;
+    double fs = 48000;
+    kdrum::Kick k;
+    float gL = 1, gR = 1;
+    int wait = 0;
+};
+
+// ---------------------------------------------------------------------------
 class Engine
 {
 public:
-    explicit Engine (int numVoices = 24, int numHats = 12) : voices ((size_t) numVoices), hats ((size_t) numHats) {}
+    explicit Engine (int numVoices = 24, int numHats = 12, int numKicks = 8) : voices ((size_t) numVoices), hats ((size_t) numHats), kicks ((size_t) numKicks) {}
+    void setTempo (double b) { bpm = b; }
     // reaaliaikamoottori: valmiit ROMit viestisäikeeltä (offline-moottori rakentaa itse)
     void setRomBank (HatRomBank* b) { bank = b; }
 
@@ -548,6 +593,7 @@ public:
         fs = sampleRate;
         for (auto& v : voices) v.prepare (fs);
         for (auto& h : hats) h.prepare (fs);
+        for (auto& k : kicks) k.prepare (fs);
         // transienttiseuraajien kertoimet näytetaajuudesta
         for (auto& v : voices)
         {
@@ -563,6 +609,7 @@ public:
         {
             for (auto& v : voices) if (v.active && v.choke == choke && v.pad != pad) v.release();
             for (auto& h : hats) if (h.active && h.choke == choke && h.pad != pad) h.release();
+            for (auto& k : kicks) if (k.active && k.choke == choke && k.pad != pad) k.release();
         }
         for (int l = 0; l < kLayers; ++l)
         {
@@ -576,6 +623,15 @@ public:
                 if (! hv) hv = &freeHat();
                 hv->start (s, pad, l, choke, padGainDb, padPan, vel, hitSeed, bank);
                 hv->age = ++counter;
+                continue;
+            }
+            if ((int) s[iGen] == gKick)
+            {
+                // sama pad+kerros: edellinen kick häivytetään (monofoninen kuten rumpukoneissa)
+                for (auto& k : kicks) if (k.active && k.pad == pad && k.layer == l) k.release();
+                auto& kv = freeKick();
+                kv.start (s, pad, l, choke, padGainDb, padPan, vel, hitSeed, bpm);
+                kv.age = ++counter;
                 continue;
             }
             if ((int) s[iGen] != gClap) continue;
@@ -602,14 +658,16 @@ public:
     {
         for (auto& v : voices) if (v.active) v.render (L, R, n);
         for (auto& h : hats) if (h.active) h.render (L, R, n);
+        for (auto& k : kicks) if (k.active) k.render (L, R, n);
     }
     bool anyActive() const
     {
         for (auto& v : voices) if (v.active) return true;
         for (auto& h : hats) if (h.active) return true;
+        for (auto& k : kicks) if (k.active) return true;
         return false;
     }
-    void allOff() { for (auto& v : voices) v.active = false; for (auto& h : hats) h.active = false; }
+    void allOff() { for (auto& v : voices) v.active = false; for (auto& h : hats) h.active = false; for (auto& k : kicks) k.active = false; }
 
 private:
     float coef (double sec) const { return 1.0f - (float) std::exp (-1.0 / (sec * fs)); }
@@ -629,6 +687,16 @@ private:
     }
     std::vector<ClapVoice> voices;
     std::vector<HatVoice> hats;
+    std::vector<KickVoice> kicks;
+    double bpm = 120.0;
+    KickVoice& freeKick()
+    {
+        // vapaa (ei soi tai häipyy), muuten vanhin
+        for (auto& k : kicks) if (! k.active) return k;
+        KickVoice* o = &kicks[0];
+        for (auto& k : kicks) if (k.age < o->age) o = &k;
+        return *o;
+    }
     HatRomBank* bank = nullptr;
     double fs = 48000;
     uint32_t counter = 0;
