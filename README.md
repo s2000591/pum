@@ -109,6 +109,14 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
   **909 B (ROB ROY)**, kalibroitu Rob Royn 909-sarjan taputukseen: kapeampi ja tummempi (purskeet
   kaistanpäästetty ~1 kHz, neljäs purske venyy, häntä kapea ~950 Hz). Ero oikeaan: spektri 3,3 dB,
   verho 2,1 dB (10 ms) / 3,7 dB (1 ms).
+- **2.12.2026 (2), v0.3.2:** avoimen hatin pohjakohina uusiksi (kirjaston `RomCymbal`). Toinen, riippumaton
+  909-sarja näytti, että vanha ydin oli liian harva ja vakaa (250 tasaista siniä): nyt 1000 huojuvaa moodia,
+  64 oikeasta 909:stä mitattua kiinteää osasäveltä (ryppäät 3,8–7,5 kHz antavat hatille sen sävelen) ja lievä
+  alun roiske. Tekstuurivirhe 15,5 → 1,2, spektriero 5,3 → 4,1 dB (satunnaissiementen välinen ero 2,8 dB).
+  909 OPEN -lähtöpiste ja siitä johdetut (OPEN A–D, LONG OPEN) käyttävät uutta ydintä. Vanhoissa tallennetuissa
+  kiteissä avoimen hatin omat säätimet (MODES, SHIMMER ym.) säilyvät, mutta profiili ja kiinteät osasävelet
+  ovat uudet: lataa 909 OPEN uudelleen, jos haluat täsmälleen uuden oletuksen. Suljettu hatti, crash ja ride
+  ennallaan. `samples/43_909_open.mp3` päivitetty (renderöity suoraan kirjaston generaattorista).
 - **2.12.2026:** bassorumpugeneraattori (KICK) ja 18 lähtöpistettä, padit 9–12 kickeiksi, sekvensserin
   peruskuvio. Uusi kategoria-asetus KICK lähtöpisteille.
 - **1.12.2026 (3):** symbaalit kalibroitu uudelleen täysikaistaista 909-sarjaa vasten (ensimmäisen kierroksen
