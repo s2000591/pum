@@ -1,6 +1,6 @@
 // Komentorivityökalu: renderöi lähtöpisteet WAVeiksi ja tulostaa tasot (testaus ilman JUCEa).
 //   g++ -O2 -std=c++17 -I Source -I lib/kirjasto/include tools/render.cpp -o /tmp/pum_render
-//   /tmp/pum_render out/   [nimi]
+//   /tmp/pum_render out/   [nimi]  [indeksi=arvo ...]   (arvot korvaavat kerroksen 0 parametreja: sovitus ilman käännöstä)
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -37,7 +37,12 @@ int main (int argc, char** argv)
     {
         ++idx;
         if (only && ! trims && std::strcmp (only, s.name) != 0) continue;
-        const auto layers = trims ? s.make() : pum::makeStart (idx - 1);
+        auto layers = trims ? s.make() : pum::makeStart (idx - 1);
+        for (int a = 3; a < argc && ! trims; ++a)
+        {
+            int k = -1; float v = 0;
+            if (std::sscanf (argv[a], "%d=%f", &k, &v) == 2 && k >= 0 && k < pum::kLayerFloats) layers[0][(size_t) k] = v;
+        }
         // neljä iskua peräkkäin (elävyys näkyy), 0,5 s välein
         std::vector<float> AL, AR;
         double rms = 0; float peak = 0; int len = 0;

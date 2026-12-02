@@ -50,6 +50,14 @@ Seuraavat askeleet suunnitelman vaiheista: kerroksen ketju (EQ, kompressori, cli
 ketjut ja taajuusjako, padin yhteinen verho, velocity-kerrokset ja round robin, upotus, sinc-interpolointi, sävel
 ilman pituuden muutosta, jäädytys.
 
+### Päivitys v0.9.0
+
+- **Analyysi:** sävelen seuranta (loppusävel `rootHz`, alkusävel `startHz`, liuku `glide`), sävelkorkeisuus
+  (`tonal`) ja `splitFound` (isku + runko). Kohinaäänillä AUTO SPLIT kytkee jaon pois. Mittaukset 331 iskulla:
+  docs/SAMPLEPAKETIT.md.
+- **LO-FI-konehahmot:** paneelin LO-FI-nappi asettaa RATE- ja BITS-palkit mitatun koneen mukaan.
+- Interpoloinnin laatukytkin (HQ / NORMAL / VINTAGE) on yhä ehdotus, ei toteutettu.
+
 ## Käyttäjän tarpeet (2.12.2026)
 
 - Tärkeintä: **samplejen hienosäätö mahdollisimman syvälle**. Monipuoliset verhot ja efektit, EQ, kompressori.

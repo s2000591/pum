@@ -182,12 +182,14 @@ namespace D { enum { off = 0, rat, od, fuzz, fold, crush, ts808, muff, ds1, dist
 inline EnvPts expDecay (float att, float c) { return makeEnv ({ { 0, 0, 0 }, { att, 1, 0 }, { 1, 0, c } }); }
 
 // --- klassikot
+// 707: sovitettu mitattuun ROM-taputukseen (docs/SAMPLEPAKETIT.md): 4 pursketta ~11 ms välein, -40 dB ~150 ms,
+// painopiste ~2 kHz
 inline Pads tr707()
 {
     auto s = tr909Old()[0];
     s[iNoiseA] = W::white; s[iNoiseB] = W::velvet; s[iNoiseMix] = 0.35f; s[iVelvet] = 5000;
-    s[iBursts] = 2; s[iSpacing] = 9; s[iBurstLen] = 14; s[iBodyHz] = 1600; s[iBodyQ] = 1.4f; s[iHpHz] = 800;
-    s[iTailLen] = 150; s[iTailHz] = 1600; s[iRoomMix] = 0.15f; s[iRoomSize] = 0.25f; s[iBits] = 10; s[iRate] = 25000;
+    s[iBursts] = 4; s[iSpacing] = 10; s[iBurstLen] = 14; s[iBodyHz] = 1250; s[iBodyQ] = 1.4f; s[iHpHz] = 500;
+    s[iTailLen] = 230; s[iTailLevel] = 0.45f; s[iTailHz] = 1300; s[iRoomMix] = 0.15f; s[iRoomSize] = 0.25f; s[iBits] = 10; s[iRate] = 25000;
     return one (s);
 }
 inline Pads dmx()
@@ -642,6 +644,41 @@ inline Pads pcTriangle() { return one (perc (PM::mTriangle)); }
 inline Pads pcShaker() { return one (perc (PM::mShaker, { { iPcLife, 0.5f } })); }
 inline Pads pcPsyTick() { return one (perc (PM::mKlip, { { iPcTune, 3800 }, { iPcDecay, 18 }, { iPcSpread, 0.3f }, { iPcNoise, 0.3f }, { iPcNoiseHz, 9000 }, { iPcLife, 0.1f } })); }
 inline Pads pcAlienKlonk() { return one (perc (PM::mKlonk, { { iPcTune, 340 }, { iPcSpread, -0.45f }, { iPcPitch, 12 }, { iPcPitchT, 120 }, { iPcDecay, 260 }, { iPcDrive, 0.3f } })); }
+// --- 80-luvun ROM-koneet: sovitettu SampleRadarin "Obscure Drum Machines" -paketin mittauksiin
+// (sävel, pituus -20/-40/-60 dB, painopiste, purskeiden välit; luvut docs/SAMPLEPAKETIT.md). Ei tarkkoja kopioita,
+// vaan samat mittasuhteet: ROM-cowbellit ovat perussävelvoittoisia, congat lähes puhtaita, tomeissa iso liuku.
+inline Pads rom707Cowbell() { return one (perc (PM::mCowbell, { { iPcTune, 542 }, { iPcTone, -0.88f }, { iPcDecay, 210 }, { iPcLp, 6000 } })); }
+inline Pads rom505CowLo() { return one (perc (PM::mCowbell, { { iPcTune, 465 }, { iPcSpread, -0.05f }, { iPcTone, -1.0f }, { iPcDecay, 230 }, { iPcLp, 4000 } })); }
+inline Pads rom505CowHi() { return one (perc (PM::mCowbell, { { iPcTune, 465 }, { iPcSpread, -0.05f }, { iPcTone, -0.38f }, { iPcDecay, 200 } })); }
+inline Pads rom505CongaLo() { return one (perc (PM::mConga, { { iPcTune, 318 }, { iPcDecay, 200 }, { iPcNoise, 0.15f }, { iPcNoiseHz, 1500 }, { iPcNoiseT, 20 } })); }
+inline Pads rom505CongaHi() { return one (perc (PM::mConga, { { iPcTune, 724 }, { iPcDecay, 135 }, { iPcHard, 0.9f }, { iPcNoise, 0.35f }, { iPcNoiseHz, 3500 }, { iPcNoiseT, 12 } })); }
+inline Pads rom505Timbale() { return one (perc (PM::mKlonk, { { iPcTune, 360 }, { iPcDecay, 450 }, { iPcTone, 0.8f }, { iPcDamp, 0.0f }, { iPcSpread, -0.03f } })); }
+inline Pads rom505Rim() { return one (perc (PM::mKlip, { { iPcTune, 950 }, { iPcDecay, 95 }, { iPcTone, 0.9f }, { iPcHard, 1.0f }, { iPcNoise, 0.4f }, { iPcNoiseHz, 5000 }, { iPcNoiseT, 10 } })); }
+inline Pads rom707Rim() { return one (perc (PM::mKlip, { { iPcTune, 940 }, { iPcDecay, 60 }, { iPcTone, 0.5f }, { iPcHard, 1.0f }, { iPcNoise, 0.3f }, { iPcNoiseHz, 4000 }, { iPcNoiseT, 8 } })); }
+inline Pads romClave() { return one (perc (PM::mKlip, { { iPcTune, 2150 }, { iPcDecay, 60 } })); }
+inline Pads romBlock() { return one (perc (PM::mKlop, { { iPcTune, 1050 }, { iPcDecay, 125 } })); }
+inline Pads romTom (float hz, float dec, float glide, float glideMs)
+{
+    return one (perc (PM::mTom, { { iPcTune, hz }, { iPcDecay, dec }, { iPcPitch, glide }, { iPcPitchT, glideMs }, { iPcNoise, 0.25f }, { iPcNoiseHz, 2200 }, { iPcNoiseT, 15 } }));
+}
+inline Pads rom707TomHi() { return romTom (150, 750, 7, 200); }
+inline Pads rom707TomMid() { return romTom (118, 780, 6, 200); }
+inline Pads rom707TomLo() { return romTom (94, 760, 6, 200); }
+inline Pads rom505TomHi() { return romTom (160, 400, 9, 150); }
+inline Pads rom505TomLo() { return romTom (76, 450, 9, 150); }
+inline Pads rom505Clap()
+{
+    auto s = tr707()[0];
+    s[iBodyHz] = 1300; s[iHpHz] = 600; s[iTailHz] = 1500; s[iTailLen] = 220; s[iTailLevel] = 0.5f; s[iRate] = 30000; s[iBits] = 8;
+    return one (s);
+}
+inline Pads romDr110Clap()   // analoginen: ei bittimurskaa, välit hidastuvat, pitkä hiljainen häntä
+{
+    auto s = tr707()[0];
+    s[iSpacing] = 10.5f; s[iSpaceSkew] = 0.1f; s[iBodyHz] = 1250; s[iHpHz] = 450; s[iTailHz] = 1250; s[iTailLen] = 480; s[iTailLevel] = 0.22f;
+    s[iRate] = 48000; s[iBits] = 16;
+    return one (s);
+}
 // --- Bassorummut (kdrum::Kick)
 inline LayerSnap kick (int model, std::initializer_list<std::pair<int, float>> v = {})
 {
@@ -772,6 +809,12 @@ inline const std::vector<Start>& starts()
         { "TABLA", "PERC", pcTabla, catPerc, 0 }, { "COWBELL", "PERC", pcCowbell, catPerc, 0 }, { "AGOGO BELL", "PERC", pcBell, catPerc, 0 },
         { "MARIMBA", "PERC", pcMarimba, catPerc, 0 }, { "LOG DRUM", "PERC", pcLogDrum, catPerc, 0 }, { "TRIANGLE", "PERC", pcTriangle, catPerc, 0 },
         { "SHAKER", "PERC", pcShaker, catPerc, 0 }, { "PSY TICK", "PERC", pcPsyTick, catPerc, 0 }, { "ALIEN KLONK", "PERC", pcAlienKlonk, catPerc, 0 },
+        { "707 COWBELL", "ROM 80S", rom707Cowbell, catPerc, 0 }, { "505 COWBELL LO", "ROM 80S", rom505CowLo, catPerc, 0 }, { "505 COWBELL HI", "ROM 80S", rom505CowHi, catPerc, 0 },
+        { "505 CONGA LO", "ROM 80S", rom505CongaLo, catPerc, 0 }, { "505 CONGA HI", "ROM 80S", rom505CongaHi, catPerc, 0 }, { "505 TIMBALE", "ROM 80S", rom505Timbale, catPerc, 0 },
+        { "505 RIM", "ROM 80S", rom505Rim, catPerc, 0 }, { "707 RIM", "ROM 80S", rom707Rim, catPerc, 0 }, { "ROM CLAVE", "ROM 80S", romClave, catPerc, 0 },
+        { "ROM BLOCK", "ROM 80S", romBlock, catPerc, 0 }, { "707 TOM HI", "ROM 80S", rom707TomHi, catTom, 0 }, { "707 TOM MID", "ROM 80S", rom707TomMid, catTom, 0 },
+        { "707 TOM LO", "ROM 80S", rom707TomLo, catTom, 0 }, { "505 TOM HI", "ROM 80S", rom505TomHi, catTom, 0 }, { "505 TOM LO", "ROM 80S", rom505TomLo, catTom, 0 },
+        { "505 CLAP", "ROM 80S", rom505Clap }, { "DR-110 CLAP", "ROM 80S", romDr110Clap },
     };
     return s;
 }
@@ -819,7 +862,7 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.7f, 8.1f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, -2.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f, 0.2f, 0.0f, 0.2f, -1.5f, -2.6f, -2.0f, 1.2f, -0.3f, 0.2f, -1.1f, -0.1f, -1.3f, -1.3f, -0.0f, -1.0f, -2.0f, -4.7f, 1.1f, 1.1f, -2.0f, -2.4f };
+    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -3.6f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.7f, 8.1f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, -2.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f, 0.2f, 0.0f, 0.2f, -1.5f, -2.6f, -2.0f, 1.2f, -0.3f, 0.2f, -1.1f, -0.1f, -1.3f, -1.3f, -0.0f, -1.0f, -2.0f, -4.7f, 1.1f, 1.1f, -2.0f, -2.4f, -2.8f, -3.2f, 0.7f, -1.2f, -1.4f, 1.6f, 0.7f, -0.7f, -1.8f, 0.3f, 0.4f, -0.0f, -0.2f, 0.7f, -0.2f, -2.5f, -1.2f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum

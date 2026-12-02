@@ -32,7 +32,7 @@ public:
     void stepFile (int delta);
 
 private:
-    enum Btn { bLoad = 0, bZoom, bAuto, bListen, bPrev, bNext, bBrowse, bCount };
+    enum Btn { bLoad = 0, bZoom, bAuto, bListen, bPrev, bNext, bBrowse, bLofi, bCount };
     juce::Rectangle<int> wave() const { return { 8, 26, getWidth() - 16, 134 }; }
     juce::Rectangle<int> btn (int b) const;
     const ksamp::SampleData* data() const;

@@ -75,7 +75,8 @@ juce::Rectangle<int> SamplePanel::btn (int b) const
     if (b == bBrowse) return { getWidth() - 128, 3, 68, 18 };
     if (b == bNext) return { getWidth() - 156, 3, 24, 18 };
     if (b == bPrev) return { getWidth() - 184, 3, 24, 18 };
-    const int w[] = { 0, 90, 100, 130 }, x[] = { 0, 8, 104, 210 };
+    const int w[] = { 0, 80, 86, 104 }, x[] = { 0, 8, 92, 182 };
+    if (b == bLofi) return { 290, 210, std::max (60, getWidth() - 298), 18 };
     return { x[b], 210, w[b], 18 };
 }
 
@@ -112,18 +113,20 @@ void SamplePanel::paint (juce::Graphics& g)
     g.setColour (c.bright); g.setFont (mono (13.0f));
     g.drawText (path.isEmpty() ? juce::String ("-") : juce::File (path).getFileName(), 70, 3, getWidth() - 70 - 190, 18, juce::Justification::left);
     // napit
-    static const char* bn[] = { "LOAD", "", "AUTO SPLIT", "", "<", ">", "BROWSE" };
+    static const char* bn[] = { "LOAD", "", "AUTO SPLIT", "", "<", ">", "BROWSE", "" };
     const int listen = juce::roundToInt (ctx.get (iSmListen));
     for (int b = 0; b < bCount; ++b)
     {
         const auto r = btn (b);
-        const bool lit = (b == bZoom && zoom) || (b == bListen && listen != 0);
+        const int mc = machineCharFor (ctx.get (iSmRate), ctx.get (iSmBits));
+        const bool lit = (b == bZoom && zoom) || (b == bListen && listen != 0) || (b == bLofi && mc != 0);
         if (lit) { g.setColour (c.mid); g.fillRect (r); g.setColour (c.bg); }
         else { g.setColour (c.dim); g.drawRect (r, 1); g.setColour (c.mid); }
         g.setFont (mono (12.5f, true));
         juce::String t = bn[b];
         if (b == bZoom) t = zoom ? "ZOOM: HIT" : "ZOOM: FULL";
         if (b == bListen) t = "LISTEN: " + juce::String (listen == 1 ? "HIT" : listen == 2 ? "BODY" : "BOTH");
+        if (b == bLofi) t = "LO-FI " + (mc < 0 ? juce::String ("CUSTOM") : juce::String (machineChars()[(size_t) mc].shortName));
         g.drawText (t, r, juce::Justification::centred);
     }
     const auto w = wave();
@@ -186,7 +189,11 @@ void SamplePanel::paint (juce::Graphics& g)
                             + "   peak " + juce::String (20.0 * std::log10 (std::max (1e-6f, d->peak)), 1) + " dB   rms " + juce::String (20.0 * std::log10 (std::max (1e-6f, d->rms)), 1) + " dB";
     g.drawText (l1, 8, 164, getWidth() - 16, 16, juce::Justification::left);
     g.setColour (c.bright);
-    g.drawText ("root " + noteName (d->rootHz) + "   hit ends ~" + juce::String (d->splitMs, 1) + " ms", 8, 182, getWidth() - 16, 16, juce::Justification::left);
+    juce::String l2 = "root " + noteName (d->rootHz);
+    if (d->rootHz > 0 && std::abs (d->glide) >= 1.0)
+        l2 << " (from " << noteName (d->startHz) << ", glide " << juce::String (d->glide, 1) << " st)";
+    l2 << (d->splitFound ? "   hit ends ~" + juce::String (d->splitMs, 1) + " ms" : juce::String ("   no hit/body split"));
+    g.drawText (l2, 8, 182, getWidth() - 16, 16, juce::Justification::left);
     g.setColour (c.dim); g.setFont (mono (11.5f));
     g.drawText ("drag START / END / SPLIT   drop files here or on pads", 8, getHeight() - 18, getWidth() - 16, 16, juce::Justification::left);
 }
@@ -201,6 +208,7 @@ void SamplePanel::mouseMove (const juce::MouseEvent& e)
     else if (btn (bZoom).contains (e.getPosition())) tip = juce::String::fromUTF8 ("Koko sample tai iskun lähikuva (jakokohdan säätöön).");
     else if (btn (bAuto).contains (e.getPosition())) tip = juce::String::fromUTF8 ("Jako päälle ja jakokohta transientin loppuun (analyysi).");
     else if (btn (bListen).contains (e.getPosition())) tip = juce::String::fromUTF8 ("Kuuntele molemmat, vain isku tai vain runko.");
+    else if (btn (bLofi).contains (e.getPosition())) tip = juce::String::fromUTF8 ("Konehahmo: LO-FI-näytetaajuus mitatusta 80-luvun koneen kaistasta ja bitit. Asettaa RATE- ja BITS-palkit.");
     else if (wave().contains (e.getPosition())) tip = juce::String::fromUTF8 ("Vedä alku-, loppu- tai jakokohtaa. Kirkas osa on isku.");
     setTooltip (tip);
 }
@@ -229,8 +237,33 @@ void SamplePanel::mouseDown (const juce::MouseEvent& e)
     const auto* d = data();
     if (btn (bAuto).contains (p))
     {
-        if (d) { ctx.set (iSmSplit, 1.0f); ctx.set (iSmSplitMs, (float) d->splitMs); if (loaded) loaded(); }
+        if (d)
+        {
+            // jako vain, jos analyysi löysi iskun ja rungon (kohinaäänillä AUTO SPLIT kytkee jaon pois)
+            ctx.set (iSmSplit, d->splitFound ? 1.0f : 0.0f);
+            if (d->splitFound) ctx.set (iSmSplitMs, (float) d->splitMs);
+            if (loaded) loaded();
+        }
         repaint(); return;
+    }
+    if (btn (bLofi).contains (p))
+    {
+        juce::PopupMenu m;
+        m.addSectionHeader ("LO-FI MACHINE (rate from measured bandwidth)");
+        const int cur = machineCharFor (ctx.get (iSmRate), ctx.get (iSmBits));
+        const auto& mc = machineChars();
+        for (int i = 0; i < (int) mc.size(); ++i)
+            m.addItem (i + 1, juce::String (mc[(size_t) i].name) + (i > 0 ? "   " + juce::String (mc[(size_t) i].rate / 1000.0f, 1) + " kHz " + juce::String ((int) mc[(size_t) i].bits) + " bit" : juce::String()), true, i == cur);
+        juce::Component::SafePointer<SamplePanel> sp (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [sp] (int r)
+        {
+            if (sp == nullptr || r <= 0) return;
+            const auto& c = machineChars()[(size_t) r - 1];
+            sp->ctx.set (iSmRate, c.rate); sp->ctx.set (iSmBits, c.bits);
+            if (sp->loaded) sp->loaded();
+            sp->repaint();
+        });
+        return;
     }
     if (btn (bListen).contains (p)) { ctx.set (iSmListen, (float) ((juce::roundToInt (ctx.get (iSmListen)) + 1) % 3)); if (loaded) loaded(); repaint(); return; }
     drag = -1;

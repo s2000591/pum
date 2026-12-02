@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "LogicView.h"   // LOGIC-MODUULI
 #include "SampleView.h"  // SAMPLER-MODUULI
+#include "Styles.h"      // TYYLI-MODUULI
 #include "BinaryData.h"
 #include "ui/Tooltip.h"
 #include <complex>
@@ -962,12 +963,18 @@ void FKeyBar::paint (juce::Graphics& g)
         g.setColour (c.bg); g.setFont (mono (13.0f, true));
         g.drawText ("F" + juce::String (k), kr, juce::Justification::centred);
         g.setColour (hot || lit[(size_t) k] ? c.bright : c.mid); g.setFont (mono (13.5f));
-        g.drawText (kFNames[k], r.withTrimmedLeft (5), juce::Justification::centredLeft);
+        g.drawText (sub[(size_t) k].isEmpty() ? juce::String (kFNames[k]) : juce::String (kFNames[k]) + " " + sub[(size_t) k], r.withTrimmedLeft (5), juce::Justification::centredLeft);
     }
 }
 void FKeyBar::mouseDown (const juce::MouseEvent& e)
 {
-    for (int k = 1; k <= 11; ++k) if (key (k).contains (e.getPosition())) { if (onKey) onKey (k); return; }
+    for (int k = 1; k <= 11; ++k)
+        if (key (k).contains (e.getPosition()))
+        {
+            if (e.mods.isPopupMenu() && onAltKey) onAltKey (k);
+            else if (onKey) onKey (k);
+            return;
+        }
 }
 
 // ---------------------------------------------------------------------------
@@ -1022,6 +1029,13 @@ void Look::drawPopupMenuBackground (juce::Graphics& g, int w, int h)
 } // namespace ui
 
 // ===========================================================================
+// TYYLI-MODUULI: valittu satunnaistuksen tyyli asetuksista
+static int randStyleSetting (PumProcessor& pr)
+{
+    auto* st = pr.settings.getUserSettings();
+    return st ? juce::jlimit (0, (int) rsCount - 1, st->getIntValue ("randStyle", 0)) : 0;
+}
+
 PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ctx { p }
 {
     ui::setTheme (proc.theme());
@@ -1035,6 +1049,8 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     for (auto* c : std::initializer_list<juce::Component*> { &pads, &layers, &hit, &envEd, &seq, &help, &setup, &fbar })
         addAndMakeVisible (c);
     fbar.onKey = [this] (int k) { fkey (k); };
+    fbar.onAltKey = [this] (int k) { if (k == 2) chooseRandStyle(); };   // TYYLI-MODUULI
+    if (const int st = randStyleSetting (proc); st != rsFree) fbar.sub[2] = randStyleName (st);
     // SAMPLER-MODUULI
     samplePanel = std::make_unique<ui::SamplePanel> (ctx);
     samplePanel->loaded = [this] { refreshAll(); };
@@ -1072,12 +1088,13 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
         juce::String::fromUTF8 ("MASTER: COMP = pieni kompressori lopussa kuunteluun (ei vaikuta tallennuksiin)."),
         "#KEYS",
         juce::String::fromUTF8 ("F2 RAND     satunnaistaa kerroksen rumpualueen sisällä (lukitut pysyvät)"),
+        juce::String::fromUTF8 ("            oikea klikkaus / Shift+F2 = tyyli: FREE tai 80S ROM (mitattujen 80-luvun koneiden alueet)"),
         juce::String::fromUTF8 ("F3 VAR x8   kahdeksan pientä muunnelmaa suoraan WAVeiksi"),
         juce::String::fromUTF8 ("F5 SEQ      sekvensseri: klikkaus = isku, oikea klikkaus / shift = aksentti; F9 = play"),
         juce::String::fromUTF8 ("            LOGIC-välilehti: rytmit Boolen logiikalla (jakajat, AND / XOR -matriisi, laskuri); EXAMPLES"),
         juce::String::fromUTF8 ("SAMPLE      pudota tiedosto padille; Ctrl+B = selain (nuolet selaavat ja soittavat); [ ] = kansion edellinen / seuraava"),
         juce::String::fromUTF8 ("F6/F7       kopioi / liitä koko padi"),
-        juce::String::fromUTF8 ("F8 INIT     lähtöpisteet genreittäin (74): classic, acoustic, 80s, chip, techno, house, goa/psy, trap, experimental, cymbal, kick"),
+        juce::String::fromUTF8 ("F8 INIT     lähtöpisteet genreittäin (158): classic, acoustic, 80s, chip, techno, house, goa/psy, trap, experimental, cymbal, hat, kick, snare, perc, rom 80s"),
         juce::String::fromUTF8 ("F10 SAVE    tallentaa juuri kuullun iskun: <kansio>/<kategoria><nnn>.wav, ei dialogeja"),
         juce::String::fromUTF8 ("F11 SETUP   tallennuskansio, normalisointi, teema"),
         juce::String::fromUTF8 ("SPACE       soita valittu padi"),
@@ -1355,9 +1372,40 @@ void PumEditor::refreshAll()
     repaint (0, 0, getWidth(), 46);
 }
 
+// TYYLI-MODUULI: F2:n oikea klikkaus tai Shift+F2 = satunnaistuksen tyyli
+void PumEditor::chooseRandStyle()
+{
+    juce::PopupMenu m;
+    m.addSectionHeader ("F2 RAND STYLE");
+    const int cur = randStyleSetting (proc);
+    for (int s = 0; s < rsCount; ++s) m.addItem (s + 1, randStyleName (s), true, s == cur);
+    juce::Component::SafePointer<PumEditor> sp (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&fbar), [sp] (int r)
+    {
+        if (sp == nullptr || r <= 0) return;
+        sp->proc.setSetting ("randStyle", r - 1);
+        sp->fbar.sub[2] = r - 1 == rsFree ? juce::String() : juce::String (randStyleName (r - 1));
+        sp->fbar.repaint();
+        sp->ctx.status (juce::String ("F2 RAND STYLE: ") + randStyleName (r - 1));
+    });
+}
+
 void PumEditor::randomize()
 {
     juce::Random rnd;
+    if (const int style = randStyleSetting (proc); style != rsFree)
+    {
+        const int n = randomizeStyle (style, viewGen(),
+                                      [this] (int i) { return ctx.get (i); },
+                                      [this] (int i, float v) { ctx.at (i).store (v); },
+                                      [&rnd] { return rnd.nextFloat(); },
+                                      [this] (int i) { return (bool) ctx.locks[(size_t) i]; });
+        ctx.dataChanged();
+        ctx.status ("RANDOMIZED LAYER " + juce::String (ctx.layer + 1) + " IN STYLE " + randStyleName (style) + " (" + juce::String (n) + " params, locked kept)");
+        refreshAll();
+        proc.hitFromUi (ctx.pad, 1.0f);
+        return;
+    }
     for (const auto& d : descs())
     {
         if (d.idx < iNoiseA || ctx.locks[(size_t) d.idx] || ! descForGen (d.idx, viewGen()) || d.idx == iHatType || d.idx == iKModel || d.idx == iKDecayUnit || d.idx == iSmListen || d.idx == iPcModel) continue;
@@ -1461,6 +1509,7 @@ void PumEditor::fkey (int k)
 bool PumEditor::keyPressed (const juce::KeyPress& k)
 {
     if (padName.hasKeyboardFocus (true) && ! (k.getKeyCode() >= juce::KeyPress::F1Key && k.getKeyCode() <= juce::KeyPress::F11Key)) return false;
+    if (k.getKeyCode() == juce::KeyPress::F2Key && k.getModifiers().isShiftDown()) { chooseRandStyle(); return true; }   // TYYLI-MODUULI
     for (int i = 1; i <= 11; ++i)
         if (k.getKeyCode() == juce::KeyPress::F1Key + (i - 1)) { fkey (i); return true; }
     if (k == juce::KeyPress::spaceKey) { proc.hitFromUi (ctx.pad, 1.0f); return true; }

@@ -2,6 +2,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "Styles.h"   // TYYLI-MODUULI
 using namespace juce;
 
 namespace
@@ -185,6 +186,40 @@ int main (int argc, char** argv)
         check (r1 < r0 - 1.0f && b.getMagnitude (0, b.getNumSamples()) <= 1.0f,
                String::formatted ("kompressori: kova/hiljainen %.1f -> %.1f dB, GR %.1f dB", r0, r1, proc.compGrDb.load()));
     }
+    { // TYYLI-MODUULI: 80S ROM arpoo vain luetellut parametrit alueidensa sisällä
+        auto L = pum::defaultLayer();
+        const auto before = L;
+        juce::Random rnd (7);
+        const int n = pum::randomizeStyle (pum::rsRom80s, pum::gClap, [&] (int i) { return L[(size_t) i]; }, [&] (int i, float v) { L[(size_t) i] = v; },
+                                           [&] { return rnd.nextFloat(); }, [] (int i) { return i == pum::iBits; });
+        bool inRange = true, othersKept = true;
+        for (const auto& r : pum::styleRanges (pum::rsRom80s))
+            if (pum::descForGen (r.idx, pum::gClap) && r.idx != pum::iBits && (L[(size_t) r.idx] < r.lo - 0.5f || L[(size_t) r.idx] > r.hi + 0.5f)) inRange = false;
+        for (int i = 0; i < pum::kLayerFloats; ++i)
+        {
+            bool listed = false;
+            for (const auto& r : pum::styleRanges (pum::rsRom80s)) if (r.idx == i) listed = true;
+            if ((! listed || i == pum::iBits) && L[(size_t) i] != before[(size_t) i]) othersKept = false;
+        }
+        check (n >= 8 && inRange && othersKept, String::formatted ("tyyli 80S ROM: %d parametria alueillaan, muut ja lukitut ennallaan", n));
+        check (pum::machineCharFor (29400.0f, 8.0f) >= 0 && pum::machineCharFor (12345.0f, 8.0f) < 0, "lo-fi-konehahmot: tunnistus arvoista");
+    }
+    { // 80-luvun ROM-lähtöpisteet soivat
+        int ok = 0, all = 0;
+        for (int i = 0; i < (int) pum::starts().size(); ++i)
+            if (String (pum::starts()[(size_t) i].group) == "ROM 80S")
+            {
+                ++all;
+                PumProcessor proc;
+                if (auto* v = proc.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+                const auto L = pum::makeStart (i);
+                for (int l = 0; l < pum::kLayers; ++l) pum::writeLayer (proc.kit.pad[0].layer[(size_t) l], L[(size_t) l]);
+                auto a = render (proc, { { 0.01, pum::kFirstNote + 0, 127 } }, 0.6);
+                const float pk = a.getMagnitude (0, a.getNumSamples());
+                if (pk > 0.1f && pk <= 1.0f) ++ok;
+            }
+        check (all >= 15 && ok == all, String::formatted ("ROM 80S -lähtöpisteet: %d / %d soi", ok, all));
+    }
     { // SAMPLER-MODUULI: sample tiedostosta, soitto, jako, tallennus ja lataus
         const File wav = dir.getChildFile ("test_kick_in.wav");
         {
@@ -200,7 +235,7 @@ int main (int argc, char** argv)
         if (auto* v = proc.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
         const auto err = proc.loadSample (0, 1, wav);
         const auto* d = proc.sampleBank.get ((int) proc.kit.pad[0].layer[1].v[pum::iSmId].load());
-        check (err.isEmpty() && d != nullptr && std::abs (d->rootHz - 55.0) < 2.0,
+        check (err.isEmpty() && d != nullptr && std::abs (d->rootHz - 55.0) < 1.0 && d->splitFound,
                String::formatted ("sampleri: lataus ja analyysi (perussävel %.1f Hz, jako %.1f ms)", d ? d->rootHz : 0.0, d ? d->splitMs : 0.0));
         for (int l : { 0, 2, 3 }) proc.kit.pad[0].layer[(size_t) l].v[pum::iMute].store (1.0f);
         auto a = render (proc, { { 0.05, pum::kFirstNote + 0, 127 } }, 0.8);
@@ -245,6 +280,8 @@ int main (int argc, char** argv)
             if (pe) { pe->testMode (0); }
             proc.loadSample (0, 1, wav);
             proc.kit.pad[0].layer[1].v[pum::iSmSplit].store (1.0f);
+            proc.kit.pad[0].layer[1].v[pum::iSmRate].store (29400.0f);   // lo-fi-konehahmo TR-505
+            proc.kit.pad[0].layer[1].v[pum::iSmBits].store (8.0f);
             if (pe) pe->testSelect (0, 1);
             shot ("editor_sample.png");
             if (pe) pe->testMode (5);

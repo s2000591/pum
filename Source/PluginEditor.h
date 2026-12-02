@@ -168,7 +168,9 @@ public:
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     std::function<void (int)> onKey;   // 1..11
+    std::function<void (int)> onAltKey;   // oikea klikkaus
     std::array<bool, 12> lit {};
+    std::array<juce::String, 12> sub;   // lisäteksti nimen perään (F2: satunnaistuksen tyyli)
 private:
     juce::Rectangle<int> key (int k) const;
 };
@@ -208,6 +210,7 @@ private:
     void fkey (int k);
     void showMode (int m);   // 0 = parametrit, 1 = sekvensseri, 2 = ohje, 3 = asetukset, 4 = logiikkasekvensseri, 5 = samplejen selain
     void randomize();
+    void chooseRandStyle();   // TYYLI-MODUULI
     void applyStart();
     void refreshAll();
     int viewGen();                       // näkyvä parametriasettelu: gClap tai gHat

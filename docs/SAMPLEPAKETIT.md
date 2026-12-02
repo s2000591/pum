@@ -74,22 +74,61 @@ kaikualgoritmit, jousikaiku).
 - **Jakokohta:** kickeille järkevä (mediaani 9 ms). Hateille ja symbaaleille se osuu 50–80 ms:n ylärajaan, koska
   diskantti ei putoa 24 dB:tä nopeasti; jako ei niissä ole järkevä samassa merkityksessä.
 
-Korjausehdotus: sävel Hilbert-taajuusseurannalla (sama, jolla tämä mittaus tehtiin), ilmoitetaan loppusävel ja
-liuku (esim. `A1 55 Hz, isku +1,2 okt`); jakokohdan ehdotus vain kick-, tom- ja virvelityyppisille.
+Korjausehdotus oli: sävelen seuranta, loppusävel ja liuku, jako vain iskutyyppisille. **Toteutettu v0.9.0:ssa**
+(alla).
 
-## Ehdotukset (harkittavaksi, ei toteutettu)
+### Korjattu analyysi (v0.9.0)
 
-1. **Aikakausisatunnaistus "80S ROM"**: F2:n alueet yllä olevista luvuista (kickin pudotus ja decay, clapin
-   purskevälit 10–12 ms ja häntä, hattien painopiste ja pituus, tomien sävelalue). Sama rakenne kuin
-   genresatunnaistuksessa, eli tämä paketti on ensimmäinen "tyylipaketti".
-2. **Uudet lähtöpisteet mitatuista koneista**: TR-707 CLAP ja TR-505 CLAP (purskeet ja häntä), DR-110 CLAP,
-   ROM-cowbellit (PERC: 468 / 694 Hz, 150 ms), ROM-tomit ja -congat, rimshot ja klaavi (KLIP), puupalikka (KLOP).
-   Pumin nykyinen 707-lähtöpiste kannattaa tarkistaa näitä vasten.
-3. **Konehahmot lo-fi:lle**: kaistan yläraja ja näytetaajuus koneittain (Kawai 10 kHz, HR-16B 12,7 kHz,
-   P20 13 kHz, TR-505 14 kHz) valmiiksi SAMPLE- ja muiden generaattorien LO-FI-asetuksiksi.
-4. **Samplerin analyysin korjaus** (yllä), testiaineistona tämä paketti.
-5. **Selaimen testiaineisto**: 14 kansiota ja 498 tiedostoa, sopiva selaimen ja < > -selauksen kokeiluun.
-6. **Kaikujen kalibrointi** kuivista ja käsitellyistä pareista (jousikaiku, faaseri, delay).
+`ksamp::analyze` seuraa nyt säveltä: lyhytaikainen spektri 5 ms:n välein, voimakkaimmasta selvästä kehyksestä
+seuranta molempiin suuntiin, alioktaavitarkistus ja lopuksi tarkennus täydellä näytetaajuudella. Tulokset:
+`rootHz` = loppusävel, `startHz` = alkusävel (nollakohdista 3–12 ms:ssa), `glide` = liuku puolisävelinä,
+`tonal` = jaksollisen osan osuus ja `splitFound` = löytyikö isku + runko.
+
+Sama 331 iskun aineisto, verrattuna Hilbert-referenssiin (±1 puolisävel, loppusävel; `tools/samplepack/pitch_eval.py`):
+
+| | vanha | uusi |
+|---|---|---|
+| tomit (61) | 12 | 42 (ja ~50 alle 1,5 puolisävelen) |
+| cowbellit (14) | 9 | 11 |
+| congat (13) | 4 | 6 (Hilbert-referenssi on congilla epävarma: useita yhtä vahvoja moodeja) |
+| kickit (41) | 1 | 16 (kickin loppusävel liukuu yhä, joten "oikea" kohta on tulkinnanvarainen) |
+
+Sävelettömiksi tunnistetaan nyt hatit (21/23 suljettua, 21/21 avointa), shakerit 8/8 ja symbaaleista 19/27.
+Jako löytyy kickeistä 40/41, tomeista 55/61 ja congista 11/13, mutta suljetuista hateista enää 3/23 ja
+symbaaleista 2/27. Kohinaäänellä AUTO SPLIT kytkee jaon pois. Paneeli näyttää esim.
+`root A1 (from D#2, glide 6.2 st)   hit ends ~9.0 ms` tai `no hit/body split`.
+
+## Ehdotukset ja toteutus (v0.9.0)
+
+1. **Aikakausisatunnaistus "80S ROM"** — toteutettu (`Source/Styles.h`, TYYLI-MODUULI). F2:n oikea klikkaus tai
+   Shift+F2 valitsee tyylin (FREE / 80S ROM); valinta näkyy F-palkissa (`F2 RAND 80S ROM`) ja säilyy asetuksissa.
+   80S ROM arpoo vain luetellut parametrit mitatuilla alueilla (20–80 %:n persentiilit) ja jättää muut ennalleen:
+   taputus 3–4 pursketta 9,5–12 ms välein ja häntä 120–400 ms, kick 50–75 Hz / pudotus 9–15 st / decay
+   100–330 ms, suljettu hatti 90–200 ms, avoin 400–1000 ms, symbaalit 0,7–1,6 s, ROM 22–32 kHz ja 8–12 bittiä
+   (symbaali 5–8), PERC-pituus 0,6–1,3 x mallin oletus. Lukitut pysyvät.
+2. **Uudet lähtöpisteet** — toteutettu: ryhmä **ROM 80S** (17 kpl): 707 COWBELL, 505 COWBELL LO / HI,
+   505 CONGA LO / HI, 505 TIMBALE, 505 RIM, 707 RIM, ROM CLAVE, ROM BLOCK, 707 TOM HI / MID / LO,
+   505 TOM HI / LO, 505 CLAP ja DR-110 CLAP. Lisäksi vanha **707** sovitettiin: 4 pursketta ~11 ms välein,
+   painopiste 2,6 → 2,0 kHz, -40 dB 85 → 136 ms (mitattu 150 ms). Sovitus mitattiin samoilla mittareilla kuin
+   paketti (`tools/render.cpp` hyväksyy nyt parametrien korvaukset komentorivillä: `indeksi=arvo`).
+   Esimerkkejä (lähtöpiste / mitattu kone): 707 COWBELL 542 Hz, painopiste 589 / 635 Hz; 505 COWBELL LO
+   463 / 465 Hz; 505 CONGA LO 317 / 302–324 Hz, -60 dB 182 / 186 ms; 505 TIMBALE 351 / 360 Hz, painopiste
+   899 / 872 Hz; 707 TOM HI 150 Hz, alku 201 Hz (mitattu 152 / 230). PERC-cowbelliin tuli tätä varten
+   TONE (kaistanpäästön paikka) ja SPREAD (kanttiaaltojen suhde): ROM-cowbellit ovat perussävelvoittoisia,
+   808 ei. 505:n LO- ja HI-cowbell ovat sama kaksisävel 465 + 674 Hz eri painotuksella.
+   Ei tarkkoja kopioita: ROMin katkaisemaa pitoa (707:n cowbell soi tasaisesti ja loppuu äkkiä) PERC ei tee.
+3. **Lo-fi-konehahmot** — toteutettu samplepaneeliin (LO-FI-nappi): OFF, R-50E 21 kHz, HR-16B 26,7 kHz,
+   P20 27,3 kHz, XE8 30 kHz, 505 29,4 kHz, RX11 31,5 kHz, RY8 33,6 kHz ja 707 (6 bittiä). Näytetaajuus on
+   noin 2,1 x mitattu kaista; bitit ovat arvaus (paitsi 707). Muille generaattoreille tyylisatunnaistus antaa
+   saman aikakauden ROM-arvot.
+4. **Samplerin analyysin korjaus** — toteutettu (yllä).
+5. **Selaimen testiaineisto** — käyttöohje, ei koodia: paketin kansiot sopivat selaimen ja < > -selauksen
+   kokeiluun. Ei testattu tässä erikseen.
+6. **Kaikujen kalibrointi** — tehty kirjastoon: `kirjasto/docs/kaikujen-kalibrointi.md`. Superdrums-jousikaiku
+   ≈ `Jousi (0.5, 4.5, 1.0, 0.3, ..., 1 jousi)` (RT ~3 s, kaista 0,7–2,6 kHz) ja TR-505 + Moog-delay ≈
+   `Bbd (104 ms, fb 0.62, 2048 astetta)` (toistot 105 ms:n välein, -4,3 dB / toisto). Faaserista vain arvio
+   (lovi ~230 Hz – 1 kHz, jakso ~0,5 s), koska DR-110:n kohinaäänet eivät toistu samanlaisina. Pum ei vielä
+   käytä näitä efektejä; asetukset ovat valmiina, jos efektimoduuli tehdään.
 
 Työkalut: `tools/samplepack/analyze_hits.py` mittaa minkä tahansa paketin, jossa on rakenne `Hits/<kone>/<ääni>.wav`.
 Seuraava luonteva paketti on SampleRadarin "493 free hardware drum machine samples" (kalibrointi tunnetuille

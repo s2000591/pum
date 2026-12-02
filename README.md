@@ -146,6 +146,10 @@ käydä kansion läpi kuunnellen. Enter tai tuplaklikkaus avaa kansion, Backspac
 lataa nykyisen padin valittuun SAMPLE-kerrokseen (tai ensimmäiseen tyhjään) ja säilyttää kerroksen säätimet.
 **< >** samplepaneelissa (pikanäppäimet [ ja ]) vaihtavat saman kansion edelliseen tai seuraavaan samplea.
 
+**Analyysi** näyttää loppusävelen, liu'un alkusävelen (kickit ja tomit) ja iskun lopun; kohinaäänillä (hatit,
+symbaalit) ei ole jakoa, ja AUTO SPLIT kytkee sen silloin pois. **LO-FI**-nappi valitsee konehahmon: näytetaajuus
+mitatun 80-luvun koneen kaistasta (R-50E, HR-16B, P20, XE8, 505, RX11, RY8) tai 707:n 6 bittiä.
+
 ![Selain](samples/selain.png)
 
 ## Oheisrummut (PERC)
@@ -195,10 +199,20 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 - **NEW CLAPS**: [METAL CLAP](samples/114_metal_clap.mp3) · [METAL CLAP LOW](samples/115_metal_clap_low.mp3) · [CHORD CLAP](samples/116_chord_clap.mp3) · [BELL CLAP](samples/117_bell_clap.mp3) · [BOUNCE CLAP](samples/118_bounce_clap.mp3) · [CROWD BY VELOCITY](samples/119_crowd_by_velocity.mp3)
 - **PERC**: [KLOP](samples/120_klop.mp3) · [KLOP LOW](samples/121_klop_low.mp3) · [KLOP ROLL](samples/122_klop_roll.mp3) · [KLIP](samples/123_klip.mp3) · [KLUP](samples/124_klup.mp3) · [WATER DROPS](samples/125_water_drops.mp3) · [KLONK](samples/126_klonk.mp3) · [TOM LOW](samples/127_tom_low.mp3) · [TOM HIGH](samples/128_tom_high.mp3) · [CONGA](samples/129_conga.mp3) · [CONGA SLAP](samples/130_conga_slap.mp3) · [BONGO](samples/131_bongo.mp3) · [TABLA](samples/132_tabla.mp3) · [COWBELL](samples/133_cowbell.mp3) · [AGOGO BELL](samples/134_agogo_bell.mp3) · [MARIMBA](samples/135_marimba.mp3) · [LOG DRUM](samples/136_log_drum.mp3) · [TRIANGLE](samples/137_triangle.mp3) · [SHAKER](samples/138_shaker.mp3) · [PSY TICK](samples/139_psy_tick.mp3) · [ALIEN KLONK](samples/140_alien_klonk.mp3)
 - **KICK**: [909 KICK](samples/56_909_kick.mp3) · [909 LONG](samples/57_909_long.mp3) · [909 SHORT](samples/58_909_short.mp3) · [808 KICK](samples/59_808_kick.mp3) · [808 SHORT](samples/60_808_short.mp3) · [SINE KICK](samples/61_sine_kick.mp3) · [PSY KICK](samples/62_psy_kick.mp3) · [GOA KICK](samples/63_goa_kick.mp3) · [FULL-ON KICK](samples/64_full-on_kick.mp3) · [RUMBLE KICK](samples/65_rumble_kick.mp3) · [HARD TECHNO KICK](samples/66_hard_techno_kick.mp3) · [HARDSTYLE](samples/67_hardstyle.mp3) · [GABBER](samples/68_gabber.mp3) · [FM KICK](samples/69_fm_kick.mp3) · [ACOUSTIC KICK](samples/70_acoustic_kick.mp3) · [DEAD KICK](samples/71_dead_kick.mp3) · [NES KICK](samples/72_nes_kick.mp3) · [GB KICK](samples/73_gb_kick.mp3) · [EDM CLICK KICK](samples/74_edm_click_kick.mp3) · [PSY TIK](samples/75_psy_tik.mp3)
+- **ROM 80S** (mitatuista 80-luvun koneista, docs/SAMPLEPAKETIT.md): [707 COWBELL](samples/141_707_cowbell.mp3) · [505 COWBELL LO](samples/142_505_cowbell_lo.mp3) · [505 COWBELL HI](samples/143_505_cowbell_hi.mp3) · [505 CONGA LO](samples/144_505_conga_lo.mp3) · [505 CONGA HI](samples/145_505_conga_hi.mp3) · [505 TIMBALE](samples/146_505_timbale.mp3) · [505 RIM](samples/147_505_rim.mp3) · [707 RIM](samples/148_707_rim.mp3) · [ROM CLAVE](samples/149_rom_clave.mp3) · [ROM BLOCK](samples/150_rom_block.mp3) · [707 TOM HI](samples/151_707_tom_hi.mp3) · [707 TOM MID](samples/152_707_tom_mid.mp3) · [707 TOM LO](samples/153_707_tom_lo.mp3) · [505 TOM HI](samples/154_505_tom_hi.mp3) · [505 TOM LO](samples/155_505_tom_lo.mp3) · [505 CLAP](samples/156_505_clap.mp3) · [DR-110 CLAP](samples/157_dr-110_clap.mp3)
 - **EXPERIMENTAL**: [PHASER](samples/36_phaser.mp3) · [VOWEL](samples/37_vowel.mp3) · [METAL BELL](samples/38_metal_bell.mp3) · [RADIO](samples/39_radio.mp3) · [SERGE PING](samples/40_serge_ping.mp3) · [RUST](samples/41_rust.mp3)
 
 ## Muutokset
 
+- **2.12.2026 (12), v0.9.0:** samplepaketin mittausten hyödyntäminen (docs/SAMPLEPAKETIT.md).
+  - **Samplerin analyysi** seuraa säveltä: loppusävel, alkusävel ja liuku, sävelkorkeisuus, jako vain iskulle ja
+    rungolle. 331 iskun aineistossa tomien loppusävel osuu 42/61 (ennen 12), kickit 16/41 (ennen 1); hatit
+    tunnistetaan sävelettömiksi.
+  - **ROM 80S** -lähtöpisteet (17) sovitettu mitattuihin koneisiin; vanha **707**-taputus sovitettu uudelleen.
+    PERC-cowbelliin TONE ja SPREAD (ROM-cowbellit ovat perussävelvoittoisia).
+  - **F2-tyyli 80S ROM** (oikea klikkaus F2:een tai Shift+F2): arpoo vain mitatuilla alueilla.
+  - **LO-FI-konehahmot** samplepaneelissa.
+  - Kirjastoon: kaikujen kalibrointi kuiva/märkä-pareista (jousikaiku ja analoginen delay).
 - **2.12.2026 (2):** kickiin TICK-isku ja OFFSET, lähtöpisteet EDM CLICK KICK ja PSY TIK. Uusi taputus
   **909 B (ROB ROY)**, kalibroitu Rob Royn 909-sarjan taputukseen: kapeampi ja tummempi (purskeet
   kaistanpäästetty ~1 kHz, neljäs purske venyy, häntä kapea ~950 Hz). Ero oikeaan: spektri 3,3 dB,

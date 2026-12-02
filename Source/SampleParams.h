@@ -1,6 +1,7 @@
 // SAMPLER-MODUULI: SAMPLE-generaattorin parametrit (kerroksen liukulukutaulukon indeksit 384..)
 // Layout.h ottaa tämän mukaan Desc-määrittelyn jälkeen. Katso docs/SAMPLERI.md (Toteutettu) ja SampleGen.h.
 #pragma once
+#include <cmath>
 #include <vector>
 
 namespace pum
@@ -69,5 +70,33 @@ inline const std::vector<Desc>& sampleDescs()
         { iSmRate, "LO-FI", "RATE", 1000, 48000, 48000, 16000, uHz, 12000, 48000, nullptr, 0, "Näytetaajuus ilman suodinta (48 kHz = pois)." },
     };
     return d;
+}
+
+// Lo-fi-konehahmot (samplepaneelin LO-FI-valikko): näytetaajuus mitatusta kaistan ylärajasta (noin 2,1 x raja;
+// docs/SAMPLEPAKETIT.md). Kaista on mitattu, bitit eivät: ne ovat aikakauden tyypillinen arvaus, paitsi TR-707,
+// jonka ROM on 6-bittinen. RATE ilman suodinta antaa ROMin peilitaajuudet, kuten alkuperäisissä koneissa.
+struct MachineChar { const char* name; const char* shortName; float rate, bits; };
+inline const std::vector<MachineChar>& machineChars()
+{
+    static const std::vector<MachineChar> m = {
+        { "OFF", "OFF", 48000, 16 },
+        { "KAWAI R-50E (10 kHz)", "R-50E", 21000, 8 },
+        { "ALESIS HR-16B (12.7 kHz)", "HR-16B", 26700, 12 },
+        { "DYNACORD P20 (13 kHz)", "P20", 27300, 10 },
+        { "XE8 / DR-220 (13-16 kHz)", "XE8", 30000, 8 },
+        { "TR-505 (14 kHz)", "505", 29400, 8 },
+        { "YAMAHA RX11 (15 kHz)", "RX11", 31500, 12 },
+        { "YAMAHA RY8 (16 kHz)", "RY8", 33600, 16 },
+        { "TR-707 (6-BIT)", "707", 44100, 6 },
+    };
+    return m;
+}
+// valikon kohta, joka vastaa nykyisiä arvoja (-1 = oma)
+inline int machineCharFor (float rate, float bits)
+{
+    const auto& m = machineChars();
+    for (int i = 0; i < (int) m.size(); ++i)
+        if (std::abs (m[(size_t) i].rate - rate) < 1.0f && std::abs (m[(size_t) i].bits - bits) < 0.5f) return i;
+    return -1;
 }
 } // namespace pum
