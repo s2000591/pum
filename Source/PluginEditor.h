@@ -2,6 +2,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "PluginProcessor.h"
+namespace ui { class LogicView; class PageTabs; }   // LOGIC-MODUULI
 
 // 80-luvun pääte: musta pohja, yksi fosforiväri kolmena kirkkautena.
 namespace ui
@@ -201,7 +202,7 @@ private:
     void timerCallback() override;
     void buildRows();
     void fkey (int k);
-    void showMode (int m);   // 0 = parametrit, 1 = sekvensseri, 2 = ohje, 3 = asetukset
+    void showMode (int m);   // 0 = parametrit, 1 = sekvensseri, 2 = ohje, 3 = asetukset, 4 = logiikkasekvensseri
     void randomize();
     void applyStart();
     void refreshAll();
@@ -218,6 +219,10 @@ private:
     ui::HitView hit { ctx };
     ui::EnvEditor envEd { ctx };
     ui::SeqView seq { ctx };
+    // LOGIC-MODUULI: logiikkasekvensseri sekvensserisivun toisena välilehtenä
+    std::unique_ptr<ui::LogicView> logicView;
+    std::unique_ptr<ui::PageTabs> seqTabs;
+    int seqPage = 1;   // F5 avaa viimeksi käytetyn: 1 = STEP, 4 = LOGIC
     ui::TextPanel help;
     ui::SetupPanel setup { ctx };
     ui::FKeyBar fbar;

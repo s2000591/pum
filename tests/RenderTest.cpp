@@ -120,7 +120,8 @@ int main (int argc, char** argv)
     { // symbaalit: padit 13-16 = 909 CLOSED, OPEN, CRASH, RIDE (ROMit valmiina viestisäikeeltä)
         PumProcessor proc;
         if (auto* v = proc.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
-        const double expectMs[] = { 250, 510, 940, 840 };
+        // suljettu hatti häipyy itse ~170 ms:ssa (sovitettu oikeaan 909:ään 2.12.2026); -60 dB:n raja ~150 ms
+        const double expectMs[] = { 150, 510, 940, 840 };
         for (int p = 12; p < 16; ++p)
         {
             auto a = render (proc, { { 0.05, pum::kFirstNote + p, 127 } }, 1.5);
@@ -207,6 +208,10 @@ int main (int argc, char** argv)
         shot ("editor_kick.png");
         if (pe) { pe->testSelect (7, 0); pe->testMode (1); }
         shot ("editor_seq.png");
+        // LOGIC-MODUULI: esimerkki päälle ja näkymä
+        proc.logic.load (pum::logic::makeExample (3));
+        if (pe) pe->testMode (4);
+        shot ("editor_logic.png");
         if (pe) pe->testMode (2);
         shot ("editor_help.png");
         if (pe) pe->testMode (3);

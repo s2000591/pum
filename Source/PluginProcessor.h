@@ -9,6 +9,7 @@
 #include "Presets.h"
 #include "SafetyChain.h"
 #include "Dynamics.h"
+#include "LogicSeq.h"   // LOGIC-MODUULI
 
 namespace pum
 {
@@ -57,6 +58,9 @@ public:
     std::array<std::atomic<float>, pum::kPads> lastVel {};
     std::atomic<bool> seqPlaying { false };
     std::atomic<int> seqStepUi { -1 };
+    // LOGIC-MODUULI: logiikkasekvensserin asetukset ja soittokohta (askel alusta, -1 = pysähdyksissä)
+    pum::logic::Data logic;
+    std::atomic<long> logicStepUi { -1 };
     std::atomic<int> dataVersion { 0 };                          // kasvaa, kun tila ladataan (editori päivittää)
 
     // --- asetukset (koneen omia, ei tallenneta kittiin)
@@ -87,6 +91,7 @@ private:
     uint32_t newSeed() { hitCounter = hitCounter * 1664525u + 1013904223u; return hitCounter >> 4; }
 
     void timerCallback() override { refreshRoms(); }
+    pum::logic::Player logicPlayer;   // LOGIC-MODUULI
     pum::HatRomBank romBank;
     pum::Engine engine { 24 };
     pum::Engine offline { 8 };

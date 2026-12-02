@@ -135,12 +135,30 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
                 if (st > 0 && nEv < (int) evs.size()) evs[(size_t) nEv++] = { at, p, st == 2 ? 1.0f : 0.72f };
             }
         }
+        // LOGIC-MODUULI: logiikkasekvensseri omalla tahdillaan (RATE), swing vain 1/16:lla
+        if (logic.get (pum::logic::lOn) > 0.5f)
+        {
+            const auto ls = logic.snap();
+            const double r = pum::logic::rateSixteenths (pum::logic::ri (ls[pum::logic::lRate]));
+            const bool sw = std::abs (r - 1.0) < 1e-9;
+            for (long j = (long) std::floor (a / r) - 1; j <= (long) std::floor (b / r) + 1; ++j)
+            {
+                if (j < 0) continue;
+                const double tj = (double) j * r + ((sw && (j & 1)) ? swing * 0.5 : 0.0);
+                if (tj < a || tj >= b) continue;
+                const int at = juce::jlimit (0, total - 1, (int) ((tj - a) / sps));
+                logicPlayer.stepAt (j, ls, [&] (int pad, float vel) { if (nEv < (int) evs.size()) evs[(size_t) nEv++] = { at, pad, vel }; });
+                logicStepUi.store (j);
+            }
+        }
+        else { logicPlayer.stop(); logicStepUi.store (-1); }
         seqPos = b;
     }
     else
     {
         seqStepUi.store (-1);
         seqPos = 0.0;
+        logicPlayer.stop(); logicStepUi.store (-1);   // LOGIC-MODUULI
     }
     wasHostPlaying = hostPlaying;
     std::sort (evs.begin(), evs.begin() + nEv, [] (const Ev& x, const Ev& y) { return x.at < y.at; });
@@ -229,6 +247,10 @@ void PumProcessor::getStateInformation (juce::MemoryBlock& destData)
             le->setAttribute ("v", floatsToString (snap.data(), kLayerFloats));
         }
     }
+    {   // LOGIC-MODUULI
+        const auto ls = logic.snap();
+        root.createNewChildElement ("LOGIC")->setAttribute ("v", floatsToString (ls.data(), pum::logic::kLogicFloats));
+    }
     copyXmlToBinary (root, destData);
 }
 
@@ -258,6 +280,11 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
             stringToFloats (le->getStringAttribute ("v"), snap.data(), kLayerFloats);
             writeLayer (kit.pad[(size_t) p].layer[(size_t) l], snap);
         }
+    }
+    {   // LOGIC-MODUULI: puuttuu vanhoista tiloista -> oletukset (pois päältä)
+        auto ls = pum::logic::defaults();
+        if (auto* le = xml->getChildByName ("LOGIC")) stringToFloats (le->getStringAttribute ("v"), ls.data(), pum::logic::kLogicFloats);
+        logic.load (ls);
     }
     ++dataVersion;
 }

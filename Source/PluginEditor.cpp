@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "LogicView.h"   // LOGIC-MODUULI
 #include "BinaryData.h"
 #include "ui/Tooltip.h"
 #include <complex>
@@ -971,6 +972,12 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     for (auto* c : std::initializer_list<juce::Component*> { &pads, &layers, &hit, &envEd, &seq, &help, &setup, &fbar })
         addAndMakeVisible (c);
     fbar.onKey = [this] (int k) { fkey (k); };
+    // LOGIC-MODUULI
+    logicView = std::make_unique<ui::LogicView> (proc);
+    logicView->status = ctx.status;
+    seqTabs = std::make_unique<ui::PageTabs>();
+    seqTabs->onPage = [this] (int pg) { showMode (pg == 1 ? 4 : 1); };
+    addChildComponent (*logicView); addChildComponent (*seqTabs);
     setup.themeChanged = [this] { ui::setTheme (proc.theme()); look.refresh(); padName.applyColourToAllText (ui::pal().bright); refreshAll(); repaint(); };
 
     padName.setFont (ui::mono (14.5f));
@@ -995,6 +1002,7 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
         juce::String::fromUTF8 ("F2 RAND     satunnaistaa kerroksen rumpualueen sisällä (lukitut pysyvät)"),
         juce::String::fromUTF8 ("F3 VAR x8   kahdeksan pientä muunnelmaa suoraan WAVeiksi"),
         juce::String::fromUTF8 ("F5 SEQ      sekvensseri: klikkaus = isku, oikea klikkaus / shift = aksentti; F9 = play"),
+        juce::String::fromUTF8 ("            LOGIC-välilehti: rytmit Boolen logiikalla (jakajat, AND / XOR -matriisi, laskuri); EXAMPLES"),
         juce::String::fromUTF8 ("F6/F7       kopioi / liitä koko padi"),
         juce::String::fromUTF8 ("F8 INIT     lähtöpisteet genreittäin (74): classic, acoustic, 80s, chip, techno, house, goa/psy, trap, experimental, cymbal, kick"),
         juce::String::fromUTF8 ("F10 SAVE    tallentaa juuri kuullun iskun: <kansio>/<kategoria><nnn>.wav, ei dialogeja"),
@@ -1155,6 +1163,8 @@ void PumEditor::resized()
     envEd.setBounds (836, 52, 392, 250);
     paramArea = { 264, 312, 964, 450 };
     seq.setBounds (paramArea.withTrimmedTop (22));
+    logicView->setBounds (paramArea.withTrimmedTop (22));   // LOGIC-MODUULI
+    seqTabs->setBounds (paramArea.getX() + 612, paramArea.getY(), 128, 18);
     help.setBounds (paramArea);
     setup.setBounds (paramArea);
     fbar.setBounds (12, getHeight() - 32, getWidth() - 24, 26);
@@ -1206,7 +1216,7 @@ void PumEditor::paint (juce::Graphics& g)
             g.setColour (c.dim.withAlpha (0.6f));
             g.drawHorizontalLine (s.second.getBottom(), (float) s.second.getX() + 80, (float) s.second.getRight());
         }
-    if (mode == 1)
+    if (mode == 1 || mode == 4)
     {
         ui::header (g, { paramArea.getX(), paramArea.getY(), 140, 18 }, "SEQUENCER");
         g.setColour (proc.seqPlaying.load() ? c.bright : c.mid); g.setFont (ui::mono (14.0f, true));
@@ -1218,12 +1228,17 @@ void PumEditor::showMode (int m)
 {
     mode = m;
     for (size_t i = 0; i < rows.size(); ++i) rows[i]->setVisible (m == 0 && rowGen[i] == viewGen());
-    for (auto& r : seqRows) r->setVisible (m == 1);
+    for (auto& r : seqRows) r->setVisible (m == 1 || m == 4);
     seq.setVisible (m == 1);
+    // LOGIC-MODUULI
+    if (m == 1 || m == 4) seqPage = m;
+    logicView->setVisible (m == 4);
+    seqTabs->setVisible (m == 1 || m == 4);
+    seqTabs->page = m == 4 ? 1 : 0; seqTabs->repaint();
     help.setVisible (m == 2);
     setup.setVisible (m == 3);
     fbar.lit.fill (false);
-    fbar.lit[1] = m == 2; fbar.lit[5] = m == 1; fbar.lit[11] = m == 3; fbar.lit[9] = proc.seqPlaying.load();
+    fbar.lit[1] = m == 2; fbar.lit[5] = m == 1 || m == 4; fbar.lit[11] = m == 3; fbar.lit[9] = proc.seqPlaying.load();
     fbar.repaint();
     repaint();
 }
@@ -1314,7 +1329,7 @@ void PumEditor::fkey (int k)
             if (ctx.hoverIdx >= 0) { ctx.locks[(size_t) ctx.hoverIdx] = ! ctx.locks[(size_t) ctx.hoverIdx]; for (auto& r : rows) r->repaint(); }
             else ctx.status ("LOCK: point the mouse at a parameter");
             break;
-        case 5: showMode (mode == 1 ? 0 : 1); break;
+        case 5: showMode (mode == 1 || mode == 4 ? 0 : seqPage); break;
         case 6:
             for (int l = 0; l < kLayers; ++l) readLayer (proc.kit.pad[(size_t) ctx.pad].layer[(size_t) l], padClip[(size_t) l]);
             for (int i = 0; i < kPadFloats; ++i) padClipP[(size_t) i] = proc.kit.pad[(size_t) ctx.pad].p[(size_t) i].load();
@@ -1367,6 +1382,7 @@ void PumEditor::timerCallback()
     // sekvensserin askel
     const int st = proc.seqStepUi.load();
     if (st != seq.step) { seq.step = st; if (mode == 1) seq.repaint(); }
+    if (mode == 4) logicView->poll();   // LOGIC-MODUULI
     // uusi isku valitulle padille tai muutos -> esikatselu (sama siemen kuin kuultu)
     const uint32_t seed = proc.lastSeed[(size_t) ctx.pad].load();
     const bool settled = juce::Time::getMillisecondCounter() - lastChange > 60;

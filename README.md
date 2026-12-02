@@ -128,6 +128,16 @@ Kuva oikealla ylhäällä näyttää rungon (kirkas) ja maton (himmeä) verhot d
   taputus, pitkällä soiva kello. TYPE: NOTE, FIFTH, MAJOR, MINOR, SUS4, OCTAVES.
 - **VEL > CROWD:** velocity ohjaa taputtajien määrää ja hajontaa (hiljaa yksi käsipari, täysillä koko joukko).
 
+## Logiikkasekvensseri (LOGIC)
+
+![Logiikkasekvensseri](samples/logiikka.png)
+
+Sekvensserisivun (F5) toinen välilehti: rytmejä Boolen logiikalla Biopower Audio Cerebellumin ja Xaoc Devicesin
+Leibniz-järjestelmän hengessä. Kahdeksanbittinen laskuri (lisäys, kierto, bittien kääntö ja maskaus), 3 × 4
+-matriisi (rivit kuuntelevat sarakkeita, AND / XOR / OR, jakajat BIN / DIV / LATCH, NOT) ja kahdeksan kaistaa, jotka
+soittavat padeja. Kuvio näkyy 64 askelta eteenpäin ja päivittyy heti. Kahdeksan esimerkkiä (EXAMPLES), RANDOM ja
+UNDO. Oletuksena pois päältä. Tarkka kuvaus ja moduulin rajat: [docs/LOGIIKKA.md](docs/LOGIIKKA.md).
+
 ## Kompressori ketjun lopussa
 
 MASTER-osiossa **COMP** ja **COMP SPEED**: pieni väyläkompressori (kirjaston `kfx::Kompressori`,
@@ -161,6 +171,10 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
   **909 B (ROB ROY)**, kalibroitu Rob Royn 909-sarjan taputukseen: kapeampi ja tummempi (purskeet
   kaistanpäästetty ~1 kHz, neljäs purske venyy, häntä kapea ~950 Hz). Ero oikeaan: spektri 3,3 dB,
   verho 2,1 dB (10 ms) / 3,7 dB (1 ms).
+- **2.12.2026 (9), v0.6.0:** logiikkasekvensseri (LOGIC-välilehti sekvensserisivulla, kirjaston `klogic::Machine`).
+  Erillinen moduuli (`Source/LogicSeq.h`, `Source/LogicView.*`, kytkökset merkitty `LOGIC-MODUULI`), oletuksena pois
+  päältä; vanhat kitit latautuvat ennallaan. Kahdeksan esimerkkiä, jotka soittavat oletuskitin rumpuja. Lisäksi
+  RenderTestin suljetun hatin odotettu pituus päivitetty (250 → 150 ms, v0.4.0:n sovituksen mukaan).
 - **2.12.2026 (8), v0.5.0:** virveligeneraattori ja uudet taputusominaisuudet.
   - **SNARE-generaattori** (kirjaston `kdrum::Snare`, neljäs generaattori CLAPin, CYMBALin ja KICKin rinnalle; kerroksen
     oikean napin valikossa Init snare). Kuusi kalvomoodia, sävelen pudotus, matto. Viisi erikoisuutta:

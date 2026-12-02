@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Pum VERSION 0.5.0)
+project(Pum VERSION 0.6.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,7 +43,7 @@ juce_add_plugin(Pum
     VST3_CATEGORIES Instrument Drum
     FORMATS VST3 Standalone)
 
-set(PUM_SOURCES Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+set(PUM_SOURCES Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/LogicView.cpp)   # LogicView: LOGIC-MODUULI
 target_sources(Pum PRIVATE ${PUM_SOURCES})
 target_include_directories(Pum PRIVATE ${KIRJASTO})
 target_compile_definitions(Pum PUBLIC
