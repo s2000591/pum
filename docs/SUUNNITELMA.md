@@ -147,4 +147,5 @@ Yleiskäyttöiset rumpupalikat ovat kirjastossa (`Drums.h`, nimiavaruus `kdrum`)
   jolloin jokainen variaatio on genren suuntainen mutta oma. Samoista mittauksista uusia lähtöpisteitä.
   Lähteiksi tyylipaketit (MusicRadar SampleRadar -genrepaketit ym.); tarkkuus ei ole tärkeää, käsitellyt ja
   kerrostetut äänet kelpaavat. Mp3:ssa yläpää on leikattu, joten yläpää säädetään korvalla.
+  Ensimmäinen paketti (Obscure Drum Machines) on mitattu: [SAMPLEPAKETIT.md](SAMPLEPAKETIT.md).
 - Kickin muut ideat (kalibroitu 808 näytteistä, kun niitä löytyy).
