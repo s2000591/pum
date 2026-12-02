@@ -1,0 +1,110 @@
+# Pum sampleriksi – ideat ja suunnitelma
+
+Tavoite: Pum korvaa ADSR Drum Machinen (ja TAL-Drumin) omassa käytössä. Tässä vaiheessa vain suunnitelma, ei koodia.
+
+## Käyttäjän tarpeet (2.12.2026)
+
+- Tärkeintä: **samplejen hienosäätö mahdollisimman syvälle**. Monipuoliset verhot ja efektit, EQ, kompressori.
+- Genret: konemusiikki (goa, psy, trance, techno, chip, peli- ja ambient-musiikki).
+- Kitit rakennetaan itse sampleista. Valmiita kittejä ei käytetä.
+- Sekvensseri vain, jos siinä on ominaisuuksia, joita DAW ei tarjoa. Nykyinen sekvensseri on testausta varten.
+
+## Vertailukohdat (lyhyesti)
+
+- **TAL-Drum**: 64 padia, 8 kerrosta per pad, AHDSR + 2 mod-AHDSR + spline + LFO per kerros, mod-matriisi,
+  lo-fi, pilkkominen, round robin. Heikkoudet: vähän efektejä, ei sekvensseriä, jokaisella kerroksella oma
+  verho (käyttäjät toivovat yhteistä verhoa kerrosten jälkeen).
+- **ADSR Drum Machine**: 16 padia, iskun ja rungon jako omilla efektiketjuillaan, 3-vaiheinen verho, efektit,
+  sendit, väylät, sekvensseri (rullat, satunnaistus, raitakohtainen resoluutio). Heikkoudet: yksinkertainen
+  verho, vain 16 padia, hidas kehitys.
+
+Pumin etu: synteesi ja samplet samassa padissa (esim. sample-runko + synteettinen klikki tai sub-häntä).
+
+## Rakenne
+
+Uusi generaattori **SAMPLE** samaan kerrosmalliin kuin CLAP, CYMBAL ja KICK. Padissa 4 kerrosta, joista mikä
+tahansa voi olla sample tai synteesi.
+
+Signaalitie:
+
+```
+kerros: sample -> [isku / runko -jako] -> kerroksen ketju (6 paikkaa)
+pad:    kerrokset summattuna -> padin yhteinen verho -> padin ketju -> sendit A/B -> väylä 1-4
+master: väylät -> master-ketju -> lopun kompressori/limitteri -> turvaketju
+```
+
+- **Kerroksen ketju**: 6 paikkaa, järjestys vaihdettavissa (vedä). Moduulit alla.
+- **Padin yhteinen verho**: kerrokset liimautuvat yhteen (TAL-käyttäjien toive).
+- **Väylät**: esim. kaikki hatit yhteen kompressoriin. **Sisäinen sivuketju**: mikä tahansa pad voi duckata väylää
+  (kick duckaa bassorumpujen rumblea, perkussioita tai kaikua).
+
+## Samplen käsittely
+
+- Ei-tuhoava alku, loppu, häivytykset. Alun **haku nollakohtaan** ja **transientin kohdalle** (napsut pois).
+- Takaperin, normalisointi, DC-poisto, polariteetin kääntö.
+- **Sävel**: puolisävelet ja sentit, laadukas sinc-uudelleennäytteistys. **Sävel ilman pituuden muutosta**
+  (lyhyille rummuille WSOLA- tai rakeinen venytys): kickin viritys sävellajiin ilman että se lyhenee.
+- **Sävelen tunnistus**: näytetään kuten KICKin TUNE (`F#1 46.2 Hz`), ja **koko kitin viritys** yhdellä säätimellä.
+- **Iskun ja rungon jako**: ajan mukaan (iskuikkuna ms, ristihäivytys) **tai** taajuuden mukaan (jakotaajuus).
+  Molemmilla osilla oma ketju. **Iskun vaihto**: samplen oma isku pois, tilalle KICKin TICK, PULSE tai NOISE.
+- **Kerrosten kohdistus**: automaattinen transienttien kohdistus, viive näytteinä, **vaiheen kierto**
+  (allpass) ja polariteetti. Kick-kerrostuksen ja kick + basso -yhdistelmän yleisin ongelma on vaihe.
+- **Tasojen sovitus**: kerrokset ja padit samalle huippu- tai LUFS-tasolle.
+- **Analyysi**: pituus, huippu, RMS, LUFS, perussävel, DC; spektri ja aaltomuoto (HitView on jo olemassa).
+
+## Verhot
+
+- **Amp**: AHDSR, jokaisella vaiheella oma käyrä, **tai** piirrettävä monipisteverho (EnvEditor on jo olemassa).
+- **Pitch-, suodin-, drive- ja pan-verhot**, piirrettävinä.
+- Pituudet millisekunteina **tai kuudestoistaosina tempon mukaan** (kuten KICKin decay).
+- Velocity skaalaa verhon määrää ja aikaa.
+- **Transienttimuokkain**: attack ja sustain erikseen, verhoa seuraava (ei kynnystä).
+- **Mod-lähteet**: verhot, LFO (tempoon), satunnainen joka iskulle, velocity, round robin -indeksi. Pieni
+  mod-matriisi (8 riviä) riittää.
+
+## Efektimoduulit (kerroksen, padin, väylän ja masterin ketjuihin)
+
+- **EQ**: 6 kaistaa (HP/LP 12–48 dB/okt, hylly, kello), spektri taustalla, **dynaaminen kaista**
+  (vain kun ylittää kynnyksen), **resonanssien etsijä** (löytää soivat piikit ja ehdottaa notchia).
+- **Kompressori**: kynnys, suhde, polvi, attack, release, **parallel mix**, sivuketjun HP, tyypit
+  (VCA puhdas, opto hidas, FET nopea ja värikäs). GR-mittari.
+- **Clipperi**: soft ja hard, 4× ylinäytteistetty. Psy- ja techno-kickeissä usein tärkein moduuli.
+- **Särö**: tape, tube, diodi, fold, rectifier; ennen tai jälkeen suotimen; tilt ennen ja jälkeen.
+- **Lo-fi**: näytetaajuus ja bitit, **SP-1200-, MPC60- ja S950-tyyppiset** värit (kirjaston Crush pohjaksi).
+- **Suodin**: SVF, ladder, comb, formantti; verho ja velocity.
+- **Tila**: leveys, Haas, **mono alle X Hz** (kick ja basso mono), pieni huone (kirjaston SmallRoom).
+- **Sendit**: A = delay (tempoon, ping-pong, suodin palautteessa; goa-perkussiot), B = kaiku.
+
+## Kitin rakentaminen
+
+- Selain: esikuuntelu **ketjun läpi** ja tempoon, suosikit, tagit, vedä ja pudota padille tai kerrokselle.
+- Velocity-kerrokset ja round robin (cycle, random), **mikrovaihtelu** joka iskulle (sävel, suodin, alkukohta).
+- **A/B-vertailu ja undo padikohtaisesti.**
+- Tallennus: polut samplejen kansioon + **valinnainen upotus** (kitti siirrettävissä yhtenä tiedostona).
+- Vienti: pad tai koko kitti WAVeiksi ketjun kanssa (F10 laajennettuna), kitti kansioksi.
+- 16 tai 32 padia näkyvissä; multi-outit DAWiin (16 stereo).
+
+## Sekvensseri (harkinnassa, vain DAWin puutteisiin)
+
+- **Askelkohtaiset parametrilukot** (Elektronin p-lockit): sävel, decay, suodin, isku per askel.
+- **Ehdot ja todennäköisyys**: 1:2, 3:4, fill, ensimmäinen kerta.
+- **Rullat ja ratchetit** käyristä (kiihtyvä, hidastuva), **mikroajoitus**.
+- **Raitakohtainen pituus** (polymetria) ja resoluutio.
+- **Vienti DAWiin MIDInä** vetämällä (parametrilukot CC:ksi).
+
+## Vaiheet (ehdotus)
+
+1. SAMPLE-generaattori: lataus, alku/loppu/häivytykset, sävel, amp-verho, suodin. Kerros kerrallaan.
+2. Kerroksen ketju: EQ, kompressori, clipperi, särö, lo-fi, transienttimuokkain.
+3. Iskun ja rungon jako, kerrosten kohdistus ja vaihe, tasojen sovitus, analyysi.
+4. Padin yhteinen verho ja ketju, sendit, väylät, sisäinen sivuketju, multi-outit.
+5. Selain, velocity-kerrokset, round robin, mikrovaihtelu, A/B ja undo, kitin tallennus ja vienti.
+6. Sävel ilman pituuden muutosta, resonanssien etsijä, dynaaminen EQ.
+7. (Harkinnassa) sekvensserin parametrilukot, ehdot, rullat, polymetria, MIDI-vienti.
+
+## Avoimet kysymykset
+
+- Montako padia oikeasti tarvitaan (16 / 32 / 64)?
+- Kiinteä ketjujärjestys vai vapaa järjestys? (vapaa on joustavampi, kiinteä nopeampi käyttää)
+- Upotetaanko samplet kittiin oletuksena?
+- Tarvitaanko multi-outeja, vai riittääkö pluginin oma mikseri?
