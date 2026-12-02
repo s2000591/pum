@@ -11,8 +11,9 @@ Tavoite: Pum korvaa ADSR Drum Machinen (ja TAL-Drumin) omassa käytössä. Täss
 
 ## Painotukset (käyttäjä, 2.12.2026)
 
-ADSR Drum Machinessa on ollut juuri oikeaa: **iskun ja rungon jako**, **hienosäätö yleensä**, **efektit** padin
-vieressä, eikä se ole **paisunut kuten Battery**.
+Käyttäjä ei omista ADSR Drum Machinea, vaan on harkinnut sen ostamista: sen ominaisuuksista houkuttavat
+**iskun ja rungon jako**, **hienosäätö yleensä** ja **efektit** padin vieressä, eikä se ole **paisunut kuten Battery**.
+Musiikin teko on vanha harrastus, jota käyttäjä on herättelemässä henkiin.
 
 Periaatteet, jotka seuraavat tästä:
 - **Yksi näkymä padille**: sample, jako, verhot ja ketju samassa ruudussa. Ei sisäkkäisiä ikkunoita eikä
