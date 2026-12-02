@@ -120,7 +120,7 @@ struct Desc
 #include "SampleParams.h"   // SAMPLER-MODUULI: SAMPLE-generaattorin indeksit ja rivit
 namespace pum
 {
-static_assert (iSnLast < iSmFirst && iSmLast < kLayerFloats, "sampleri ei mahdu");
+static_assert ((int) iSnLast < (int) iSmFirst && (int) iSmLast < kLayerFloats, "sampleri ei mahdu");
 
 
 inline const char* const* noiseNames()
