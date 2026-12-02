@@ -184,6 +184,22 @@ Käyttäjä hankkii Renoisen ja siirtyy pääosin siihen (trackerit tuttuja 90-l
 - Aikataulu: kotistudion valmistumiseen (noin joulukuu 2026) asti aika käytetään työkalujen tekemiseen, sen jälkeen
   musiikkiin. ADSR Drum Machinen 30 päivän täysi kokeilu kertoo halvalla, mitä samplerilta kaipaa.
 
+## Ehdotettu järjestys ennen studion valmistumista (2.12.2026, ei vielä päätetty)
+
+Jokainen osa on hyödyllinen heti Renoisessa:
+
+1. **Rumpuketju-efekti (VST3, effects-repo)**: iskun ja rungon jako (aika ja/tai taajuus), kummallekin oma EQ,
+   kompressori, clipperi ja särö. Toimii minkä tahansa rumpusamplen päällä Renoisen instrumenttiketjussa, eli
+   ADSR Drum Machinen tärkein ominaisuus kaikkialle. Nopein, koska efektirunko on valmis.
+2. **Spektripaketti (VST3)**: jäädytys ja hännän jatko sekä kirjaston spektriefektit vaihdettavina algoritmeina
+   (kuten Viive ja Kaiku).
+3. **Pumin viimeistely Renoiseen**: multi-outit, nuottien nimet isännälle, 909-nuppien asennot ja symbaalien
+   virityskorjaus (kun kuuntelutestin tulos tulee).
+4. **Vertailu ja EQ-sovitus (VST3)**: referenssi sivuketjuun, tasojen sovitus, EQ-sovitus yhdellä napilla.
+
+Tällä järjestyksellä Pumin sampleri jää tarpeettomaksi tai hyvin myöhäiseksi: rumpuketju ja Renoisen oma sampleri
+kattavat sen yhdessä.
+
 ## Avoimet kysymykset
 
 - FX-samplet: pituuden lukitus tahteihin (venytys, pieni laatukompromissi) vai pelkkä laukaisu tahtiin?
