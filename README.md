@@ -100,6 +100,7 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 - **TRAP / HIPHOP**: [TRAP STACK](samples/07_trap_stack.mp3) · [LOFI HIPHOP](samples/33_lofi_hiphop.mp3) · [BOOM BAP](samples/34_boom_bap.mp3) · [DRILL](samples/35_drill.mp3)
 - **909 B (ROB ROY)** (CLASSIC-valikossa): [kuuntele](samples/76_909_b_rob_roy.mp3)
 - **CYMBAL**: [909 CLOSED](samples/42_909_closed.mp3) · [909 OPEN](samples/43_909_open.mp3) · [909 CRASH](samples/44_909_crash.mp3) · [909 RIDE](samples/45_909_ride.mp3) · [OPEN A (RAW)](samples/46_open_a_raw.mp3) · [OPEN B](samples/47_open_b.mp3) · [OPEN C](samples/48_open_c.mp3) · [OPEN D](samples/49_open_d.mp3) · [DARK CLOSED](samples/50_dark_closed.mp3) · [PEDAL](samples/51_pedal.mp3) · [LONG OPEN](samples/52_long_open.mp3) · [LOFI HAT](samples/53_lofi_hat.mp3) · [CHINA](samples/54_china.mp3) · [RIDE BELL](samples/55_ride_bell.mp3)
+- **HAT**: [909 OPEN SHORT](samples/77_909_open_short.mp3) · [909 HALF OPEN](samples/78_909_half_open.mp3) · [909 TIGHT](samples/79_909_tight.mp3) · [909 OPEN LOW](samples/80_909_open_low.mp3) · [909 CLOSED LOW](samples/81_909_closed_low.mp3) · [909 CLOSED HIGH](samples/82_909_closed_high.mp3) · [808-ISH CLOSED](samples/83_808-ish_closed.mp3) · [808-ISH OPEN](samples/84_808-ish_open.mp3) · [NOISE HAT](samples/85_noise_hat.mp3) · [12-BIT HAT](samples/86_12-bit_hat.mp3) · [PSY HAT](samples/87_psy_hat.mp3) · [GOA OPEN](samples/88_goa_open.mp3) · [MINIMAL TICK](samples/89_minimal_tick.mp3) · [HOUSE OPEN](samples/90_house_open.mp3) · [SIZZLE](samples/91_sizzle.mp3) · [SHAKER HAT](samples/92_shaker_hat.mp3) · [CRUNCH HAT](samples/93_crunch_hat.mp3) · [BELL TICK](samples/94_bell_tick.mp3)
 - **KICK**: [909 KICK](samples/56_909_kick.mp3) · [909 LONG](samples/57_909_long.mp3) · [909 SHORT](samples/58_909_short.mp3) · [808 KICK](samples/59_808_kick.mp3) · [808 SHORT](samples/60_808_short.mp3) · [SINE KICK](samples/61_sine_kick.mp3) · [PSY KICK](samples/62_psy_kick.mp3) · [GOA KICK](samples/63_goa_kick.mp3) · [FULL-ON KICK](samples/64_full-on_kick.mp3) · [RUMBLE KICK](samples/65_rumble_kick.mp3) · [HARD TECHNO KICK](samples/66_hard_techno_kick.mp3) · [HARDSTYLE](samples/67_hardstyle.mp3) · [GABBER](samples/68_gabber.mp3) · [FM KICK](samples/69_fm_kick.mp3) · [ACOUSTIC KICK](samples/70_acoustic_kick.mp3) · [DEAD KICK](samples/71_dead_kick.mp3) · [NES KICK](samples/72_nes_kick.mp3) · [GB KICK](samples/73_gb_kick.mp3) · [EDM CLICK KICK](samples/74_edm_click_kick.mp3) · [PSY TIK](samples/75_psy_tik.mp3)
 - **EXPERIMENTAL**: [PHASER](samples/36_phaser.mp3) · [VOWEL](samples/37_vowel.mp3) · [METAL BELL](samples/38_metal_bell.mp3) · [RADIO](samples/39_radio.mp3) · [SERGE PING](samples/40_serge_ping.mp3) · [RUST](samples/41_rust.mp3)
 
@@ -109,6 +110,12 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
   **909 B (ROB ROY)**, kalibroitu Rob Royn 909-sarjan taputukseen: kapeampi ja tummempi (purskeet
   kaistanpäästetty ~1 kHz, neljäs purske venyy, häntä kapea ~950 Hz). Ero oikeaan: spektri 3,3 dB,
   verho 2,1 dB (10 ms) / 3,7 dB (1 ms).
+- **2.12.2026 (6), v0.3.6:** 18 uutta hattilähtöpistettä omassa HAT-valikossaan: 909:n decay- ja viritysmuunnelmat
+  (OPEN SHORT, HALF OPEN, TIGHT, OPEN LOW, CLOSED LOW, CLOSED HIGH), muita koneita mukailevat (808-ISH CLOSED / OPEN,
+  NOISE HAT, 12-BIT HAT) ja tyylit (PSY HAT, GOA OPEN, MINIMAL TICK, HOUSE OPEN, SIZZLE, SHAKER HAT, CRUNCH HAT,
+  BELL TICK). Korjaus: avoimen hatin pitkä CORE DECAY (LONG OPEN) oli v0.3.5:ssä noin 20 dB liian hiljaa, koska ROMin
+  loivennus ylitti ytimen vaimenemisen. Avoimen hatin sovituksen muistiinpanot ja työkalut ovat kirjastossa:
+  `lib/kirjasto/docs/avoin-hatti-909.md`.
 - **2.12.2026 (5), v0.3.5:** avoimen hatin häntä ja runko. Hännän diskantti oli mallissa 6-bittisen ROMin kohinalattiaa
   (tasainen suhina, joka toi mieleen akustisen hatin): nyt ROM on lähes tasainen ja verho tehdään soitossa, joten häntä
   pysyy metallisena loppuun asti. Vaimeneminen ja taso on sovitettu oikeaan 909:ään kolmasosaoktaaveittain; 0,4–2,5 kHz

@@ -480,6 +480,71 @@ inline Pads rideBell()
     auto s = cym (3, 0); s[iHatBell] = 0.9f; s[iHatModes] = 120; s[iHatTilt] = -1.0f;
     return one (s);
 }
+// --- Hattilähtöpisteet (2.12.2026): 909:n avoimen ja suljetun hatin muunnelmia ja muita koneita mukailevia
+inline LayerSnap hatv (int type, std::initializer_list<std::pair<int, float>> v)
+{
+    auto s = cym (type, 0);
+    for (auto& x : v) s[(size_t) x.first] = x.second;
+    return s;
+}
+// 909:n decay-nupin asennot ja viritys
+inline Pads hatOpenShort() { return one (hatv (1, { { iHatDecay, 800 } })); }                     // avoin, decay-nuppi 0
+inline Pads hatHalfOpen() { return one (hatv (1, { { iHatDecay, 280 }, { iHatVelDecay, 0.3f } })); }
+inline Pads hatTight() { return one (hatv (0, { { iHatDecay, 80 } })); }                          // suljettu, decay-nuppi 0
+inline Pads hatOpenLow() { return one (hatv (1, { { iHatTune, -4 }, { iHatDecay, 1300 } })); }    // technon alas viritetty avoin
+inline Pads hatClosedLow() { return one (hatv (0, { { iHatTune, -4 } })); }
+inline Pads hatClosedHigh() { return one (hatv (0, { { iHatTune, 5 }, { iHatDecay, 120 }, { iHatHp, 900 } })); }
+// muita koneita mukaillen (eivät tarkkoja kopioita)
+inline Pads hat808c()   // 808: kuusi kanttiaaltoa -> harva, vakaa, sointuva; ei ROMin rakeisuutta
+{
+    return one (hatv (0, { { iHatModes, 24 }, { iHatShimmer, 0.05f }, { iHatFm, 0 }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, 0.25f },
+                           { iHatTilt, 1.5f }, { iHatHp, 3000 }, { iHatDecay, 90 }, { iHatAttack, 0.3f }, { iHatClick, 0 }, { iHatHit, 0 } }));
+}
+inline Pads hat808o()
+{
+    return one (hatv (1, { { iHatModes, 24 }, { iHatShimmer, 0.05f }, { iHatFm, 0 }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, 0.25f },
+                           { iHatTilt, 1.5f }, { iHatHp, 3000 }, { iHatDecay, 600 }, { iHatRomLen, 1.2f }, { iHatCore, 1.6f }, { iHatAttack, 0.3f },
+                           { iHatClick, 0 }, { iHatHit, 0 } }));
+}
+inline Pads hatNoise()   // CR-78 / 606-henkinen kohinahatti: lähes pelkkää suodatettua kohinaa
+{
+    return one (hatv (0, { { iHatMetal, 0.15f }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatHp, 3500 }, { iHatTilt, 2.0f }, { iHatDecay, 70 },
+                           { iHatAttack, 0.5f }, { iHatHit, 0 } }));
+}
+inline Pads hat12bit()   // 80-luvun näytekone: 12 bittiä, 26 kHz, tumma ja paksu
+{
+    return one (hatv (0, { { iHatBits, 12 }, { iHatRomRate, 26040 }, { iHatTune, -2 }, { iHatLp, 11000 }, { iHatDecay, 140 }, { iHatHit, 0.4f } }));
+}
+// tyylit
+inline Pads hatPsy()     // psy/goa: lyhyt, kirkas, terävä tikki 16-osiin
+{
+    return one (hatv (0, { { iHatDecay, 45 }, { iHatTilt, 2.0f }, { iHatHp, 1800 }, { iHatClick, 0.25f }, { iHatAttack, 0.5f }, { iHatTune, 2 },
+                           { iHatVelDecay, 0.4f } }));
+}
+inline Pads hatGoaOpen() { return one (hatv (1, { { iHatTune, 3 }, { iHatDecay, 420 }, { iHatHp, 900 }, { iHatTilt, 1.0f } })); }
+inline Pads hatMinimalTick() { return one (hatv (0, { { iHatDecay, 22 }, { iHatRomLen, 0.06f }, { iHatHp, 2500 }, { iHatModes, 120 }, { iHatClick, 0.4f }, { iHatAttack, 0 } })); }
+inline Pads hatHouseOpen()   // house: pehmeä, hieman tumma avoin, joka ei pistä läpi
+{
+    return one (hatv (1, { { iHatTune, -2 }, { iHatDecay, 500 }, { iHatTilt, -1.5f }, { iHatAttack, 5.0f }, { iHatLp, 14000 }, { iHatClick, 0 } }));
+}
+inline Pads hatSizzle()      // pitkä, elävä ja keinuva: lähempänä oikeaa peltiä
+{
+    return one (hatv (1, { { iHatRomLen, 1.6f }, { iHatCore, 2.2f }, { iHatDecay, 1800 }, { iHatSwing, 0.5f }, { iHatShimmer, 1.0f }, { iHatBloom, 0.5f },
+                           { iHatBits, 12 }, { iHatMetal, 0.9f } }));
+}
+inline Pads hatShaker()      // hidas nousu ja kohinaa: shaker / hengittävä hatti
+{
+    return one (hatv (0, { { iHatMetal, 0.35f }, { iHatAttack, 14.0f }, { iHatDecay, 95 }, { iHatHp, 2200 }, { iHatClick, 0 }, { iHatHit, 0 }, { iHatBits, 10 },
+                           { iHatJitter, 1.5f } }));
+}
+inline Pads hatCrunch()      // murskattu: 3 bittiä ja 11 kHz, peilikuvat mukana
+{
+    return one (hatv (1, { { iHatBits, 3 }, { iHatRomRate, 11000 }, { iHatDecay, 350 }, { iHatModes, 200 }, { iHatHp, 500 } }));
+}
+inline Pads hatBellTick()    // harvat osasävelet ja kelloa: helisevä metallinen tikki
+{
+    return one (hatv (0, { { iHatModes, 30 }, { iHatBell, 0.45f }, { iHatShimmer, 0.2f }, { iHatFm, 0.2f }, { iHatDecay, 180 }, { iHatTone, 0.2f }, { iHatBits, 8 } }));
+}
 // --- Bassorummut (kdrum::Kick)
 inline LayerSnap kick (int model, std::initializer_list<std::pair<int, float>> v = {})
 {
@@ -588,6 +653,12 @@ inline const std::vector<Start>& starts()
         { "NES KICK", "KICK", kickNes, catKick, 0 }, { "GB KICK", "KICK", kickGb, catKick, 0 },
         { "EDM CLICK KICK", "KICK", kickEdmClick, catKick, 0 }, { "PSY TIK", "KICK", kickPsyTik, catKick, 0 },
         { "909 B (ROB ROY)", "CLASSIC", tr909b },
+        { "909 OPEN SHORT", "HAT", hatOpenShort, catHat, 1 }, { "909 HALF OPEN", "HAT", hatHalfOpen, catHat, 1 }, { "909 TIGHT", "HAT", hatTight, catHat, 1 },
+        { "909 OPEN LOW", "HAT", hatOpenLow, catHat, 1 }, { "909 CLOSED LOW", "HAT", hatClosedLow, catHat, 1 }, { "909 CLOSED HIGH", "HAT", hatClosedHigh, catHat, 1 },
+        { "808-ISH CLOSED", "HAT", hat808c, catHat, 1 }, { "808-ISH OPEN", "HAT", hat808o, catHat, 1 }, { "NOISE HAT", "HAT", hatNoise, catHat, 1 },
+        { "12-BIT HAT", "HAT", hat12bit, catHat, 1 }, { "PSY HAT", "HAT", hatPsy, catHat, 1 }, { "GOA OPEN", "HAT", hatGoaOpen, catHat, 1 },
+        { "MINIMAL TICK", "HAT", hatMinimalTick, catHat, 1 }, { "HOUSE OPEN", "HAT", hatHouseOpen, catHat, 1 }, { "SIZZLE", "HAT", hatSizzle, catHat, 1 },
+        { "SHAKER HAT", "HAT", hatShaker, catHat, 1 }, { "CRUNCH HAT", "HAT", hatCrunch, catHat, 1 }, { "BELL TICK", "HAT", hatBellTick, catHat, 1 },
     };
     return s;
 }
@@ -635,7 +706,7 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.3f, 2.1f, 1.2f, 1.7f, 2.3f, 2.2f, 2.4f, 1.3f, 3.5f, 7.7f, 4.1f, 2.8f, 0.9f, 1.5f, -1.8f, -2.0f, -1.3f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.5f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f };
+    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.3f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.5f, 7.7f, 4.4f, 2.8f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.6f, 4.0f, 2.9f, 5.5f, 6.9f, 8.0f, 6.6f, 3.5f, 7.7f, 5.8f, 6.5f, 5.2f, 5.1f, 11.2f, 4.3f, 3.6f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum
