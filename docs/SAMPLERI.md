@@ -181,8 +181,8 @@ Käyttäjä hankkii Renoisen ja siirtyy pääosin siihen (trackerit tuttuja 90-l
   (ks. kirjaston IDEAT.md). Silloin Pum pysyy rumpusyntikkana ja Renoise hoitaa samplet.
 - Pumin Renoise-käyttöön: multi-outit, nuottien nimet isännälle, kevyt CPU, F10:n WAVit suoraan Renoisen
   instrumentiksi (kansio, jonka Renoisen selain löytää).
-- Ehdotus järjestykseksi: tee ensin musiikkia Renoisella ja nykyisillä välineillä; rakenna lisää vasta kun jotain
-  oikeasti puuttuu. ADSR Drum Machinen 30 päivän täysi kokeilu kertoo halvalla, mitä samplerilta kaipaa.
+- Aikataulu: kotistudion valmistumiseen (noin joulukuu 2026) asti aika käytetään työkalujen tekemiseen, sen jälkeen
+  musiikkiin. ADSR Drum Machinen 30 päivän täysi kokeilu kertoo halvalla, mitä samplerilta kaipaa.
 
 ## Avoimet kysymykset
 
