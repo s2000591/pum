@@ -140,4 +140,11 @@ Yleiskäyttöiset rumpupalikat ovat kirjastossa (`Drums.h`, nimiavaruus `kdrum`)
   Voisi olla lähtöpiste.
 - **Rob Royn clapin hännässä on suhinaa** (tallennusketjun kohina). Jos 909 B:hen halutaan sama tuntu,
   pieni kohinapohja hännän alle.
+- **Genrekohtainen satunnaistus** (käyttäjä hyväksyi kirjattavaksi 2.12.2026): F2 arpoo nyt jokaisen säätimen
+  yhdeltä "tyypilliseltä alueelta" (Desc: typLo..typHi), joka on sama kaikille genreille. Mitataan tyylipaketeista
+  (esim. 20 techno- tai psy-clappia: purskeiden välit, hännän pituus, kirkkaus, kaista, kickin pitch-verho ja decay)
+  genrekohtaiset alueet. Käyttäjä valitsee genren (esim. PSY, TECHNO, TRANCE, CHIP, 80s), ja F2 arpoo sen alueelta,
+  jolloin jokainen variaatio on genren suuntainen mutta oma. Samoista mittauksista uusia lähtöpisteitä.
+  Lähteiksi tyylipaketit (MusicRadar SampleRadar -genrepaketit ym.); tarkkuus ei ole tärkeää, käsitellyt ja
+  kerrostetut äänet kelpaavat. Mp3:ssa yläpää on leikattu, joten yläpää säädetään korvalla.
 - Kickin muut ideat (kalibroitu 808 näytteistä, kun niitä löytyy).
