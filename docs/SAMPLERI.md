@@ -93,6 +93,51 @@ master: väylät -> master-ketju -> lopun kompressori/limitteri -> turvaketju
 - **Tila**: leveys, Haas, **mono alle X Hz** (kick ja basso mono), pieni huone (kirjaston SmallRoom).
 - **Sendit**: A = delay (tempoon, ping-pong, suodin palautteessa; goa-perkussiot), B = kaiku.
 
+## Omat efektit (kirjasto)
+
+Ketjun paikkaan voi valita minkä tahansa kirjaston efektin. Ne ovat jo olemassa, joten työ on lähinnä
+kytkentää ja säädinten esittämistä:
+- **Spektri** (`Spectral.h`): Pakkaus (huono MP3), Elama (Game of Life -portti), Varjo (äänen negatiivi),
+  Kuiskaaja, Spektrimorph (kaksi kerrosta toisiinsa: vokooderi, ristiin, morph).
+- **Delayt ja kaiut** (`Delays.h`, `Reverbs.h`): mm. Aikakone, Ilmakehä, spektrin jäädyttävä delay, Musta aukko.
+- **Oudot** (`Oudot.h`): Hajoava silmukka, Muotoilija (piirrettävä waveshaper), Pakkovire, Kiertorata.
+- **Radio, resonaattorit, klassikkosuotimet, West Coast -palikat.**
+- Spektriefekteillä on viivettä (ikkunan pituus). Viive korvataan kerroksen sisällä, jotta isku pysyy kohdallaan.
+
+## Jäädytys (spektrin pysäytys samplessa)
+
+- **FREEZE-tila**: valitse kohta samplesta, ja siitä tulee loputtomasti soiva ääni (STFT, vaihe satunnaistettu
+  tai etenevä). Amp-verho päättää pituuden. Rumpu-iskusta drooni tai pad.
+- **Hännän jatko**: samplen loppu jäädytetään ja häivytetään pehmeästi, eli lyhyestä symbaalista, virvelistä
+  tai FX:stä saa pidemmän ilman kaikua. Jäätymiskohta liukuu hitaasti eteenpäin, jolloin häntä elää.
+- **Jäädytyksen säätimet**: kohta, liuku, leveys (montako ikkunaa sekoitetaan), kirkkauden kallistus ajan myötä,
+  sävelsiirto ja "harvennus" (vain voimakkaimmat binit = metallisempi).
+
+## FX-samplet kiinteällä sävelellä
+
+- **Avaintila OFF**: sample soi aina omalla sävelellään, vaikka sen laukaisisi miltä nuotilta tahansa
+  (nousijat, iskut, hälyt). Yksi kertaviritys kappaleen sävellajiin.
+- **Pituus tempoon**: venytys 1/4, 1/2, 1, 2, 4 tai 8 tahtiin sävelen muuttumatta (nousija osuu tahdin vaihtoon).
+- **Alku tahtiin**: laukaisu odottaa seuraavaa tahtia tai iskua (valinnainen).
+- **Takaperin + esikaiku** (reverse reverb): goa-, trance- ja FX-käytön perustyökalu.
+- Vastakohdaksi **kromaattinen tila**: sample soi koskettimilta sävelinä, mono ja liuku (808-basso, toomit,
+  viritetyt perkussiot).
+
+## Muita ideoita (Clauden ehdotuksia, 2.12.2026)
+
+- **Uudelleensamplaus padissa**: padin tai kerroksen lopputulos (ketjuineen) uudeksi sampleksi samaan tai toiseen
+  kerrokseen, ja siitä eteenpäin. Myös äänitys sivuketjusta (kuten TAL-Drum).
+- **Vedä ääni DAWiin**: padin renderöity WAV vedetään suoraan DAWin raidalle.
+- **Vertailunäyte**: lataa referenssi (esim. kaupallinen kick), tasot sovitetaan automaattisesti, A/B-kuuntelu ja
+  spektrit päällekkäin. **EQ-sovitus** referenssiin yhdellä napilla (sama tapa, jolla 909-symbaalit kalibroitiin).
+- **Ketjun presetit**: tallenna "psy-kickin ketju" tai "hattien väylä" ja käytä toisella padilla.
+  Padikohtaiset tilannekuvat (snapshotit).
+- **Sivuketjun lähtö**: kickin osuma omaan lähtöönsä (tai MIDI-lähtöön), jolla DAW:ssa duckataan basso.
+- **Mono-yhteensopivuus ja vaihemittari** kerrostetuille kickeille; korrelaatiomittari padille.
+- **Kitin makrot**: muutama yhteinen säädin koko kitille (kaikki decayt, kaikki kirkkaus, kitin viritys).
+- **Gated reverb** (80-luvun clap ja virveli) ja **tempoon synkatut delayt** sendeissä.
+- **Velocity-käyrä padikohtaisesti** ja **choke häivytysajalla** (ei pelkkä katkaisu).
+
 ## Kitin rakentaminen
 
 - Selain: esikuuntelu **ketjun läpi** ja tempoon, suosikit, tagit, vedä ja pudota padille tai kerrokselle.
@@ -102,13 +147,14 @@ master: väylät -> master-ketju -> lopun kompressori/limitteri -> turvaketju
 - Vienti: pad tai koko kitti WAVeiksi ketjun kanssa (F10 laajennettuna), kitti kansioksi.
 - 16 tai 32 padia näkyvissä; multi-outit DAWiin (16 stereo).
 
-## Sekvensseri (harkinnassa, vain DAWin puutteisiin)
+## Sekvensseri (myöhempiin versioihin; vain sitä mikä on DAWissa vaikeaa)
 
 - **Askelkohtaiset parametrilukot** (Elektronin p-lockit): sävel, decay, suodin, isku per askel.
 - **Ehdot ja todennäköisyys**: 1:2, 3:4, fill, ensimmäinen kerta.
 - **Rullat ja ratchetit** käyristä (kiihtyvä, hidastuva), **mikroajoitus**.
 - **Raitakohtainen pituus** (polymetria) ja resoluutio.
 - **Vienti DAWiin MIDInä** vetämällä (parametrilukot CC:ksi).
+- **Samplen alkukohta askeleittain** (pilkkominen sekvensserissä), **909-tyyppinen accent**, euklidiset raidat.
 
 ## Vaiheet (ehdotus)
 
@@ -118,7 +164,8 @@ master: väylät -> master-ketju -> lopun kompressori/limitteri -> turvaketju
 4. Padin yhteinen verho ja ketju, sendit, väylät, sisäinen sivuketju, multi-outit.
 5. Selain, velocity-kerrokset, round robin, mikrovaihtelu, A/B ja undo, kitin tallennus ja vienti.
 6. Sävel ilman pituuden muutosta, resonanssien etsijä, dynaaminen EQ.
-7. (Harkinnassa) sekvensserin parametrilukot, ehdot, rullat, polymetria, MIDI-vienti.
+7. Omat efektit ketjuun (kirjasto), jäädytys, FX-tila ja kromaattinen tila, uudelleensamplaus.
+8. (Myöhemmin) sekvensserin parametrilukot, ehdot, rullat, polymetria, MIDI-vienti.
 
 ## Avoimet kysymykset
 
