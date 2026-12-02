@@ -990,6 +990,7 @@ void PumEditor::setLayerValue (int idx, float v)
         auto s = ctx.snap();
         hatTypeDefaults (s, juce::jlimit (0, 3, juce::roundToInt (idx == iHatType ? v : s[iHatType])));
         for (int i = iHatFirst; i <= iHatLast; ++i) ctx.at (i).store (s[(size_t) i]);
+        for (int i = iHatWave; i <= iHat2Last; ++i) ctx.at (i).store (s[(size_t) i]);
         ctx.dataChanged();
     }
     if (idx == iKModel || (idx == iGen && (int) v == gKick && ! kickParamsValid (ctx.snap())))

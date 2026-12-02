@@ -497,12 +497,12 @@ inline Pads hatClosedHigh() { return one (hatv (0, { { iHatTune, 5 }, { iHatDeca
 // muita koneita mukaillen (eivät tarkkoja kopioita)
 inline Pads hat808c()   // 808: kuusi kanttiaaltoa -> harva, vakaa, sointuva; ei ROMin rakeisuutta
 {
-    return one (hatv (0, { { iHatModes, 24 }, { iHatShimmer, 0.05f }, { iHatFm, 0 }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, 0.25f },
+    return one (hatv (0, { { iHatWave, 2 }, { iHatModes, 12 }, { iHatPartials, -1 }, { iHatShimmer, 0.05f }, { iHatFm, 0 }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, 0.25f },
                            { iHatTilt, 1.5f }, { iHatHp, 3000 }, { iHatDecay, 90 }, { iHatAttack, 0.3f }, { iHatClick, 0 }, { iHatHit, 0 } }));
 }
 inline Pads hat808o()
 {
-    return one (hatv (1, { { iHatModes, 24 }, { iHatShimmer, 0.05f }, { iHatFm, 0 }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, 0.25f },
+    return one (hatv (1, { { iHatWave, 2 }, { iHatModes, 12 }, { iHatPartials, -1 }, { iHatShimmer, 0.05f }, { iHatFm, 0 }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, 0.25f },
                            { iHatTilt, 1.5f }, { iHatHp, 3000 }, { iHatDecay, 600 }, { iHatRomLen, 1.2f }, { iHatCore, 1.6f }, { iHatAttack, 0.3f },
                            { iHatClick, 0 }, { iHatHit, 0 } }));
 }
@@ -536,6 +536,18 @@ inline Pads hatShaker()      // hidas nousu ja kohinaa: shaker / hengittävä ha
 {
     return one (hatv (0, { { iHatMetal, 0.35f }, { iHatAttack, 14.0f }, { iHatDecay, 95 }, { iHatHp, 2200 }, { iHatClick, 0 }, { iHatHit, 0 }, { iHatBits, 10 },
                            { iHatJitter, 1.5f } }));
+}
+inline Pads hatSquareMetal()   // kanttiaalto-osasävelet tiheänä: karkea, sähköinen metalli
+{
+    return one (hatv (1, { { iHatWave, 2 }, { iHatModes, 80 }, { iHatPartials, -1 }, { iHatShimmer, 0.3f }, { iHatFm, 0.3f }, { iHatDecay, 450 }, { iHatTone, -0.3f }, { iHatHp, 1200 } }));
+}
+inline Pads hatSawFizz()       // saha-aallot: sihisevä, analoginen "fizz"
+{
+    return one (hatv (0, { { iHatWave, 3 }, { iHatModes, 40 }, { iHatPartials, -1 }, { iHatShimmer, 0.4f }, { iHatDecay, 110 }, { iHatTone, -0.5f }, { iHatHp, 2500 }, { iHatBits, 12 } }));
+}
+inline Pads hatGritOpen()      // 909 OPEN, jonka häntä hajoaa 6-bittiseksi kohinaksi
+{
+    return one (hatv (1, { { iHatGrit, 1 }, { iHatDecay, 2250 } }));
 }
 inline Pads hatCrunch()      // murskattu: 3 bittiä ja 11 kHz, peilikuvat mukana
 {
@@ -659,6 +671,7 @@ inline const std::vector<Start>& starts()
         { "12-BIT HAT", "HAT", hat12bit, catHat, 1 }, { "PSY HAT", "HAT", hatPsy, catHat, 1 }, { "GOA OPEN", "HAT", hatGoaOpen, catHat, 1 },
         { "MINIMAL TICK", "HAT", hatMinimalTick, catHat, 1 }, { "HOUSE OPEN", "HAT", hatHouseOpen, catHat, 1 }, { "SIZZLE", "HAT", hatSizzle, catHat, 1 },
         { "SHAKER HAT", "HAT", hatShaker, catHat, 1 }, { "CRUNCH HAT", "HAT", hatCrunch, catHat, 1 }, { "BELL TICK", "HAT", hatBellTick, catHat, 1 },
+        { "SQUARE METAL", "HAT", hatSquareMetal, catHat, 1 }, { "SAW FIZZ", "HAT", hatSawFizz, catHat, 1 }, { "GRIT OPEN", "HAT", hatGritOpen, catHat, 1 },
     };
     return s;
 }
@@ -706,7 +719,7 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.3f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.5f, 7.7f, 4.4f, 2.8f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.6f, 4.0f, 2.9f, 5.5f, 6.9f, 8.0f, 6.6f, 3.5f, 7.7f, 5.8f, 6.5f, 5.2f, 5.1f, 11.2f, 4.3f, 3.6f };
+    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.7f, 8.1f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum
