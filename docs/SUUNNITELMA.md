@@ -128,3 +128,16 @@ Lähtö kulkee aina kirjaston `kh::SafetyChain`in läpi (NaN-vahti, DC-esto, lim
 
 ## Kirjasto
 Yleiskäyttöiset rumpupalikat ovat kirjastossa (`Drums.h`, nimiavaruus `kdrum`): kohinalähteet, piirrettävä verho, murska, pieni huone, viivelinja. Pumin oma: taputusgeneraattori, purskeiden aikataulu, kerrosrakenne ja käyttöliittymä.
+
+## Avoimet asiat ja ideat (2.12.2026)
+
+- **Symbaalien viritys**: käyttäjän korvaan synteettiset symbaalit kuulostavat noin askeleen matalammilta kuin oikeat.
+  Mittaus ei löytänyt eroa (osasävelet arvotaan). Kuuntelutesti tehty (TONE 0 / +1 / +2 st); tulos odottaa.
+  Jos siirto osuu, se tehdään profiilien oletukseksi.
+- **909-nupit**: crashin ja riden TUNE sekä hattien ja kickin DECAY voisivat näkyä myös 909:n nupin asentona
+  (0–10) puolisävelten ja millisekuntien rinnalla.
+- **Kikka klikiksi**: toinen kerros CYMBAL, tyyppi suljettu hatti, decay 20–30 ms, HP ylös = klassinen klikkikerros.
+  Voisi olla lähtöpiste.
+- **Rob Royn clapin hännässä on suhinaa** (tallennusketjun kohina). Jos 909 B:hen halutaan sama tuntu,
+  pieni kohinapohja hännän alle.
+- Kickin muut ideat (kalibroitu 808 näytteistä, kun niitä löytyy).

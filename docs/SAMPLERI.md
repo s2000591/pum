@@ -168,7 +168,25 @@ kytkentää ja säädinten esittämistä:
 7. Omat efektit ketjuun (kirjasto), jäädytys, FX-tila ja kromaattinen tila, uudelleensamplaus.
 8. (Myöhemmin) sekvensserin parametrilukot, ehdot, rullat, polymetria, MIDI-vienti.
 
+## Renoise (2.12.2026)
+
+Käyttäjä hankkii Renoisen ja siirtyy pääosin siihen (trackerit tuttuja 90-luvulta). Vaikutukset suunnitelmaan:
+- Renoisessa on jo syvä sampleri: näppäinalueet, velocity-kerrokset, modulaatiosarjat (verhot, LFO:t),
+  instrumenttikohtaiset efektiketjut, pilkkominen ja multi-outit. **Sitä ei kannata rakentaa uudelleen Pumiin.**
+- **Sekvensseri jää pois Pumista**: tracker on sekvensseri. Parametrilukot, rullat ja todennäköisyys ovat Renoisessa
+  jo efektikomentoina.
+- Pumin samplerin arvo on siinä, mitä Renoisessa ei ole: **iskun ja rungon jako**, **samplet ja synteesi samassa
+  padissa**, **jäädytys ja hännän jatko**, **kirjaston efektit**, **vertailunäyte ja EQ-sovitus**.
+- Vaihtoehto (ehkä parempi): tehdään nämä **erillisinä VST3-efekteinä** Renoisen instrumenttiketjuihin
+  (ks. kirjaston IDEAT.md). Silloin Pum pysyy rumpusyntikkana ja Renoise hoitaa samplet.
+- Pumin Renoise-käyttöön: multi-outit, nuottien nimet isännälle, kevyt CPU, F10:n WAVit suoraan Renoisen
+  instrumentiksi (kansio, jonka Renoisen selain löytää).
+- Ehdotus järjestykseksi: tee ensin musiikkia Renoisella ja nykyisillä välineillä; rakenna lisää vasta kun jotain
+  oikeasti puuttuu. ADSR Drum Machinen 30 päivän täysi kokeilu kertoo halvalla, mitä samplerilta kaipaa.
+
 ## Avoimet kysymykset
+
+- FX-samplet: pituuden lukitus tahteihin (venytys, pieni laatukompromissi) vai pelkkä laukaisu tahtiin?
 
 - Montako padia oikeasti tarvitaan (16 / 32 / 64)?
 - Kiinteä ketjujärjestys vai vapaa järjestys? (vapaa on joustavampi, kiinteä nopeampi käyttää)
