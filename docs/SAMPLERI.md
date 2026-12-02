@@ -179,6 +179,9 @@ Käyttäjä hankkii Renoisen ja siirtyy pääosin siihen (trackerit tuttuja 90-l
   padissa**, **jäädytys ja hännän jatko**, **kirjaston efektit**, **vertailunäyte ja EQ-sovitus**.
 - Vaihtoehto (ehkä parempi): tehdään nämä **erillisinä VST3-efekteinä** Renoisen instrumenttiketjuihin
   (ks. kirjaston IDEAT.md). Silloin Pum pysyy rumpusyntikkana ja Renoise hoitaa samplet.
+- **Makrot Renoisen automaatiolle**: padien äänet ovat dataa eivätkä DAW-parametreja, joten Renoisen
+  pattern-komennot eivät näe niitä. Muutama automatisoitava makro riittää (esim. padikohtaiset TUNE, DECAY, TONE
+  tai MIDI CC). Käyttäjä: kaikkia parametreja ei missään nimessä tarvitse säätää DAWista.
 - Pumin Renoise-käyttöön: multi-outit, nuottien nimet isännälle, kevyt CPU, F10:n WAVit suoraan Renoisen
   instrumentiksi (kansio, jonka Renoisen selain löytää).
 - Aikataulu: kotistudion valmistumiseen (noin joulukuu 2026) asti aika käytetään työkalujen tekemiseen, sen jälkeen
