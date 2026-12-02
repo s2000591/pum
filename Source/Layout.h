@@ -16,6 +16,7 @@
 #include "Drums.h"
 #include "Kicks.h"
 #include "Snares.h"
+#include "Percs.h"
 
 namespace pum
 {
@@ -23,7 +24,7 @@ constexpr int kPads = 16, kLayers = 4, kLayerFloats = 448, kPadFloats = 16, kSte
 constexpr int kMaxClappers = 8, kMaxBursts = 8, kEnvPoints = kdrum::kBpMax, kNumEnvs = 3;
 constexpr int kFirstNote = 36; // C1 = pad 1
 
-enum Generator { gOff = 0, gClap = 1, gHat = 2, gKick = 3, gSnare = 4, gSample = 5, gCount };
+enum Generator { gOff = 0, gClap = 1, gHat = 2, gKick = 3, gSnare = 4, gSample = 5, gPerc = 6, gCount };
 
 // --- Kerroksen indeksit. 0..7 yhteiset kaikille generaattoreille.
 enum Idx
@@ -121,6 +122,21 @@ struct Desc
 namespace pum
 {
 static_assert ((int) iSnLast < (int) iSmFirst && (int) iSmLast < kLayerFloats, "sampleri ei mahdu");
+// oheisrummut (kdrum::Perc) 418..439
+enum PercIdx
+{
+    iPcModel = 418, iPcTune, iPcDecay, iPcTone, iPcSpread, iPcDamp, iPcHard, iPcStrike, iPcPitch, iPcPitchT,
+    iPcNoise, iPcNoiseHz, iPcNoiseT, iPcRoll, iPcRollMs, iPcLife, iPcWidth, iPcDrive, iPcHp, iPcLp, iPcVelLevel, iPcVelTone,
+    iPcFirst = iPcModel, iPcLast = iPcVelTone,
+};
+static_assert ((int) iSmLast < (int) iPcFirst && (int) iPcLast < kLayerFloats, "oheisrummut eivät mahdu");
+inline bool isPercIdx (int idx) { return idx >= iPcFirst && idx <= iPcLast; }
+inline const char* const* percModelNames()
+{
+    static const char* n[kdrum::Perc::mCount]; static bool init = false;
+    if (! init) { for (int i = 0; i < kdrum::Perc::mCount; ++i) n[i] = kdrum::Perc::modelName (i); init = true; }
+    return n;
+}
 
 
 inline const char* const* noiseNames()
@@ -146,7 +162,7 @@ inline const char* const* driveNames()
 }
 constexpr int kDriveTypes = 14;
 inline const char* const* threshNames() { static const char* n[] = { "TIME", "THRESHOLD" }; return n; }
-inline const char* const* genNames() { static const char* n[] = { "OFF", "CLAP", "CYMBAL", "KICK", "SNARE", "SAMPLE" }; return n; }
+inline const char* const* genNames() { static const char* n[] = { "OFF", "CLAP", "CYMBAL", "KICK", "SNARE", "SAMPLE", "PERC" }; return n; }
 inline const char* const* kickModelNames() { static const char* n[] = { "SINE", "909", "808", "FM", "MEMBRANE", "NES", "GB", "HARD" }; return n; }
 inline const char* const* kickClickNames() { static const char* n[] = { "PULSE", "NOISE", "IMPULSE", "BEATER", "TICK" }; return n; }
 inline const char* const* kickDriveNames() { static const char* n[] = { "CLEAN", "SOFT", "TUBE", "TAPE", "FOLD", "HARD" }; return n; }
@@ -159,7 +175,7 @@ inline bool isHatIdx (int idx) { return (idx >= iHatFirst && idx <= iHatLast) ||
 inline bool isKickIdx (int idx) { return (idx >= iKModel && idx <= iKKnockHz) || (idx >= iKKnockDecay && idx <= iKLast); }
 inline bool isSnareIdx (int idx) { return idx >= iSnFirst && idx <= iSnLast; }
 // generaattorit, joilla ei ole taputuksen purskeverhoja (oma näkymä editorissa)
-inline bool isSynthGen (int gen) { return gen == gHat || gen == gKick || gen == gSnare || gen == gSample; }
+inline bool isSynthGen (int gen) { return gen == gHat || gen == gKick || gen == gSnare || gen == gSample || gen == gPerc; }
 inline bool descForGen (int idx, int gen)
 {
     if (idx < iNoiseA) return true;
@@ -167,7 +183,8 @@ inline bool descForGen (int idx, int gen)
     if (gen == gKick) return isKickIdx (idx);
     if (gen == gSnare) return isSnareIdx (idx);
     if (gen == gSample) return isSampleIdx (idx);
-    return ! isHatIdx (idx) && ! isKickIdx (idx) && ! isSnareIdx (idx) && ! isSampleIdx (idx);
+    if (gen == gPerc) return isPercIdx (idx);
+    return ! isHatIdx (idx) && ! isKickIdx (idx) && ! isSnareIdx (idx) && ! isSampleIdx (idx) && ! isPercIdx (idx);
 }
 inline const char* const* hatWaveNames() { static const char* n[] = { "SINE", "TRI", "SQUARE", "SAW" }; return n; }
 inline const char* const* offOn() { static const char* n[] = { "OFF", "ON" }; return n; }
@@ -267,6 +284,30 @@ inline const std::vector<Desc>& descs()
         { iChordType, "CHORD", "CHORD TYPE", 0, 5, 2, 0, uChoice, 0, 5, chordNames(), 6, "NOTE = yksi sävel, FIFTH = kvintti, MAJOR / MINOR / SUS4 = kolmisointu, OCTAVES = kolme oktaavia." },
         { iChordRing, "CHORD", "CHORD RING", 0, 1, 0.5f, 0, uPct, 0.2f, 0.8f, nullptr, 0, "Resonaattorien soiton pituus: vähän = sävytetty taputus, paljon = soiva kello." },
         { iVelCrowd, "CROWD", "VEL > CROWD", 0, 1, 0, 0, uPct, 0, 0.8f, nullptr, 0, "Velocity ohjaa väkijoukon kokoa: hiljainen isku on yksi käsipari, täysi isku kaikki CLAPPERS-säätimen taputtajat hajontoineen." },
+        // PERC (kdrum::Perc): oheisrummut
+        { iPcModel, "PERC", "MODEL", 0, kdrum::Perc::mCount - 1, 0, 0, uChoice, 0, 0, percModelNames(), kdrum::Perc::mCount,
+          "Malli. Vaihto lataa mallin sävelen, decayn, kovuuden, kohinan ja sävelverhon. KLOP = puupalikka, KLIP = klaavit, KLUP = vesipisara, KLONK = peltipurkki." },
+        { iPcTune, "PERC", "TUNE", 20, 12000, 820, 600, uHz, 100, 3000, nullptr, 0, "Perussävel." },
+        { iPcDecay, "PERC", "DECAY", 5, 5000, 90, 300, uMs, 30, 1000, nullptr, 0, "Perussävelen soiton pituus (-60 dB)." },
+        { iPcTone, "PERC", "TONE", -1, 1, 0, 0, uPlain, -0.5f, 0.5f, nullptr, 0, "Osasävelten kallistus: - = tumma, + = kirkas." },
+        { iPcSpread, "PERC", "SPREAD", -0.5f, 0.5f, 0, 0, uPlain, -0.2f, 0.2f, nullptr, 0, "Osasävelten suhteiden venytys: muuttaa materiaalia (puu, pelti, kalvo)." },
+        { iPcDamp, "PERC", "DAMP", 0, 1, 0.3f, 0, uPct, 0.1f, 0.7f, nullptr, 0, "Korkeat osasävelet vaimenevat nopeammin (pehmeä materiaali)." },
+        { iPcHard, "STRIKE", "HARDNESS", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Kapulan kovuus: pehmeä = tumma ja pyöreä, kova = napsakka." },
+        { iPcStrike, "STRIKE", "POSITION", 0, 1, 0.3f, 0, uPct, 0.1f, 0.7f, nullptr, 0, "Lyöntikohta: keskellä perussävel, reunalla osasävelet." },
+        { iPcPitch, "STRIKE", "PITCH ENV", -24, 24, 0, 0, uSemi, -12, 12, nullptr, 0, "Sävelverho: isku alkaa näin monta puolisäveltä ylempää (+, tom) tai alempaa (-, KLUP ja tabla nousevat)." },
+        { iPcPitchT, "STRIKE", "PITCH TIME", 1, 1000, 10, 60, uMs, 5, 250, nullptr, 0, "Sävelverhon pituus." },
+        { iPcNoise, "NOISE", "NOISE", 0, 1, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Kaistanpäästetty kohinapurske iskuun (käsi, kapulan raapaisu)." },
+        { iPcNoiseHz, "NOISE", "NOISE FREQ", 100, 16000, 3000, 2000, uHz, 1000, 8000, nullptr, 0, "Kohinan kaista." },
+        { iPcNoiseT, "NOISE", "NOISE DECAY", 1, 500, 10, 30, uMs, 3, 60, nullptr, 0, "Kohinapurskeen pituus (SHAKER: ravistuksen pituus on DECAY)." },
+        { iPcRoll, "ROLL", "ROLL", 0, 4, 0, 0, uInt, 0, 2, nullptr, 0, "Lisäiskut (klop-klop-klop): 0-4, jokainen edellistä hiljaisempi." },
+        { iPcRollMs, "ROLL", "ROLL TIME", 5, 200, 30, 40, uMs, 15, 80, nullptr, 0, "Lisäiskujen väli." },
+        { iPcLife, "OUT", "LIFE", 0, 1, 0.2f, 0, uPct, 0, 0.5f, nullptr, 0, "Joka iskulla pieni vaihtelu sävelessä, tasossa ja pituudessa (käsin soitettu)." },
+        { iPcWidth, "OUT", "WIDTH", 0, 1, 0.3f, 0, uPct, 0, 0.6f, nullptr, 0, "Osasävelet hajautetaan stereokuvaan." },
+        { iPcDrive, "OUT", "DRIVE", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Särö." },
+        { iPcHp, "OUT", "HP FREQ", 10, 5000, 30, 200, uHz, 20, 400, nullptr, 0, "Ylipäästö." },
+        { iPcLp, "OUT", "LP FREQ", 200, 20000, 20000, 6000, uHz, 4000, 20000, nullptr, 0, "Alipäästö." },
+        { iPcVelLevel, "OUT", "VEL > LEVEL", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Velocityn vaikutus tasoon." },
+        { iPcVelTone, "OUT", "VEL > TONE", 0, 1, 0.3f, 0, uPct, 0, 0.6f, nullptr, 0, "Hiljaisempi isku = tummempi ja pehmeämpi." },
         // SNARE (kdrum::Snare)
         { iSnTune, "SNARE", "TUNE", 80, 400, 185, 180, uHz, 140, 260, nullptr, 0, "Kalvon perustaajuus." },
         { iSnSemi, "SNARE", "NOTE +/-", -24, 24, 0, 0, uSemi, 0, 0, nullptr, 0, "Viritetty virveli: rungon sävel puolisävelinä, matto pysyy paikallaan. Eri padeille eri sävel = melodiset fillit." },
@@ -618,6 +659,28 @@ inline kdrum::Snare::Params snareParams (const LayerSnap& s, float vel)
 }
 // virvelin oletusarvot kerrokseen (generaattorin vaihto vanhassa tilassa)
 inline void snareDefaults (LayerSnap& s) { for (auto& d : descs()) if (isSnareIdx (d.idx)) s[(size_t) d.idx] = d.def; }
+// oheisrummut: mallin oletukset kerrokseen ja kerros -> kdrum::Perc
+inline bool percParamsValid (const LayerSnap& s) { return s[iPcTune] >= 20.0f && s[iPcDecay] >= 5.0f; }
+inline void percModelDefaults (LayerSnap& s, int model)
+{
+    for (auto& d : descs()) if (isPercIdx (d.idx)) s[(size_t) d.idx] = d.def;
+    const auto& D = kdrum::Perc::def (model);
+    s[iPcModel] = (float) model; s[iPcTune] = (float) D.tune; s[iPcDecay] = (float) D.decayMs; s[iPcHard] = (float) D.hard;
+    s[iPcNoise] = (float) D.noise; s[iPcNoiseHz] = (float) D.noiseHz; s[iPcNoiseT] = (float) D.noiseMs; s[iPcPitch] = (float) D.pitch; s[iPcPitchT] = (float) D.pitchMs;
+}
+inline kdrum::Perc::Params percParams (const LayerSnap& s, float vel)
+{
+    kdrum::Perc::Params p;
+    auto P = [&] (int i) { return (double) s[(size_t) i]; };
+    p.model = std::clamp ((int) std::lround (P (iPcModel)), 0, kdrum::Perc::mCount - 1);
+    p.tune = P (iPcTune); p.decayMs = P (iPcDecay); p.tone = P (iPcTone); p.spread = P (iPcSpread); p.damp = P (iPcDamp);
+    p.hard = P (iPcHard); p.strike = P (iPcStrike); p.pitch = P (iPcPitch); p.pitchMs = P (iPcPitchT);
+    p.noise = P (iPcNoise); p.noiseHz = P (iPcNoiseHz); p.noiseMs = P (iPcNoiseT);
+    p.roll = std::clamp ((int) std::lround (P (iPcRoll)), 0, 4); p.rollMs = P (iPcRollMs);
+    p.life = P (iPcLife); p.width = P (iPcWidth); p.drive = P (iPcDrive); p.hp = P (iPcHp); p.lp = P (iPcLp);
+    p.velLevel = P (iPcVelLevel); p.velTone = P (iPcVelTone); p.vel = vel;
+    return p;
+}
 // oletuskerros generaattorille
 inline LayerSnap defaultLayer (int gen = gClap)
 {
@@ -626,6 +689,7 @@ inline LayerSnap defaultLayer (int gen = gClap)
     s[iGen] = (float) gen;
     hatTypeDefaults (s, 1);
     kickModelDefaults (s, kdrum::Kick::m909);
+    percModelDefaults (s, kdrum::Perc::mKlop);
     for (int e = 0; e < kNumEnvs; ++e) envTo (s, e, defaultEnv (e));
     for (int b = 0; b < kMaxBursts; ++b) { s[(size_t) (iBarT + b)] = 0.0f; s[(size_t) (iBarL + b)] = 1.0f; }
     return s;

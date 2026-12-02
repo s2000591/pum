@@ -38,6 +38,14 @@ Muualla viittaukset on merkitty kommentilla `SAMPLER-MODUULI`: `Layout.h` (indek
 taulukko kasvoi 384 → 448), `Engine.h` (äänet, pankki), `PluginProcessor.h/.cpp` (pankki, tiedoston luku, tallennus),
 `PluginEditor.h/.cpp` (paneeli, sarakkeet, valikko, pudotus padille), `CMakeLists.txt`, `tests/RenderTest.cpp`.
 
+**Selain (v0.8.0):** Ctrl+B tai samplepaneelin BROWSE. Paikat (vakiokansiot, levyt, omat suosikit asetuksissa
+`browserPlaces`), kansiot ja äänitiedostot luonnollisessa järjestyksessä, valinta lataa ja soittaa padin (AUTO PLAY),
+nuolet selaavat, Enter / tuplaklikkaus avaa kansion, Backspace ylös, Esc sulkee. Viimeisin kansio muistetaan
+(`browserDir`). Selaus vaihtaa vain samplen (`loadSampleKeep`), joten kerroksen säätimet säilyvät. Samplepaneelin
+**< >** (ja [ ]) vaihtavat saman kansion seuraavaan tai edelliseen. Pankista vapautetaan sample, jota mikään kerros ei
+enää käytä (`releaseIfUnused`, 60 s viive soivia ääniä varten). Selain on `SampleView.h/.cpp`:ssä (SAMPLER-MODUULI).
+Ei vielä: esikuuntelu ilman latausta, tiedoston veto selaimesta padille, haku, tagit.
+
 Seuraavat askeleet suunnitelman vaiheista: kerroksen ketju (EQ, kompressori, clipperi, transienttimuokkain), osien omat
 ketjut ja taajuusjako, padin yhteinen verho, velocity-kerrokset ja round robin, upotus, sinc-interpolointi, sävel
 ilman pituuden muutosta, jäädytys.

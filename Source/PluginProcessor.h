@@ -64,6 +64,9 @@ public:
     // sen ja kytkee kerrokseen (generaattoriksi SAMPLE, jos ei jo ollut). Palauttaa virheen tai tyhjän.
     pum::SampleBank sampleBank;
     juce::String loadSample (int pad, int layer, const juce::File& f);
+    // vaihda vain sample (kerroksen säätimet säilyvät: selaus); muu kuin SAMPLE-kerros -> loadSample
+    juce::String loadSampleKeep (int pad, int layer, const juce::File& f);
+    void releaseIfUnused (int id);
     std::unique_ptr<ksamp::SampleData> readSampleFile (const juce::File& f, juce::String& err);
     juce::AudioFormatManager formats;
     std::atomic<long> logicStepUi { -1 };

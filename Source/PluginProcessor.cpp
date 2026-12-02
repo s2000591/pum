@@ -454,11 +454,39 @@ juce::String PumProcessor::loadSample (int pad, int layer, const juce::File& f)
     if (id == 0) return "TOO MANY SAMPLES (128)";
     auto& ld = kit.pad[(size_t) pad].layer[(size_t) layer];
     pum::LayerSnap s; pum::readLayer (ld, s);
+    const int oldId = (int) s[pum::iGen] == pum::gSample ? (int) std::lround (s[pum::iSmId]) : 0;
     if ((int) s[pum::iGen] != pum::gSample || ! pum::sampleParamsValid (s)) s = pum::defaultLayer (pum::gSample);
     s[pum::iSmId] = (float) id;
     s[pum::iSmStart] = 0.0f; s[pum::iSmEnd] = 1.0f;
     s[pum::iSmSplitMs] = (float) split;
     pum::writeLayer (ld, s);
+    releaseIfUnused (oldId);
     if (padNames[pad].isEmpty() || padNames[pad] == "PAD") padNames.set (pad, f.getFileNameWithoutExtension().toUpperCase().substring (0, 16));
     return err;
+}
+
+juce::String PumProcessor::loadSampleKeep (int pad, int layer, const juce::File& f)
+{
+    auto& ld = kit.pad[(size_t) pad].layer[(size_t) layer];
+    if ((int) ld.v[pum::iGen].load() != pum::gSample || ! pum::sampleParamsValid ([&] { pum::LayerSnap s; pum::readLayer (ld, s); return s; }()))
+        return loadSample (pad, layer, f);
+    juce::String err;
+    auto d = readSampleFile (f, err);
+    if (! d) return err;
+    const int id = sampleBank.add (std::move (d), f.getFullPathName().toStdString(), juce::Time::getMillisecondCounterHiRes() * 0.001);
+    if (id == 0) return "TOO MANY SAMPLES (128)";
+    const int oldId = (int) std::lround (ld.v[pum::iSmId].load());
+    ld.v[pum::iSmId].store ((float) id);
+    releaseIfUnused (oldId);
+    return err;
+}
+
+// sample pois pankista, kun mikään kerros ei enää käytä sitä (soiva ääni saa sen vielä 60 s)
+void PumProcessor::releaseIfUnused (int id)
+{
+    if (id <= 0) return;
+    for (auto& pd : kit.pad)
+        for (auto& l : pd.layer)
+            if ((int) l.v[pum::iGen].load() == pum::gSample && (int) std::lround (l.v[pum::iSmId].load()) == id) return;
+    sampleBank.put (id, nullptr, {}, juce::Time::getMillisecondCounterHiRes() * 0.001);
 }

@@ -3,7 +3,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "PluginProcessor.h"
 namespace ui { class LogicView; class PageTabs; }   // LOGIC-MODUULI
-namespace ui { class SamplePanel; }                 // SAMPLER-MODUULI
+namespace ui { class SamplePanel; class SampleBrowser; }   // SAMPLER-MODUULI
 
 // 80-luvun pääte: musta pohja, yksi fosforiväri kolmena kirkkautena.
 namespace ui
@@ -121,7 +121,7 @@ private:
     juce::Rectangle<float> plot() const;
     juce::Rectangle<int> tab (int i) const;
     void paintCymbal (juce::Graphics&);
-    void paintKick (juce::Graphics&); void paintSnare (juce::Graphics&);
+    void paintKick (juce::Graphics&); void paintSnare (juce::Graphics&); void paintPerc (juce::Graphics&);
     pum::EnvPts read();
     void write (const pum::EnvPts&);
     int hitPoint (juce::Point<float> p, const pum::EnvPts& e) const;
@@ -206,7 +206,7 @@ private:
     void timerCallback() override;
     void buildRows();
     void fkey (int k);
-    void showMode (int m);   // 0 = parametrit, 1 = sekvensseri, 2 = ohje, 3 = asetukset, 4 = logiikkasekvensseri
+    void showMode (int m);   // 0 = parametrit, 1 = sekvensseri, 2 = ohje, 3 = asetukset, 4 = logiikkasekvensseri, 5 = samplejen selain
     void randomize();
     void applyStart();
     void refreshAll();
@@ -228,6 +228,7 @@ private:
     std::unique_ptr<ui::PageTabs> seqTabs;
     int seqPage = 1;
     std::unique_ptr<ui::SamplePanel> samplePanel;   // SAMPLER-MODUULI
+    std::unique_ptr<ui::SampleBrowser> browser;      // tila 5
     void updateGenPanels();   // F5 avaa viimeksi käytetyn: 1 = STEP, 4 = LOGIC
     ui::TextPanel help;
     ui::SetupPanel setup { ctx };

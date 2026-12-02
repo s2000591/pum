@@ -247,6 +247,17 @@ int main (int argc, char** argv)
             proc.kit.pad[0].layer[1].v[pum::iSmSplit].store (1.0f);
             if (pe) pe->testSelect (0, 1);
             shot ("editor_sample.png");
+            if (pe) pe->testMode (5);
+            shot ("editor_browser.png");
+            if (pe) pe->testMode (0);
+        }
+        // oheisrumpu (CONGA) padille 4
+        {
+            auto L = pum::makeStart ([] { const auto& st = pum::starts(); for (int i = 0; i < (int) st.size(); ++i) if (String (st[(size_t) i].name) == "CONGA") return i; return 0; }());
+            for (int l = 0; l < pum::kLayers; ++l) pum::writeLayer (proc.kit.pad[3].layer[(size_t) l], L[(size_t) l]);
+            render (proc, { { 0.01, 36 + 3, 127 } }, 0.5);
+            if (pe) { pe->testMode (0); pe->testSelect (3, 0); }
+            shot ("editor_perc.png");
         }
         // LOGIC-MODUULI: esimerkki päälle ja näkymä
         proc.logic.load (pum::logic::makeExample (3));

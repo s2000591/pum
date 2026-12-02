@@ -28,6 +28,41 @@ void SamplePanel::loadInto (Ctx& ctx, int pad, int layer, const juce::File& f)
     if (ctx.dataChanged) ctx.dataChanged();
 }
 
+juce::Array<juce::File> SamplePanel::audioFilesIn (const juce::File& dir)
+{
+    juce::Array<juce::File> out;
+    for (const auto& e : juce::RangedDirectoryIterator (dir, false, "*", juce::File::findFiles))
+        if (isAudioFile (e.getFile().getFullPathName()) && ! e.isHidden()) out.add (e.getFile());
+    struct Cmp { static int compareElements (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()); } } cmp;
+    out.sort (cmp);
+    return out;
+}
+
+int SamplePanel::targetLayer (Ctx& ctx, int pad)
+{
+    auto gen = [&] (int l) { return (int) ctx.proc.kit.pad[(size_t) pad].layer[(size_t) l].v[iGen].load(); };
+    if (pad == ctx.pad && gen (ctx.layer) == gSample) return ctx.layer;
+    for (int l = 0; l < kLayers; ++l) if (gen (l) == gSample) return l;
+    for (int l = 0; l < kLayers; ++l) if (gen (l) == gOff) return l;
+    return pad == ctx.pad ? ctx.layer : 0;
+}
+
+void SamplePanel::stepFile (int delta)
+{
+    const juce::File cur (juce::String (ctx.proc.sampleBank.path ((int) std::lround (ctx.get (iSmId)))));
+    if (cur.getFullPathName().isEmpty()) { if (ctx.status) ctx.status ("NO SAMPLE: load one first (BROWSE or LOAD)"); return; }
+    const auto files = audioFilesIn (cur.getParentDirectory());
+    if (files.isEmpty()) { if (ctx.status) ctx.status ("FOLDER NOT FOUND: " + cur.getParentDirectory().getFullPathName()); return; }
+    int i = files.indexOf (cur);
+    i = i < 0 ? 0 : (i + delta + files.size()) % files.size();
+    const auto err = ctx.proc.loadSampleKeep (ctx.pad, ctx.layer, files[i]);
+    if (ctx.status) ctx.status (err.isNotEmpty() ? err : juce::String (i + 1) + "/" + juce::String (files.size()) + "  " + files[i].getFileName());
+    ctx.proc.hitFromUi (ctx.pad, 0.9f);
+    if (ctx.dataChanged) ctx.dataChanged();
+    repaint();
+    if (loaded) loaded();
+}
+
 const ksamp::SampleData* SamplePanel::data() const
 {
     const auto* d = ctx.proc.sampleBank.get ((int) std::lround (const_cast<Ctx&> (ctx).get (iSmId)));
@@ -36,7 +71,10 @@ const ksamp::SampleData* SamplePanel::data() const
 
 juce::Rectangle<int> SamplePanel::btn (int b) const
 {
-    if (b == bLoad) return { getWidth() - 70, 3, 62, 18 };
+    if (b == bLoad) return { getWidth() - 56, 3, 50, 18 };
+    if (b == bBrowse) return { getWidth() - 128, 3, 68, 18 };
+    if (b == bNext) return { getWidth() - 156, 3, 24, 18 };
+    if (b == bPrev) return { getWidth() - 184, 3, 24, 18 };
     const int w[] = { 0, 90, 100, 130 }, x[] = { 0, 8, 104, 210 };
     return { x[b], 210, w[b], 18 };
 }
@@ -72,9 +110,9 @@ void SamplePanel::paint (juce::Graphics& g)
     g.setColour (c.mid); g.setFont (mono (13.0f, true));
     g.drawText ("SAMPLE", 8, 3, 70, 18, juce::Justification::left);
     g.setColour (c.bright); g.setFont (mono (13.0f));
-    g.drawText (path.isEmpty() ? juce::String ("-") : juce::File (path).getFileName(), 78, 3, getWidth() - 160, 18, juce::Justification::left);
+    g.drawText (path.isEmpty() ? juce::String ("-") : juce::File (path).getFileName(), 70, 3, getWidth() - 70 - 190, 18, juce::Justification::left);
     // napit
-    static const char* bn[] = { "LOAD", "", "AUTO SPLIT", "" };
+    static const char* bn[] = { "LOAD", "", "AUTO SPLIT", "", "<", ">", "BROWSE" };
     const int listen = juce::roundToInt (ctx.get (iSmListen));
     for (int b = 0; b < bCount; ++b)
     {
@@ -156,7 +194,10 @@ void SamplePanel::paint (juce::Graphics& g)
 void SamplePanel::mouseMove (const juce::MouseEvent& e)
 {
     juce::String tip;
-    if (btn (bLoad).contains (e.getPosition())) tip = juce::String::fromUTF8 ("Lataa sample (WAV, AIFF, FLAC, OGG, MP3) tähän kerrokseen.");
+    if (btn (bLoad).contains (e.getPosition())) tip = juce::String::fromUTF8 ("Lataa sample (WAV, AIFF, FLAC, OGG, MP3) tähän kerrokseen järjestelmän tiedostoikkunasta.");
+    else if (btn (bPrev).contains (e.getPosition())) tip = juce::String::fromUTF8 ("Saman kansion edellinen sample (säätimet säilyvät). Pikanäppäin [");
+    else if (btn (bNext).contains (e.getPosition())) tip = juce::String::fromUTF8 ("Saman kansion seuraava sample (säätimet säilyvät). Pikanäppäin ]");
+    else if (btn (bBrowse).contains (e.getPosition())) tip = juce::String::fromUTF8 ("Samplejen selain (Ctrl+B): klikkaus lataa ja soittaa, nuolet selaavat.");
     else if (btn (bZoom).contains (e.getPosition())) tip = juce::String::fromUTF8 ("Koko sample tai iskun lähikuva (jakokohdan säätöön).");
     else if (btn (bAuto).contains (e.getPosition())) tip = juce::String::fromUTF8 ("Jako päälle ja jakokohta transientin loppuun (analyysi).");
     else if (btn (bListen).contains (e.getPosition())) tip = juce::String::fromUTF8 ("Kuuntele molemmat, vain isku tai vain runko.");
@@ -181,6 +222,9 @@ void SamplePanel::mouseDown (const juce::MouseEvent& e)
 {
     const auto p = e.getPosition();
     if (btn (bLoad).contains (p)) { chooseFile(); return; }
+    if (btn (bPrev).contains (p)) { stepFile (-1); return; }
+    if (btn (bNext).contains (p)) { stepFile (1); return; }
+    if (btn (bBrowse).contains (p)) { if (browse) browse(); return; }
     if (btn (bZoom).contains (p)) { zoom = ! zoom; repaint(); return; }
     const auto* d = data();
     if (btn (bAuto).contains (p))
@@ -231,5 +275,241 @@ void SamplePanel::filesDropped (const juce::StringArray& files, int, int)
     for (auto& f : files) if (isAudioFile (f)) { loadInto (ctx, ctx.pad, ctx.layer, juce::File (f)); break; }
     repaint();
     if (loaded) loaded();
+}
+
+// ---------------------------------------------------------------------------
+// Samplejen selain
+struct SampleBrowser::Places : juce::ListBoxModel
+{
+    SampleBrowser& b;
+    explicit Places (SampleBrowser& o) : b (o) {}
+    int getNumRows() override { return (int) b.places.size(); }
+    void paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool sel) override
+    {
+        const auto& c = pal();
+        if (row < 0 || row >= (int) b.places.size()) return;
+        const bool here = b.places[(size_t) row].second == b.dir;
+        if (sel || here) { g.setColour (here ? c.mid : c.dim); g.fillRect (0, 0, w, h); }
+        g.setColour (here ? c.bg : row < b.numFixedPlaces ? c.mid : c.bright);
+        g.setFont (mono (13.0f));
+        g.drawText (b.places[(size_t) row].first, 6, 0, w - 8, h, juce::Justification::centredLeft);
+    }
+    void listBoxItemClicked (int row, const juce::MouseEvent& e) override { if (e.mods.isPopupMenu()) b.placeMenu (row); else b.pickPlace (row); }
+};
+struct SampleBrowser::Files : juce::ListBoxModel
+{
+    SampleBrowser& b;
+    explicit Files (SampleBrowser& o) : b (o) {}
+    int getNumRows() override { return b.entries.size(); }
+    void paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool sel) override
+    {
+        const auto& c = pal();
+        if (! juce::isPositiveAndBelow (row, b.entries.size())) return;
+        const auto& f = b.entries.getReference (row);
+        const bool isDir = row < b.numDirs, cur = f == b.current;
+        if (sel) { g.setColour (c.mid); g.fillRect (0, 0, w, h); }
+        g.setColour (sel ? c.bg : isDir ? c.mid : c.bright);
+        g.setFont (mono (13.0f, cur));
+        g.drawText ((cur ? "> " : "  ") + f.getFileName() + (isDir ? "/" : ""), 4, 0, w - 120, h, juce::Justification::centredLeft);
+        if (! isDir)
+        {
+            g.setColour (sel ? c.bg : c.dim);
+            g.drawText (juce::String ((int) ((f.getSize() + 512) / 1024)) + " kB", w - 112, 0, 104, h, juce::Justification::centredRight);
+        }
+    }
+    void selectedRowsChanged (int row) override { b.pickFile (row); }
+    void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override { b.openRow (row); }
+    void returnKeyPressed (int row) override { b.openRow (row); }
+    void deleteKeyPressed (int) override { if (b.dir.getParentDirectory() != b.dir) b.setDir (b.dir.getParentDirectory(), b.dir); }
+    void backgroundClicked (const juce::MouseEvent&) override {}
+};
+
+SampleBrowser::SampleBrowser (Ctx& c) : ctx (c)
+{
+    placesModel = std::make_unique<Places> (*this);
+    filesModel = std::make_unique<Files> (*this);
+    for (auto* l : { &placeList, &fileList })
+    {
+        l->setRowHeight (19);
+        l->setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
+        l->setColour (juce::ListBox::outlineColourId, pal().dim);
+        l->setOutlineThickness (1);
+        addAndMakeVisible (*l);
+    }
+    placeList.setModel (placesModel.get());
+    fileList.setModel (filesModel.get());
+    fileList.setWantsKeyboardFocus (true);
+    refreshPlaces();
+}
+SampleBrowser::~SampleBrowser() { placeList.setModel (nullptr); fileList.setModel (nullptr); }
+
+juce::Rectangle<int> SampleBrowser::btn (int b) const
+{
+    switch (b)
+    {
+        case bUp: return { 0, 0, 44, 20 };
+        case bAdd: return { getWidth() - 336, 0, 110, 20 };
+        case bAuto: return { getWidth() - 220, 0, 140, 20 };
+        default: return { getWidth() - 74, 0, 74, 20 };
+    }
+}
+
+void SampleBrowser::resized()
+{
+    const int h = getHeight() - 26 - 22;
+    placeList.setBounds (0, 26, 200, h);
+    fileList.setBounds (208, 26, getWidth() - 208, h);
+}
+
+void SampleBrowser::paint (juce::Graphics& g)
+{
+    const auto& c = pal();
+    static const char* bn[] = { "UP", "ADD PLACE", "", "CLOSE" };
+    for (int b = 0; b < bCount; ++b)
+    {
+        const auto r = btn (b);
+        const bool lit = b == bAuto && autoPlay;
+        if (lit) { g.setColour (c.mid); g.fillRect (r); g.setColour (c.bg); }
+        else { g.setColour (c.dim); g.drawRect (r, 1); g.setColour (c.mid); }
+        g.setFont (mono (12.5f, true));
+        g.drawText (b == bAuto ? juce::String (autoPlay ? "AUTO PLAY: ON" : "AUTO PLAY: OFF") : juce::String (bn[b]), r, juce::Justification::centred);
+    }
+    g.setColour (c.bright); g.setFont (mono (13.0f));
+    g.drawText (dir.getFullPathName(), 52, 0, getWidth() - 52 - 344, 20, juce::Justification::centredLeft);
+    const int pad = ctx.pad, layer = SamplePanel::targetLayer (ctx, pad);
+    g.setColour (c.mid); g.setFont (mono (12.5f));
+    g.drawText ("TO PAD " + juce::String (pad + 1) + " LAYER " + juce::String (layer + 1) + "   " + juce::String (entries.size() - numDirs) + " samples",
+                0, getHeight() - 18, 320, 16, juce::Justification::left);
+    g.setColour (c.dim);
+    g.drawText (juce::String::fromUTF8 ("click / arrows = load + play   enter / double-click = open folder   backspace = up   right-click place = remove"),
+                320, getHeight() - 18, getWidth() - 320, 16, juce::Justification::right);
+}
+
+void SampleBrowser::refreshPlaces()
+{
+    places.clear();
+    auto add = [&] (const juce::String& n, const juce::File& f) { if (f.isDirectory()) places.push_back ({ n, f }); };
+    using F = juce::File;
+    add ("HOME", F::getSpecialLocation (F::userHomeDirectory));
+    add ("DESKTOP", F::getSpecialLocation (F::userDesktopDirectory));
+    add ("DOCUMENTS", F::getSpecialLocation (F::userDocumentsDirectory));
+    add ("DOWNLOADS", F::getSpecialLocation (F::userHomeDirectory).getChildFile ("Downloads"));
+    add ("MUSIC", F::getSpecialLocation (F::userMusicDirectory));
+    add ("PUM OUTPUT", ctx.proc.outputFolder());
+    juce::Array<F> roots; F::findFileSystemRoots (roots);
+    for (auto& r : roots) add (r.getFullPathName(), r);
+    numFixedPlaces = (int) places.size();
+    if (auto* st = ctx.proc.settings.getUserSettings())
+        for (auto& p : juce::StringArray::fromTokens (st->getValue ("browserPlaces"), "|", ""))
+            if (p.isNotEmpty()) places.push_back ({ "* " + F (p).getFileName(), F (p) });
+    placeList.updateContent(); placeList.repaint();
+}
+
+void SampleBrowser::open()
+{
+    const juce::File cur (juce::String (ctx.proc.sampleBank.path ((int) std::lround (ctx.get (iSmId)))));
+    juce::File d;
+    if (cur.existsAsFile()) d = cur.getParentDirectory();
+    else if (auto* st = ctx.proc.settings.getUserSettings()) d = juce::File (st->getValue ("browserDir"));
+    if (! d.isDirectory()) d = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+    current = cur;
+    setDir (d, cur);
+    fileList.grabKeyboardFocus();
+}
+
+void SampleBrowser::setDir (const juce::File& d, const juce::File& select)
+{
+    if (! d.isDirectory()) return;
+    dir = d;
+    entries.clear();
+    juce::Array<juce::File> dirs;
+    for (const auto& e : juce::RangedDirectoryIterator (d, false, "*", juce::File::findDirectories))
+        if (! e.isHidden()) dirs.add (e.getFile());
+    struct Cmp { static int compareElements (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()); } } cmp;
+    dirs.sort (cmp);
+    numDirs = dirs.size();
+    entries.addArray (dirs);
+    entries.addArray (SamplePanel::audioFilesIn (d));
+    ctx.proc.setSetting ("browserDir", d.getFullPathName());
+    fileList.updateContent();
+    const int i = entries.indexOf (select);
+    if (i >= 0) { fileList.selectRow (i, false, true); fileList.scrollToEnsureRowIsOnscreen (i); }
+    else { fileList.deselectAllRows(); fileList.scrollToEnsureRowIsOnscreen (0); }
+    placeList.repaint();
+    repaint();
+}
+
+void SampleBrowser::pickFile (int row)
+{
+    if (row < numDirs || ! juce::isPositiveAndBelow (row, entries.size())) return;
+    const auto f = entries[row];
+    if (f == current) return;   // sama tiedosto (esim. avattaessa valittuna)
+    const int pad = ctx.pad, layer = SamplePanel::targetLayer (ctx, pad);
+    const bool wasSample = (int) ctx.proc.kit.pad[(size_t) pad].layer[(size_t) layer].v[iGen].load() == gSample;
+    const auto err = wasSample ? ctx.proc.loadSampleKeep (pad, layer, f) : ctx.proc.loadSample (pad, layer, f);
+    current = f;
+    ctx.layer = layer;
+    if (ctx.status) ctx.status (err.isNotEmpty() ? err : juce::String (row - numDirs + 1) + "/" + juce::String (entries.size() - numDirs) + "  " + f.getFileName());
+    if (autoPlay) ctx.proc.hitFromUi (pad, 0.9f);
+    if (ctx.dataChanged) ctx.dataChanged();
+    fileList.repaintRow (row);
+    if (loaded) loaded();
+}
+
+void SampleBrowser::openRow (int row)
+{
+    if (! juce::isPositiveAndBelow (row, entries.size())) return;
+    if (row < numDirs) { setDir (entries[row]); return; }
+    if (autoPlay) ctx.proc.hitFromUi (ctx.pad, 0.9f);   // enter tiedoston kohdalla: soita uudelleen
+}
+
+void SampleBrowser::pickPlace (int row)
+{
+    if (row >= 0 && row < (int) places.size()) { setDir (places[(size_t) row].second); fileList.grabKeyboardFocus(); }
+}
+
+void SampleBrowser::placeMenu (int row)
+{
+    if (row < numFixedPlaces || row >= (int) places.size()) return;
+    juce::PopupMenu m; m.addItem (1, "Remove place");
+    juce::Component::SafePointer<SampleBrowser> sp (this);
+    const auto f = places[(size_t) row].second;
+    m.showMenuAsync (juce::PopupMenu::Options(), [sp, f] (int r)
+    {
+        if (sp == nullptr || r != 1) return;
+        auto* st = sp->ctx.proc.settings.getUserSettings();
+        if (! st) return;
+        auto list = juce::StringArray::fromTokens (st->getValue ("browserPlaces"), "|", "");
+        list.removeString (f.getFullPathName());
+        sp->ctx.proc.setSetting ("browserPlaces", list.joinIntoString ("|"));
+        sp->refreshPlaces();
+    });
+}
+
+void SampleBrowser::mouseDown (const juce::MouseEvent& e)
+{
+    const auto p = e.getPosition();
+    if (btn (bUp).contains (p)) { if (dir.getParentDirectory() != dir) setDir (dir.getParentDirectory(), dir); fileList.grabKeyboardFocus(); return; }
+    if (btn (bAuto).contains (p)) { autoPlay = ! autoPlay; repaint(); return; }
+    if (btn (bClose).contains (p)) { if (closed) closed(); return; }
+    if (btn (bAdd).contains (p))
+    {
+        auto* st = ctx.proc.settings.getUserSettings();
+        if (! st) return;
+        auto list = juce::StringArray::fromTokens (st->getValue ("browserPlaces"), "|", "");
+        list.removeEmptyStrings();
+        list.addIfNotAlreadyThere (dir.getFullPathName());
+        ctx.proc.setSetting ("browserPlaces", list.joinIntoString ("|"));
+        refreshPlaces();
+        if (ctx.status) ctx.status ("PLACE ADDED: " + dir.getFileName());
+    }
+}
+
+bool SampleBrowser::keyPressed (const juce::KeyPress& k)
+{
+    if (k == juce::KeyPress::backspaceKey || k == juce::KeyPress::leftKey) { if (dir.getParentDirectory() != dir) setDir (dir.getParentDirectory(), dir); return true; }
+    if (k == juce::KeyPress::rightKey) { openRow (fileList.getSelectedRow()); return true; }
+    if (k == juce::KeyPress::escapeKey) { if (closed) closed(); return true; }
+    return false;
 }
 } // namespace ui

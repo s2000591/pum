@@ -261,7 +261,7 @@ void LayerList::mouseDown (const juce::MouseEvent& e)
     repaint();
     if (! e.mods.isPopupMenu()) return;
     juce::PopupMenu m;
-    m.addItem (1, "Init clap"); m.addItem (6, "Init cymbal"); m.addItem (7, "Init kick"); m.addItem (8, "Init snare"); m.addItem (9, "Init sample"); m.addItem (2, "Copy layer"); m.addItem (3, "Paste layer", hasClip); m.addItem (4, "Clear (off)"); m.addItem (5, "Mute / unmute");
+    m.addItem (1, "Init clap"); m.addItem (6, "Init cymbal"); m.addItem (7, "Init kick"); m.addItem (8, "Init snare"); m.addItem (9, "Init sample"); m.addItem (10, "Init perc"); m.addItem (2, "Copy layer"); m.addItem (3, "Paste layer", hasClip); m.addItem (4, "Clear (off)"); m.addItem (5, "Mute / unmute");
     juce::Component::SafePointer<LayerList> sp (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [sp, l] (int r)
     {
@@ -273,6 +273,7 @@ void LayerList::mouseDown (const juce::MouseEvent& e)
         else if (r == 7) writeLayer (ld, defaultLayer (gKick));
         else if (r == 8) writeLayer (ld, defaultLayer (gSnare));
         else if (r == 9) writeLayer (ld, defaultLayer (gSample));
+        else if (r == 10) writeLayer (ld, defaultLayer (gPerc));
         else if (r == 2) { readLayer (ld, sp->clip); sp->hasClip = true; }
         else if (r == 3 && sp->hasClip) writeLayer (ld, sp->clip);
         else if (r == 4) writeLayer (ld, emptyLayer());
@@ -410,7 +411,7 @@ void HitView::paint (juce::Graphics& g)
         g.drawText (i == 0 ? (cym ? "ATTACK" : "BURSTS") : "FULL", zr, juce::Justification::centred);
     }
     g.setColour (c.dim); g.setFont (mono (11.5f));
-    g.drawText (gnow == gHat ? "909 ROM cymbal" : gnow == gSample ? juce::String ("sample") : gnow == gSnare ? juce::String ("snare") : gnow == gKick ? juce::String ("kick ") + kickModelNames()[juce::jlimit (0, 7, (int) ctx.get (iKModel))] : "drag bars: time / level", getWidth() - 330, 3, 180, 16, juce::Justification::right);
+    g.drawText (gnow == gHat ? "909 ROM cymbal" : gnow == gPerc ? juce::String ("perc ") + percModelNames()[juce::jlimit (0, kdrum::Perc::mCount - 1, (int) ctx.get (iPcModel))] : gnow == gSample ? juce::String ("sample") : gnow == gSnare ? juce::String ("snare") : gnow == gKick ? juce::String ("kick ") + kickModelNames()[juce::jlimit (0, 7, (int) ctx.get (iKModel))] : "drag bars: time / level", getWidth() - 330, 3, 180, 16, juce::Justification::right);
 
     // aaltomuoto (min/max pikselisarakkeittain)
     if (len > 1)
@@ -555,6 +556,8 @@ void EnvEditor::paint (juce::Graphics& g)
     if ((int) ctx.get (iGen) == gHat) { paintCymbal (g); return; }
     if ((int) ctx.get (iGen) == gKick) { paintKick (g); return; }
     if ((int) ctx.get (iGen) == gSnare) { paintSnare (g); return; }
+    if ((int) ctx.get (iGen) == gPerc) { paintPerc (g); return; }
+    if ((int) ctx.get (iGen) == gSample) return;
     static const char* names[] = { "BURST", "TAIL", "FILTER" };
     for (int i = 0; i < 3; ++i)
     {
@@ -634,6 +637,64 @@ void EnvEditor::paintCymbal (juce::Graphics& g)
     g.drawText ("dB scale, 0 .. -60 dB   (AMP: DECAY, DECAY SHAPE; CORE: ROM LEN)", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
 }
 
+// oheisrumpu: moodit taajuusakselilla (korkeus = taso, kirkkaus = soiton pituus), sävel ja nuotti
+void EnvEditor::paintPerc (juce::Graphics& g)
+{
+    const auto& c = pal();
+    const auto p = percParams (ctx.snap(), 1.0f);
+    const auto& D = kdrum::Perc::def (p.model);
+    g.setColour (c.mid); g.setFont (mono (13.0f, true));
+    g.drawText (juce::String ("MODES  ") + kdrum::Perc::modelName (p.model), 8, 3, 200, 18, juce::Justification::left);
+    {
+        const double m = 69.0 + 12.0 * std::log2 (std::max (1.0, p.tune) / 440.0);
+        const int n = (int) std::lround (m);
+        static const char* nm[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        g.setColour (c.bright); g.setFont (mono (13.0f));
+        g.drawText (juce::String (nm[((n % 12) + 12) % 12]) + juce::String (n / 12 - 1) + "  " + juce::String (p.tune, 1) + " Hz   " + juce::String (juce::roundToInt (p.decayMs)) + " ms",
+                    150, 3, getWidth() - 156, 18, juce::Justification::right);
+    }
+    const auto r = plot();
+    g.setColour (c.dim.withAlpha (0.35f));
+    auto xf = [&] (double f) { return r.getX() + r.getWidth() * (float) juce::jlimit (0.0, 1.0, std::log2 (f / 40.0) / std::log2 (20000.0 / 40.0)); };
+    g.setFont (mono (11.0f));
+    for (double f : { 100.0, 1000.0, 10000.0 }) { g.drawVerticalLine ((int) xf (f), r.getY(), r.getBottom()); g.drawText (f >= 1000 ? juce::String ((int) (f / 1000)) + "k" : juce::String ((int) f), (int) xf (f) + 2, (int) r.getBottom() - 12, 40, 12, juce::Justification::left); }
+    g.setColour (c.dim); g.drawRect (r, 1.0f);
+    auto bar = [&] (double f, double a, double decRel)
+    {
+        if (f > 20000.0) return;
+        const float x = xf (f), h = r.getHeight() * (float) juce::jlimit (0.03, 1.0, a);
+        g.setColour (c.mid.interpolatedWith (c.bright, (float) juce::jlimit (0.0, 1.0, decRel)));
+        g.fillRect (juce::Rectangle<float> (x - 1.5f, r.getBottom() - h, 3.0f, h));
+    };
+    if (p.model == kdrum::Perc::mCowbell)
+        for (double base : { p.tune, p.tune * 800.0 / 540.0 })
+            for (int h = 1; h <= 15; h += 2) { const double bpf = p.tune * 2640.0 / 540.0, f = base * h; bar (f, 1.0 / (1.0 + std::pow ((f / bpf - bpf / f) * 1.6, 2.0)) / h * 2.5, 0.6); }
+    else if (p.model == kdrum::Perc::mShaker)
+    {
+        g.setColour (c.mid.withAlpha (0.5f));
+        g.fillRect (juce::Rectangle<float> (xf (p.tune / 1.4), r.getY() + r.getHeight() * 0.4f, xf (p.tune * 1.4) - xf (p.tune / 1.4), r.getHeight() * 0.6f));
+    }
+    else
+    {
+        double mx = 0;
+        for (int k = 0; k < D.n; ++k) mx = std::max (mx, D.a[k] * std::pow (1.0 + (D.r[k] - 1.0) * (1.0 + p.spread), p.tone * 1.5));
+        for (int k = 0; k < D.n; ++k)
+        {
+            const double rr = 1.0 + (D.r[k] - 1.0) * (1.0 + p.spread);
+            double a = D.a[k] * std::pow (rr, p.tone * 1.5) * (k > 0 ? 0.3 + 1.4 * p.strike : 1.0 - 0.4 * p.strike);
+            a /= std::sqrt (1.0 + std::pow (p.tune * rr / (150.0 * std::exp2 (p.hard * 7.5)), 4.0));
+            bar (p.tune * rr, a / std::max (1e-6, mx), D.d[k] * std::pow (rr, -p.damp * 1.5));
+        }
+    }
+    if (p.noise > 0.001 && p.model != kdrum::Perc::mShaker)
+    {
+        g.setColour (c.dim.withAlpha (0.6f));
+        g.fillRect (juce::Rectangle<float> (xf (p.noiseHz / 1.5), r.getBottom() - r.getHeight() * (float) p.noise * 0.5f, xf (p.noiseHz * 1.5) - xf (p.noiseHz / 1.5), r.getHeight() * (float) p.noise * 0.5f));
+    }
+    g.setColour (c.dim); g.setFont (mono (11.5f));
+    g.drawText ("40 Hz .. 20 kHz   height = level, bright = long ring" + (p.roll > 0 ? juce::String ("   roll ") + juce::String (p.roll + 1) + " x " + juce::String (juce::roundToInt (p.rollMs)) + " ms" : juce::String()),
+                6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
+}
 // virveli: rungon ja maton verhot (dB) samassa kuvassa
 void EnvEditor::paintSnare (juce::Graphics& g)
 {
@@ -977,7 +1038,12 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     // SAMPLER-MODUULI
     samplePanel = std::make_unique<ui::SamplePanel> (ctx);
     samplePanel->loaded = [this] { refreshAll(); };
+    samplePanel->browse = [this] { showMode (mode == 5 ? 0 : 5); };
     addChildComponent (*samplePanel);
+    browser = std::make_unique<ui::SampleBrowser> (ctx);
+    browser->loaded = [this] { refreshAll(); };
+    browser->closed = [this] { showMode (0); };
+    addChildComponent (*browser);
     // LOGIC-MODUULI
     logicView = std::make_unique<ui::LogicView> (proc);
     logicView->status = ctx.status;
@@ -1009,6 +1075,7 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
         juce::String::fromUTF8 ("F3 VAR x8   kahdeksan pientä muunnelmaa suoraan WAVeiksi"),
         juce::String::fromUTF8 ("F5 SEQ      sekvensseri: klikkaus = isku, oikea klikkaus / shift = aksentti; F9 = play"),
         juce::String::fromUTF8 ("            LOGIC-välilehti: rytmit Boolen logiikalla (jakajat, AND / XOR -matriisi, laskuri); EXAMPLES"),
+        juce::String::fromUTF8 ("SAMPLE      pudota tiedosto padille; Ctrl+B = selain (nuolet selaavat ja soittavat); [ ] = kansion edellinen / seuraava"),
         juce::String::fromUTF8 ("F6/F7       kopioi / liitä koko padi"),
         juce::String::fromUTF8 ("F8 INIT     lähtöpisteet genreittäin (74): classic, acoustic, 80s, chip, techno, house, goa/psy, trap, experimental, cymbal, kick"),
         juce::String::fromUTF8 ("F10 SAVE    tallentaa juuri kuullun iskun: <kansio>/<kategoria><nnn>.wav, ei dialogeja"),
@@ -1052,6 +1119,14 @@ void PumEditor::setLayerValue (int idx, float v)
         for (int i = 0; i < kLayerFloats; ++i) if (isKickIdx (i)) ctx.at (i).store (s[(size_t) i]);
         ctx.dataChanged();
     }
+    if (idx == iPcModel || (idx == iGen && (int) v == gPerc && ! percParamsValid (ctx.snap())))
+    {
+        // mallin vaihto lataa sen oletukset
+        auto s = ctx.snap();
+        percModelDefaults (s, juce::jlimit (0, kdrum::Perc::mCount - 1, juce::roundToInt (idx == iPcModel ? v : s[iPcModel])));
+        for (int i = iPcFirst; i <= iPcLast; ++i) ctx.at (i).store (s[(size_t) i]);
+        ctx.dataChanged();
+    }
     if (idx == iGen && (int) v == gSample && ! sampleParamsValid (ctx.snap()))   // SAMPLER-MODUULI
     {
         auto s = ctx.snap();
@@ -1068,8 +1143,8 @@ void PumEditor::setLayerValue (int idx, float v)
         ctx.dataChanged();
     }
     if (idx == iGen || idx == iLevel || idx == iMute) layers.repaint();
-    if (viewGen() != before || idx == iHatType || idx == iKModel) { refreshAll(); envEd.repaint(); }
-    if (viewGen() == gKick || viewGen() == gSnare) envEd.repaint();
+    if (viewGen() != before || idx == iHatType || idx == iKModel || idx == iPcModel) { refreshAll(); envEd.repaint(); }
+    if (viewGen() == gKick || viewGen() == gSnare || viewGen() == gPerc) envEd.repaint();
     updateGenPanels();
 }
 
@@ -1084,13 +1159,15 @@ void PumEditor::buildRows()
     static const std::vector<std::vector<juce::String>> kickCols = {
         { "LAYER", "KICK" }, { "PITCH", "MODEL" }, { "AMP" }, { "CLICK", "KNOCK", "SUB" }, { "DRIVE", "OUT", "RUMBLE" } };
     const int x0 = 264, y0 = 314, colW = 186, gap = 8, rowH = 19, hdrH = 22;
+    static const std::vector<std::vector<juce::String>> percCols = {
+        { "LAYER", "PERC" }, { "STRIKE", "ROLL" }, { "NOISE" }, { "OUT" } };
     static const std::vector<std::vector<juce::String>> sampleCols = {   // SAMPLER-MODUULI
         { "LAYER", "SAMPLE" }, { "PITCH", "AMP" }, { "SPLIT" }, { "FILTER" }, { "DRIVE", "LO-FI" } };
     static const std::vector<std::vector<juce::String>> snareCols = {
         { "LAYER", "SNARE" }, { "BODY", "BURSTS", "ROM" }, { "WIRES" }, { "OUT" } };
-    for (int gview : { gClap, gHat, gKick, gSnare, gSample })
+    for (int gview : { gClap, gHat, gKick, gSnare, gSample, gPerc })
     {
-    const auto& cols = gview == gHat ? hatCols : gview == gKick ? kickCols : gview == gSnare ? snareCols : gview == gSample ? sampleCols : clapCols;
+    const auto& cols = gview == gHat ? hatCols : gview == gKick ? kickCols : gview == gSnare ? snareCols : gview == gSample ? sampleCols : gview == gPerc ? percCols : clapCols;
     for (int ci = 0; ci < (int) cols.size(); ++ci)
     {
         int y = y0;
@@ -1181,6 +1258,7 @@ void PumEditor::resized()
     paramArea = { 264, 312, 964, 450 };
     seq.setBounds (paramArea.withTrimmedTop (22));
     logicView->setBounds (paramArea.withTrimmedTop (22));   // LOGIC-MODUULI
+    if (browser) browser->setBounds (paramArea.withTrimmedTop (22));   // SAMPLER-MODUULI
     seqTabs->setBounds (paramArea.getX() + 612, paramArea.getY(), 128, 18);
     help.setBounds (paramArea);
     setup.setBounds (paramArea);
@@ -1233,6 +1311,7 @@ void PumEditor::paint (juce::Graphics& g)
             g.setColour (c.dim.withAlpha (0.6f));
             g.drawHorizontalLine (s.second.getBottom(), (float) s.second.getX() + 80, (float) s.second.getRight());
         }
+    if (mode == 5) ui::header (g, { paramArea.getX(), paramArea.getY(), 300, 18 }, "SAMPLE BROWSER");   // SAMPLER-MODUULI
     if (mode == 1 || mode == 4)
     {
         ui::header (g, { paramArea.getX(), paramArea.getY(), 140, 18 }, "SEQUENCER");
@@ -1250,6 +1329,8 @@ void PumEditor::showMode (int m)
     // LOGIC-MODUULI
     if (m == 1 || m == 4) seqPage = m;
     logicView->setVisible (m == 4);
+    browser->setVisible (m == 5);   // SAMPLER-MODUULI
+    if (m == 5) browser->open();
     seqTabs->setVisible (m == 1 || m == 4);
     seqTabs->page = m == 4 ? 1 : 0; seqTabs->repaint();
     help.setVisible (m == 2);
@@ -1279,7 +1360,7 @@ void PumEditor::randomize()
     juce::Random rnd;
     for (const auto& d : descs())
     {
-        if (d.idx < iNoiseA || ctx.locks[(size_t) d.idx] || ! descForGen (d.idx, viewGen()) || d.idx == iHatType || d.idx == iKModel || d.idx == iKDecayUnit || d.idx == iSmListen) continue;
+        if (d.idx < iNoiseA || ctx.locks[(size_t) d.idx] || ! descForGen (d.idx, viewGen()) || d.idx == iHatType || d.idx == iKModel || d.idx == iKDecayUnit || d.idx == iSmListen || d.idx == iPcModel) continue;
         if (d.unit == uChoice)
         {
             if (rnd.nextFloat() < 0.3f) ctx.at (d.idx).store ((float) rnd.nextInt (d.nChoices));
@@ -1383,6 +1464,9 @@ bool PumEditor::keyPressed (const juce::KeyPress& k)
     for (int i = 1; i <= 11; ++i)
         if (k.getKeyCode() == juce::KeyPress::F1Key + (i - 1)) { fkey (i); return true; }
     if (k == juce::KeyPress::spaceKey) { proc.hitFromUi (ctx.pad, 1.0f); return true; }
+    // SAMPLER-MODUULI: Ctrl+B = selain, [ ja ] = saman kansion edellinen / seuraava sample
+    if (k == juce::KeyPress ('b', juce::ModifierKeys::commandModifier, 0)) { showMode (mode == 5 ? 0 : 5); return true; }
+    if ((k.getTextCharacter() == '[' || k.getTextCharacter() == ']') && (int) ctx.get (iGen) == gSample) { samplePanel->stepFile (k.getTextCharacter() == ']' ? 1 : -1); return true; }
     return false;
 }
 
@@ -1424,6 +1508,7 @@ void PumEditor::updateGenPanels()
     samplePanel->setVisible (smp);
     envEd.setVisible (! smp);
     if (smp) samplePanel->repaint();
+    if (browser && browser->isVisible()) browser->repaint();
 }
 bool PumEditor::isInterestedInFileDrag (const juce::StringArray& files)
 {

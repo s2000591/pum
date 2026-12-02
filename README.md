@@ -139,6 +139,26 @@ ajoitus, ja kummankin voi kuunnella erikseen. Lisäksi sävel ja sävelverho, AH
 Samplet ja synteesi toimivat samassa padissa eri kerroksissa. Tarkemmin ja moduulin rajat:
 [docs/SAMPLERI.md](docs/SAMPLERI.md) (Toteutettu).
 
+**Selain** (samplepaneelin BROWSE tai Ctrl+B): paikat (koti, työpöytä, dokumentit, lataukset, musiikki, Pumin
+tallennuskansio, levyt ja omat suosikit ADD PLACE -napilla), kansiot ja äänitiedostot luonnollisessa järjestyksessä.
+Tiedoston valinta lataa sen padiin ja soittaa padin koko kerrosketjun läpi (AUTO PLAY), joten nuolinäppäimillä voi
+käydä kansion läpi kuunnellen. Enter tai tuplaklikkaus avaa kansion, Backspace tai vasen nuoli menee ylös. Selain
+lataa nykyisen padin valittuun SAMPLE-kerrokseen (tai ensimmäiseen tyhjään) ja säilyttää kerroksen säätimet.
+**< >** samplepaneelissa (pikanäppäimet [ ja ]) vaihtavat saman kansion edelliseen tai seuraavaan samplea.
+
+![Selain](samples/selain.png)
+
+## Oheisrummut (PERC)
+
+![Oheisrummut](samples/oheisrummut.png)
+
+Kuudes generaattori: perkussiot modaalisynteesillä (kirjaston `kdrum::Perc`). Isku herättää vaimenevat moodit
+mallin mukaan, lisäksi kohinapurske ja sävelverho. Mallit: **KLOP** (puupalikka), **KLIP** (klaavit), **KLUP**
+(vesipisara, sävel nousee), **KLONK** (peltipurkki), TOM, CONGA, BONGO, TABLA, COWBELL (808), BELL (agogo),
+MARIMBA, TRIANGLE ja SHAKER. Säätimet: sävel, decay, sävy, hajonta (materiaali), vaimennus, kapulan kovuus,
+lyöntikohta, sävelverho, kohina, **ROLL** (2-5 iskua: klop-klop-klop), **LIFE** (käsin soitettu vaihtelu), leveys,
+särö ja suotimet. Oikean yläkulman kuva näyttää mallin moodit. 21 lähtöpistettä PERC-valikossa.
+
 ## Logiikkasekvensseri (LOGIC)
 
 ![Logiikkasekvensseri](samples/logiikka.png)
@@ -173,6 +193,7 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 - **HAT**: [909 OPEN SHORT](samples/77_909_open_short.mp3) · [909 HALF OPEN](samples/78_909_half_open.mp3) · [909 TIGHT](samples/79_909_tight.mp3) · [909 OPEN LOW](samples/80_909_open_low.mp3) · [909 CLOSED LOW](samples/81_909_closed_low.mp3) · [909 CLOSED HIGH](samples/82_909_closed_high.mp3) · [808-ISH CLOSED](samples/83_808-ish_closed.mp3) · [808-ISH OPEN](samples/84_808-ish_open.mp3) · [NOISE HAT](samples/85_noise_hat.mp3) · [12-BIT HAT](samples/86_12-bit_hat.mp3) · [PSY HAT](samples/87_psy_hat.mp3) · [GOA OPEN](samples/88_goa_open.mp3) · [MINIMAL TICK](samples/89_minimal_tick.mp3) · [HOUSE OPEN](samples/90_house_open.mp3) · [SIZZLE](samples/91_sizzle.mp3) · [SHAKER HAT](samples/92_shaker_hat.mp3) · [CRUNCH HAT](samples/93_crunch_hat.mp3) · [BELL TICK](samples/94_bell_tick.mp3) · [SQUARE METAL](samples/95_square_metal.mp3) · [SAW FIZZ](samples/96_saw_fizz.mp3) · [GRIT OPEN](samples/97_grit_open.mp3)
 - **SNARE**: [SNARE](samples/98_snare.mp3) · [TIGHT SNARE](samples/99_tight_snare.mp3) · [FAT SNARE](samples/100_fat_snare.mp3) · [PICCOLO](samples/101_piccolo.mp3) · [808-ISH SNARE](samples/102_808-ish_snare.mp3) · [RATTLE SNARE](samples/103_rattle_snare.mp3) · [BUZZ SNARE](samples/104_buzz_snare.mp3) · [GHOST SNARE](samples/105_ghost_snare.mp3) · [ROM SNARE 8](samples/106_rom_snare_8.mp3) · [ROM SNARE 12](samples/107_rom_snare_12.mp3) · [CRUSHED SNARE](samples/108_crushed_snare.mp3) · [CLAP SNARE](samples/109_clap_snare.mp3) · [RIMSHOT](samples/110_rimshot.mp3) · [SIDE STICK](samples/111_side_stick.mp3) · [EDGE SNARE](samples/112_edge_snare.mp3) · [NOTE SNARE](samples/113_note_snare.mp3)
 - **NEW CLAPS**: [METAL CLAP](samples/114_metal_clap.mp3) · [METAL CLAP LOW](samples/115_metal_clap_low.mp3) · [CHORD CLAP](samples/116_chord_clap.mp3) · [BELL CLAP](samples/117_bell_clap.mp3) · [BOUNCE CLAP](samples/118_bounce_clap.mp3) · [CROWD BY VELOCITY](samples/119_crowd_by_velocity.mp3)
+- **PERC**: [KLOP](samples/120_klop.mp3) · [KLOP LOW](samples/121_klop_low.mp3) · [KLOP ROLL](samples/122_klop_roll.mp3) · [KLIP](samples/123_klip.mp3) · [KLUP](samples/124_klup.mp3) · [WATER DROPS](samples/125_water_drops.mp3) · [KLONK](samples/126_klonk.mp3) · [TOM LOW](samples/127_tom_low.mp3) · [TOM HIGH](samples/128_tom_high.mp3) · [CONGA](samples/129_conga.mp3) · [CONGA SLAP](samples/130_conga_slap.mp3) · [BONGO](samples/131_bongo.mp3) · [TABLA](samples/132_tabla.mp3) · [COWBELL](samples/133_cowbell.mp3) · [AGOGO BELL](samples/134_agogo_bell.mp3) · [MARIMBA](samples/135_marimba.mp3) · [LOG DRUM](samples/136_log_drum.mp3) · [TRIANGLE](samples/137_triangle.mp3) · [SHAKER](samples/138_shaker.mp3) · [PSY TICK](samples/139_psy_tick.mp3) · [ALIEN KLONK](samples/140_alien_klonk.mp3)
 - **KICK**: [909 KICK](samples/56_909_kick.mp3) · [909 LONG](samples/57_909_long.mp3) · [909 SHORT](samples/58_909_short.mp3) · [808 KICK](samples/59_808_kick.mp3) · [808 SHORT](samples/60_808_short.mp3) · [SINE KICK](samples/61_sine_kick.mp3) · [PSY KICK](samples/62_psy_kick.mp3) · [GOA KICK](samples/63_goa_kick.mp3) · [FULL-ON KICK](samples/64_full-on_kick.mp3) · [RUMBLE KICK](samples/65_rumble_kick.mp3) · [HARD TECHNO KICK](samples/66_hard_techno_kick.mp3) · [HARDSTYLE](samples/67_hardstyle.mp3) · [GABBER](samples/68_gabber.mp3) · [FM KICK](samples/69_fm_kick.mp3) · [ACOUSTIC KICK](samples/70_acoustic_kick.mp3) · [DEAD KICK](samples/71_dead_kick.mp3) · [NES KICK](samples/72_nes_kick.mp3) · [GB KICK](samples/73_gb_kick.mp3) · [EDM CLICK KICK](samples/74_edm_click_kick.mp3) · [PSY TIK](samples/75_psy_tik.mp3)
 - **EXPERIMENTAL**: [PHASER](samples/36_phaser.mp3) · [VOWEL](samples/37_vowel.mp3) · [METAL BELL](samples/38_metal_bell.mp3) · [RADIO](samples/39_radio.mp3) · [SERGE PING](samples/40_serge_ping.mp3) · [RUST](samples/41_rust.mp3)
 
@@ -182,6 +203,11 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
   **909 B (ROB ROY)**, kalibroitu Rob Royn 909-sarjan taputukseen: kapeampi ja tummempi (purskeet
   kaistanpäästetty ~1 kHz, neljäs purske venyy, häntä kapea ~950 Hz). Ero oikeaan: spektri 3,3 dB,
   verho 2,1 dB (10 ms) / 3,7 dB (1 ms).
+- **2.12.2026 (11), v0.8.0:** samplejen selain ja oheisrummut.
+  - **Selain** (Ctrl+B tai BROWSE): paikat ja suosikit, kansiot, valinta lataa ja soittaa (nuolet selaavat), säätimet
+    säilyvät. **< >** ja [ ] vaihtavat saman kansion seuraavaan tai edelliseen samplea. Vaihdettu sample vapautetaan
+    pankista, kun mikään kerros ei käytä sitä (selaus ei täytä 128 paikkaa).
+  - **PERC-generaattori** (kirjaston `kdrum::Perc`): 13 mallia ja 21 lähtöpistettä, kuva moodeista.
 - **2.12.2026 (10), v0.7.0:** sampleri (SAMPLE-generaattori, kirjaston `ksamp`): lataus ja pudotus padille,
   samplepaneeli, iskun ja rungon jako, sävel, verhot, suodin, särö, lo-fi, analyysi. Erillinen moduuli (merkitty
   `SAMPLER-MODUULI`). Kerroksen parametritaulukko kasvoi 384 → 448; vanhat kitit latautuvat ennallaan. Kitin tilaan

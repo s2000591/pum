@@ -659,10 +659,52 @@ private:
 };
 
 // ---------------------------------------------------------------------------
+// Oheisrummut: kdrum::Perc (modaalisynteesi) -> taso ja panorointi
+class PercVoice
+{
+public:
+    bool active = false;
+    int pad = 0, layer = 0, choke = 0;
+    uint32_t age = 0;
+
+    void prepare (double sampleRate) { fs = sampleRate; pc.prepare (fs); active = false; }
+    void start (const LayerSnap& s, int padIdx, int layerIdx, int chokeGroup, float padGainDb, float padPan, float vel, uint32_t hitSeed)
+    {
+        pad = padIdx; layer = layerIdx; choke = chokeGroup;
+        auto P = [&] (int i) { return s[(size_t) i]; };
+        const float g = kGain * std::pow (10.0f, (P (iLevel) + padGainDb) / 20.0f);
+        const float pan = std::clamp (P (iPan) + padPan, -1.0f, 1.0f);
+        gL = g * std::cos ((pan + 1.0f) * 0.25f * (float) kPi) * 1.41421f;
+        gR = g * std::sin ((pan + 1.0f) * 0.25f * (float) kPi) * 1.41421f;
+        wait = (int) (P (iDelay) * 0.001 * fs);
+        pc.trigger (percParams (s, std::clamp (vel, 0.0f, 1.0f)), hitSeed * 41u + (uint32_t) layerIdx);
+        active = pc.active();
+    }
+    void release() { pc.release(); }
+    void render (float* outL, float* outR, int n)
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            if (wait > 0) { --wait; continue; }
+            float l, r; pc.tick (l, r);
+            outL[i] += l * gL; outR[i] += r * gR;
+            if (! pc.active()) { active = false; return; }
+        }
+    }
+
+private:
+    static constexpr float kGain = 1.2f;
+    double fs = 48000;
+    kdrum::Perc pc;
+    float gL = 1, gR = 1;
+    int wait = 0;
+};
+
+// ---------------------------------------------------------------------------
 class Engine
 {
 public:
-    explicit Engine (int numVoices = 24, int numHats = 12, int numKicks = 8, int numSnares = 8, int numSamples = 16) : voices ((size_t) numVoices), hats ((size_t) numHats), kicks ((size_t) numKicks), snares ((size_t) numSnares), samples ((size_t) numSamples) {}
+    explicit Engine (int numVoices = 24, int numHats = 12, int numKicks = 8, int numSnares = 8, int numSamples = 16, int numPercs = 16) : voices ((size_t) numVoices), hats ((size_t) numHats), kicks ((size_t) numKicks), snares ((size_t) numSnares), samples ((size_t) numSamples), percs ((size_t) numPercs) {}
     void setSampleBank (const SampleBank* b) { sampleBank = b; }   // SAMPLER-MODUULI
     void setTempo (double b) { bpm = b; }
     // reaaliaikamoottori: valmiit ROMit viestisäikeeltä (offline-moottori rakentaa itse)
@@ -676,6 +718,7 @@ public:
         for (auto& k : kicks) k.prepare (fs);
         for (auto& sv : snares) sv.prepare (fs);
         for (auto& sm : samples) sm.prepare (fs);   // SAMPLER-MODUULI
+        for (auto& pv : percs) pv.prepare (fs);
         kdrum::ensureMetalNoise();   // 909 METAL -kohinan taulukko (kerran, ei äänisäikeessä)
         // transienttiseuraajien kertoimet näytetaajuudesta
         for (auto& v : voices)
@@ -695,6 +738,7 @@ public:
             for (auto& k : kicks) if (k.active && k.choke == choke && k.pad != pad) k.release();
             for (auto& sv : snares) if (sv.active && sv.choke == choke && sv.pad != pad) sv.release();
             for (auto& sm : samples) if (sm.active && sm.choke == choke && sm.pad != pad) sm.release();   // SAMPLER-MODUULI
+            for (auto& pv : percs) if (pv.active && pv.choke == choke && pv.pad != pad) pv.release();
         }
         for (int l = 0; l < kLayers; ++l)
         {
@@ -717,6 +761,20 @@ public:
                 auto& kv = freeKick();
                 kv.start (s, pad, l, choke, padGainDb, padPan, vel, hitSeed, bpm);
                 kv.age = ++counter;
+                continue;
+            }
+            if ((int) s[iGen] == gPerc)
+            {
+                if (! percParamsValid (s)) continue;
+                // sama pad+kerros soi enintään kahdesti päällekkäin (käsirummut saavat soida yli)
+                int same = 0; PercVoice* oldest = nullptr;
+                for (auto& pv : percs) if (pv.active && pv.pad == pad && pv.layer == l) { ++same; if (! oldest || pv.age < oldest->age) oldest = &pv; }
+                if (same >= 2 && oldest) oldest->release();
+                PercVoice* f = nullptr;
+                for (auto& pv : percs) if (! pv.active) { f = &pv; break; }
+                if (! f) { f = &percs[0]; for (auto& pv : percs) if (pv.age < f->age) f = &pv; }
+                f->start (s, pad, l, choke, padGainDb, padPan, vel, hitSeed);
+                f->age = ++counter;
                 continue;
             }
             if ((int) s[iGen] == gSample)   // SAMPLER-MODUULI
@@ -770,6 +828,7 @@ public:
         for (auto& k : kicks) if (k.active) k.render (L, R, n);
         for (auto& sv : snares) if (sv.active) sv.render (L, R, n);
         for (auto& sm : samples) if (sm.active) sm.render (L, R, n);   // SAMPLER-MODUULI
+        for (auto& pv : percs) if (pv.active) pv.render (L, R, n);
     }
     bool anyActive() const
     {
@@ -778,9 +837,10 @@ public:
         for (auto& k : kicks) if (k.active) return true;
         for (auto& sv : snares) if (sv.active) return true;
         for (auto& sm : samples) if (sm.active) return true;
+        for (auto& pv : percs) if (pv.active) return true;
         return false;
     }
-    void allOff() { for (auto& v : voices) v.active = false; for (auto& h : hats) h.active = false; for (auto& k : kicks) k.active = false; for (auto& sv : snares) sv.active = false; for (auto& sm : samples) sm.active = false; }
+    void allOff() { for (auto& v : voices) v.active = false; for (auto& h : hats) h.active = false; for (auto& k : kicks) k.active = false; for (auto& sv : snares) sv.active = false; for (auto& sm : samples) sm.active = false; for (auto& pv : percs) pv.active = false; }
 
 private:
     float coef (double sec) const { return 1.0f - (float) std::exp (-1.0 / (sec * fs)); }
@@ -803,6 +863,7 @@ private:
     std::vector<KickVoice> kicks;
     std::vector<SnareVoice> snares;
     std::vector<SampleVoice> samples;   // SAMPLER-MODUULI
+    std::vector<PercVoice> percs;
     const SampleBank* sampleBank = nullptr;
     double bpm = 120.0;
     KickVoice& freeKick()

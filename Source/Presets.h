@@ -612,6 +612,36 @@ inline Pads clapCrowdVel() // velocity = väkijoukon koko
     s[iClappers] = 8; s[iVelCrowd] = 1.0f; s[iTimeSpread] = 14; s[iToneSpread] = 5; s[iStereoSpread] = 0.8f; s[iLevelSpread] = 4; s[iRoomMix] = 0.2f; s[iRoomSize] = 0.6f;
     return one (s);
 }
+// --- Oheisrummut (kdrum::Perc)
+inline LayerSnap perc (int model, std::initializer_list<std::pair<int, float>> v = {})
+{
+    auto s = defaultLayer (gPerc);
+    percModelDefaults (s, model);
+    for (auto& x : v) s[(size_t) x.first] = x.second;
+    return s;
+}
+using PM = kdrum::Perc;
+inline Pads pcKlop() { return one (perc (PM::mKlop)); }
+inline Pads pcKlopLow() { return one (perc (PM::mKlop, { { iPcTune, 480 }, { iPcDecay, 140 }, { iPcHard, 0.45f } })); }
+inline Pads pcKlopRoll() { return one (perc (PM::mKlop, { { iPcRoll, 2 }, { iPcRollMs, 55 }, { iPcLife, 0.4f } })); }
+inline Pads pcKlip() { return one (perc (PM::mKlip)); }
+inline Pads pcKlup() { return one (perc (PM::mKlup)); }
+inline Pads pcDrops() { return one (perc (PM::mKlup, { { iPcTune, 520 }, { iPcPitch, -19 }, { iPcPitchT, 90 }, { iPcRoll, 1 }, { iPcRollMs, 70 }, { iPcLife, 0.8f }, { iPcWidth, 0.6f } })); }
+inline Pads pcKlonk() { return one (perc (PM::mKlonk)); }
+inline Pads pcTomLow() { return one (perc (PM::mTom, { { iPcTune, 85 }, { iPcDecay, 520 } })); }
+inline Pads pcTomHigh() { return one (perc (PM::mTom, { { iPcTune, 160 }, { iPcDecay, 330 } })); }
+inline Pads pcConga() { return one (perc (PM::mConga)); }
+inline Pads pcCongaSlap() { return one (perc (PM::mConga, { { iPcTune, 360 }, { iPcDecay, 120 }, { iPcHard, 1.0f }, { iPcStrike, 0.9f }, { iPcNoise, 0.4f }, { iPcNoiseHz, 4000 } })); }
+inline Pads pcBongo() { return one (perc (PM::mBongo)); }
+inline Pads pcTabla() { return one (perc (PM::mTabla)); }
+inline Pads pcCowbell() { return one (perc (PM::mCowbell)); }
+inline Pads pcBell() { return one (perc (PM::mBell)); }
+inline Pads pcMarimba() { return one (perc (PM::mMarimba)); }
+inline Pads pcLogDrum() { return one (perc (PM::mMarimba, { { iPcTune, 98 }, { iPcDecay, 900 }, { iPcHard, 0.3f }, { iPcPitch, 2 }, { iPcPitchT, 40 }, { iPcDrive, 0.25f } })); }
+inline Pads pcTriangle() { return one (perc (PM::mTriangle)); }
+inline Pads pcShaker() { return one (perc (PM::mShaker, { { iPcLife, 0.5f } })); }
+inline Pads pcPsyTick() { return one (perc (PM::mKlip, { { iPcTune, 3800 }, { iPcDecay, 18 }, { iPcSpread, 0.3f }, { iPcNoise, 0.3f }, { iPcNoiseHz, 9000 }, { iPcLife, 0.1f } })); }
+inline Pads pcAlienKlonk() { return one (perc (PM::mKlonk, { { iPcTune, 340 }, { iPcSpread, -0.45f }, { iPcPitch, 12 }, { iPcPitchT, 120 }, { iPcDecay, 260 }, { iPcDrive, 0.3f } })); }
 // --- Bassorummut (kdrum::Kick)
 inline LayerSnap kick (int model, std::initializer_list<std::pair<int, float>> v = {})
 {
@@ -735,6 +765,13 @@ inline const std::vector<Start>& starts()
         { "EDGE SNARE", "SNARE", snEdge, catSnare, 0 }, { "NOTE SNARE", "SNARE", snNote, catSnare, 0 },
         { "METAL CLAP", "NEW CLAPS", clapMetal }, { "METAL CLAP LOW", "NEW CLAPS", clapMetalLow }, { "CHORD CLAP", "NEW CLAPS", clapChord },
         { "BELL CLAP", "NEW CLAPS", clapBell }, { "BOUNCE CLAP", "NEW CLAPS", clapBounce }, { "CROWD BY VELOCITY", "NEW CLAPS", clapCrowdVel },
+        { "KLOP", "PERC", pcKlop, catPerc, 0 }, { "KLOP LOW", "PERC", pcKlopLow, catPerc, 0 }, { "KLOP ROLL", "PERC", pcKlopRoll, catPerc, 0 },
+        { "KLIP", "PERC", pcKlip, catPerc, 0 }, { "KLUP", "PERC", pcKlup, catPerc, 0 }, { "WATER DROPS", "PERC", pcDrops, catPerc, 0 },
+        { "KLONK", "PERC", pcKlonk, catPerc, 0 }, { "TOM LOW", "PERC", pcTomLow, catTom, 0 }, { "TOM HIGH", "PERC", pcTomHigh, catTom, 0 },
+        { "CONGA", "PERC", pcConga, catPerc, 0 }, { "CONGA SLAP", "PERC", pcCongaSlap, catPerc, 0 }, { "BONGO", "PERC", pcBongo, catPerc, 0 },
+        { "TABLA", "PERC", pcTabla, catPerc, 0 }, { "COWBELL", "PERC", pcCowbell, catPerc, 0 }, { "AGOGO BELL", "PERC", pcBell, catPerc, 0 },
+        { "MARIMBA", "PERC", pcMarimba, catPerc, 0 }, { "LOG DRUM", "PERC", pcLogDrum, catPerc, 0 }, { "TRIANGLE", "PERC", pcTriangle, catPerc, 0 },
+        { "SHAKER", "PERC", pcShaker, catPerc, 0 }, { "PSY TICK", "PERC", pcPsyTick, catPerc, 0 }, { "ALIEN KLONK", "PERC", pcAlienKlonk, catPerc, 0 },
     };
     return s;
 }
@@ -782,7 +819,7 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.7f, 8.1f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, -2.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f };
+    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.7f, 8.1f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, -2.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f, 0.2f, 0.0f, 0.2f, -1.5f, -2.6f, -2.0f, 1.2f, -0.3f, 0.2f, -1.1f, -0.1f, -1.3f, -1.3f, -0.0f, -1.0f, -2.0f, -4.7f, 1.1f, 1.1f, -2.0f, -2.4f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum
