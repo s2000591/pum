@@ -38,6 +38,29 @@ näytetaajuudellaan, soitetaan ilman jälkisuodinta (peilikuvat = "heleys"), sit
 
 ![Symbaali](samples/symbaali.png)
 
+### Miten 909-hatti syntyy
+
+Oikeassa 909:ssä hatti on lyhyt 6-bittinen äänite oikeasta pellistä, joka soitetaan muistipiiriltä. Malli rakentaa
+saman äänitteen laskemalla, ilman näytteitä:
+
+1. **Tausta.** Tuhat siniääntä eri taajuuksilla soi yhtä aikaa. Jokainen huojuu hieman sekä vireessä että
+   voimakkuudessa, joten summa kuulostaa metalliselta sihinältä eikä soinnulta.
+2. **Hatin "sävel".** Päälle tulee 64 voimakkaampaa siniääntä, joiden taajuudet ja voimakkuudet on mitattu oikeasta
+   909:stä. Niistä hatin tunnistaa 909:ksi.
+3. **Vaimeneminen kaistoittain.** Jokainen taajuusalue häipyy omaa mitattua tahtiaan: matala keskialue on iskussa
+   vahva ja katoaa nopeasti, diskantti soi tasaisesti loppuun.
+4. **Isku.** Alku noudattaa mitattua muotoa: kevyt kosketus, napsahdus, lyhyt notkahdus, ja täysi ääni noin
+   3 millisekunnin kohdalla. Diskantti on ensimmäiset 40 ms hieman koholla.
+5. **Äänite muistiin.** Tulos pakataan karkeaksi 6-bittiseksi äänitteeksi noin 31 kHz:n näytetaajuudella. Tästä
+   tulee 909:n rakeisuus.
+6. **Soitto.** Äänite soitetaan porrastettuna ilman pehmentävää suodinta, jolloin ylimpiin taajuuksiin syntyy
+   909:lle ominainen heleä "peilikuva". Vasta tämän jälkeen ääni vaimennetaan, joten rakeisuus hiljenee äänen
+   mukana eikä jää suhisemaan häntään.
+
+Vaiheet 1–5 lasketaan kerran, kun säädintä käännetään. Jokainen isku soittaa saman äänitteen, aivan kuten oikeassa
+koneessa. Tekninen kuvaus, mittaukset ja säätömuistiinpanot: `lib/kirjasto/docs/avoin-hatti-909.md`. Kuvaus koskee avointa hattia; suljettu hatti, crash ja ride käyttävät vielä yksinkertaisempaa versiota samasta ketjusta.
+
+
 - **CYMBAL**: TYPE (909 CLOSED / OPEN / CRASH / RIDE; vaihto lataa tyypin 909-arvot), TUNE (909:n tapaan
   ROMin soittonopeus; tooltipissä nupin asennot puolisävelinä), TONE, TILT, SEED
 - **CORE**: METAL (osasävelet vs. kohina), MODES, BELL, DARKEN, CORE DECAY, ROM LEN, ROM RATE, BITS
