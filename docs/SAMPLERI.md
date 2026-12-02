@@ -9,6 +9,20 @@ Tavoite: Pum korvaa ADSR Drum Machinen (ja TAL-Drumin) omassa käytössä. Täss
 - Kitit rakennetaan itse sampleista. Valmiita kittejä ei käytetä.
 - Sekvensseri vain, jos siinä on ominaisuuksia, joita DAW ei tarjoa. Nykyinen sekvensseri on testausta varten.
 
+## Painotukset (käyttäjä, 2.12.2026)
+
+ADSR Drum Machinessa on ollut juuri oikeaa: **iskun ja rungon jako**, **hienosäätö yleensä**, **efektit** padin
+vieressä, eikä se ole **paisunut kuten Battery**.
+
+Periaatteet, jotka seuraavat tästä:
+- **Yksi näkymä padille**: sample, jako, verhot ja ketju samassa ruudussa. Ei sisäkkäisiä ikkunoita eikä
+  välilehtiviidakkoa.
+- **Kiinteä, järkevä ketju oletuksena** (lo-fi → suodin → särö → EQ → kompressori → clipperi), moduulit päälle ja
+  pois yhdellä napilla. Järjestyksen vaihto on lisäominaisuus, ei pakko.
+- **Ei kirjastoa, ei kauppaa, ei kitti-selainta** valmiskiteille. Vain kevyt tiedostoselain samplejen hakuun.
+- **Jokaisella säätimellä tehtävä.** Jos jotain ei käytetä kitin rakentamisessa, se jää pois.
+- Syvyys tulee **tarkkuudesta** (millisekunnit, näytteet, desibelit, käyrät, mittarit), ei säädinten määrästä.
+
 ## Vertailukohdat (lyhyesti)
 
 - **TAL-Drum**: 64 padia, 8 kerrosta per pad, AHDSR + 2 mod-AHDSR + spline + LFO per kerros, mod-matriisi,
@@ -45,8 +59,12 @@ master: väylät -> master-ketju -> lopun kompressori/limitteri -> turvaketju
 - **Sävel**: puolisävelet ja sentit, laadukas sinc-uudelleennäytteistys. **Sävel ilman pituuden muutosta**
   (lyhyille rummuille WSOLA- tai rakeinen venytys): kickin viritys sävellajiin ilman että se lyhenee.
 - **Sävelen tunnistus**: näytetään kuten KICKin TUNE (`F#1 46.2 Hz`), ja **koko kitin viritys** yhdellä säätimellä.
-- **Iskun ja rungon jako**: ajan mukaan (iskuikkuna ms, ristihäivytys) **tai** taajuuden mukaan (jakotaajuus).
-  Molemmilla osilla oma ketju. **Iskun vaihto**: samplen oma isku pois, tilalle KICKin TICK, PULSE tai NOISE.
+- **Iskun ja rungon jako** (pääominaisuus): ajan mukaan (iskuikkuna ms, ristihäivytyksen pituus ja käyrä)
+  **tai** taajuuden mukaan (jakotaajuus, Linkwitz-Riley niin, että summa on tasainen) **tai molemmat**.
+  Molemmilla osilla oma ketju ja oma taso, sävel ja pan. Jakokohta näkyy aaltomuodossa ja sitä vedetään hiirellä;
+  automaattinen ehdotus transientin lopusta. **Kuuntele vain isku / vain runko** -napit.
+  **Iskun vaihto**: samplen oma isku pois, tilalle KICKin TICK, PULSE tai NOISE, tai toisen samplen isku.
+  Iskulle oma **ajoitus** (OFFSET kuten KICKissä) ja **sävel ilman rungon muutosta**.
 - **Kerrosten kohdistus**: automaattinen transienttien kohdistus, viive näytteinä, **vaiheen kierto**
   (allpass) ja polariteetti. Kick-kerrostuksen ja kick + basso -yhdistelmän yleisin ongelma on vaihe.
 - **Tasojen sovitus**: kerrokset ja padit samalle huippu- tai LUFS-tasolle.
