@@ -104,6 +104,30 @@ neljäsosin ja suljettu hatti välikahdeksasosin. Kerroksen valikossa on *Init k
 
 Esimerkki: [kolme groovea](samples/kick_grooves.mp3) (909 KICK 125 BPM, PSY KICK 145 BPM, RUMBLE KICK 130 BPM).
 
+## Virveligeneraattori (SNARE)
+
+Virveli ilman näytteitä (kirjaston `kdrum::Snare`). Runko on kuusi pyöreän kalvon moodia, joiden sävel putoaa iskun
+hetkellä; matto on suodatettua kohinaa. Säätimet osioittain:
+
+- **SNARE:** TUNE, NOTE +/- (viritys puolisävelinä, matto pysyy paikallaan), PITCH DROP, DROP TIME, POSITION
+  (lyöntikohta: keskellä tumma ja kuiva, kehällä soiva ja ohut), RIM (kanttilyönti).
+- **BODY:** BODY, BODY DECAY, OVERTONES, SNAP.
+- **WIRES:** WIRES, WIRE DECAY, WIRE FREQ, WIRE TONE sekä ehdollinen matto: RATTLE (0 % = matolla oma verho, 100 % =
+  matto rämisee vain, kun kalvon liike ylittää kynnyksen), THRESHOLD ja BUZZ (räminä sykkii kalvon tahdissa). RATTLE
+  täysillä räminän pituus tulee iskun voimasta ja BODY DECAYsta, ei WIRE DECAYsta.
+- **BURSTS:** BURSTS ja SPACING (maton kohina 1–4 purskeena kuin taputuksessa).
+- **ROM:** BITS ja ROM RATE (koko ääni näytekoneen tapaan kvantisoituna; hiljainen häntä katkeaa kuten oikeissa).
+- **OUT:** DRIVE, HP, LP, WIDTH, VEL > LEVEL, VEL > WIRES.
+
+Kuva oikealla ylhäällä näyttää rungon (kirkas) ja maton (himmeä) verhot desibeleinä.
+
+## Taputuksen uudet ominaisuudet
+
+- **909 METAL** (NOISE: SOURCE A / B): purskeiden sisältö on 909-hatin metallia kohinan sijaan. METAL TUNE virittää.
+- **CHORD** (CHORD MIX, NOTE, TYPE, RING): purskeet herättävät viritetyt resonaattorit. Lyhyellä RINGillä sävytetty
+  taputus, pitkällä soiva kello. TYPE: NOTE, FIFTH, MAJOR, MINOR, SUS4, OCTAVES.
+- **VEL > CROWD:** velocity ohjaa taputtajien määrää ja hajontaa (hiljaa yksi käsipari, täysillä koko joukko).
+
 ## Kompressori ketjun lopussa
 
 MASTER-osiossa **COMP** ja **COMP SPEED**: pieni väyläkompressori (kirjaston `kfx::Kompressori`,
@@ -126,6 +150,8 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 - **909 B (ROB ROY)** (CLASSIC-valikossa): [kuuntele](samples/76_909_b_rob_roy.mp3)
 - **CYMBAL**: [909 CLOSED](samples/42_909_closed.mp3) · [909 OPEN](samples/43_909_open.mp3) · [909 CRASH](samples/44_909_crash.mp3) · [909 RIDE](samples/45_909_ride.mp3) · [OPEN A (RAW)](samples/46_open_a_raw.mp3) · [OPEN B](samples/47_open_b.mp3) · [OPEN C](samples/48_open_c.mp3) · [OPEN D](samples/49_open_d.mp3) · [DARK CLOSED](samples/50_dark_closed.mp3) · [PEDAL](samples/51_pedal.mp3) · [LONG OPEN](samples/52_long_open.mp3) · [LOFI HAT](samples/53_lofi_hat.mp3) · [CHINA](samples/54_china.mp3) · [RIDE BELL](samples/55_ride_bell.mp3)
 - **HAT**: [909 OPEN SHORT](samples/77_909_open_short.mp3) · [909 HALF OPEN](samples/78_909_half_open.mp3) · [909 TIGHT](samples/79_909_tight.mp3) · [909 OPEN LOW](samples/80_909_open_low.mp3) · [909 CLOSED LOW](samples/81_909_closed_low.mp3) · [909 CLOSED HIGH](samples/82_909_closed_high.mp3) · [808-ISH CLOSED](samples/83_808-ish_closed.mp3) · [808-ISH OPEN](samples/84_808-ish_open.mp3) · [NOISE HAT](samples/85_noise_hat.mp3) · [12-BIT HAT](samples/86_12-bit_hat.mp3) · [PSY HAT](samples/87_psy_hat.mp3) · [GOA OPEN](samples/88_goa_open.mp3) · [MINIMAL TICK](samples/89_minimal_tick.mp3) · [HOUSE OPEN](samples/90_house_open.mp3) · [SIZZLE](samples/91_sizzle.mp3) · [SHAKER HAT](samples/92_shaker_hat.mp3) · [CRUNCH HAT](samples/93_crunch_hat.mp3) · [BELL TICK](samples/94_bell_tick.mp3) · [SQUARE METAL](samples/95_square_metal.mp3) · [SAW FIZZ](samples/96_saw_fizz.mp3) · [GRIT OPEN](samples/97_grit_open.mp3)
+- **SNARE**: [SNARE](samples/98_snare.mp3) · [TIGHT SNARE](samples/99_tight_snare.mp3) · [FAT SNARE](samples/100_fat_snare.mp3) · [PICCOLO](samples/101_piccolo.mp3) · [808-ISH SNARE](samples/102_808-ish_snare.mp3) · [RATTLE SNARE](samples/103_rattle_snare.mp3) · [BUZZ SNARE](samples/104_buzz_snare.mp3) · [GHOST SNARE](samples/105_ghost_snare.mp3) · [ROM SNARE 8](samples/106_rom_snare_8.mp3) · [ROM SNARE 12](samples/107_rom_snare_12.mp3) · [CRUSHED SNARE](samples/108_crushed_snare.mp3) · [CLAP SNARE](samples/109_clap_snare.mp3) · [RIMSHOT](samples/110_rimshot.mp3) · [SIDE STICK](samples/111_side_stick.mp3) · [EDGE SNARE](samples/112_edge_snare.mp3) · [NOTE SNARE](samples/113_note_snare.mp3)
+- **NEW CLAPS**: [METAL CLAP](samples/114_metal_clap.mp3) · [METAL CLAP LOW](samples/115_metal_clap_low.mp3) · [CHORD CLAP](samples/116_chord_clap.mp3) · [BELL CLAP](samples/117_bell_clap.mp3) · [BOUNCE CLAP](samples/118_bounce_clap.mp3) · [CROWD BY VELOCITY](samples/119_crowd_by_velocity.mp3)
 - **KICK**: [909 KICK](samples/56_909_kick.mp3) · [909 LONG](samples/57_909_long.mp3) · [909 SHORT](samples/58_909_short.mp3) · [808 KICK](samples/59_808_kick.mp3) · [808 SHORT](samples/60_808_short.mp3) · [SINE KICK](samples/61_sine_kick.mp3) · [PSY KICK](samples/62_psy_kick.mp3) · [GOA KICK](samples/63_goa_kick.mp3) · [FULL-ON KICK](samples/64_full-on_kick.mp3) · [RUMBLE KICK](samples/65_rumble_kick.mp3) · [HARD TECHNO KICK](samples/66_hard_techno_kick.mp3) · [HARDSTYLE](samples/67_hardstyle.mp3) · [GABBER](samples/68_gabber.mp3) · [FM KICK](samples/69_fm_kick.mp3) · [ACOUSTIC KICK](samples/70_acoustic_kick.mp3) · [DEAD KICK](samples/71_dead_kick.mp3) · [NES KICK](samples/72_nes_kick.mp3) · [GB KICK](samples/73_gb_kick.mp3) · [EDM CLICK KICK](samples/74_edm_click_kick.mp3) · [PSY TIK](samples/75_psy_tik.mp3)
 - **EXPERIMENTAL**: [PHASER](samples/36_phaser.mp3) · [VOWEL](samples/37_vowel.mp3) · [METAL BELL](samples/38_metal_bell.mp3) · [RADIO](samples/39_radio.mp3) · [SERGE PING](samples/40_serge_ping.mp3) · [RUST](samples/41_rust.mp3)
 
@@ -135,6 +161,18 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
   **909 B (ROB ROY)**, kalibroitu Rob Royn 909-sarjan taputukseen: kapeampi ja tummempi (purskeet
   kaistanpäästetty ~1 kHz, neljäs purske venyy, häntä kapea ~950 Hz). Ero oikeaan: spektri 3,3 dB,
   verho 2,1 dB (10 ms) / 3,7 dB (1 ms).
+- **2.12.2026 (8), v0.5.0:** virveligeneraattori ja uudet taputusominaisuudet.
+  - **SNARE-generaattori** (kirjaston `kdrum::Snare`, neljäs generaattori CLAPin, CYMBALin ja KICKin rinnalle; kerroksen
+    oikean napin valikossa Init snare). Kuusi kalvomoodia, sävelen pudotus, matto. Viisi erikoisuutta:
+    **RATTLE / THRESHOLD / BUZZ** (ehdollinen matto: rämisee vain, kun kalvon liike ylittää kynnyksen, joten kova isku
+    rämisee pitkään ja hiljainen tuskin lainkaan), **BITS / ROM RATE** (ROM-virveli), **BURSTS** (taputusvirveli),
+    **NOTE +/-** (viritetty virveli: sama ääni eri padeilla eri sävelillä) ja **POSITION / RIM** (lyöntikohta keskeltä
+    kehälle, kanttilyönti). 16 lähtöpistettä SNARE-valikossa.
+  - **Taputus:** kohinalähde **909 METAL** (purskeet ovat 909-hatin metallia; METAL TUNE virittää), **CHORD**-osio
+    (purskeet herättävät viritetyt resonaattorit: taputus soi sävelenä tai sointuna), **VEL > CROWD** (velocity ohjaa
+    väkijoukon kokoa). Kimpoava taputus onnistuu olemassa olevilla säätimillä (SPACE SKEW, LEN SKEW, TONE SHIFT) ja
+    on lähtöpisteenä BOUNCE CLAP; imevä taputus oli jo olemassa (SWELL). Kuusi lähtöpistettä NEW CLAPS -valikossa.
+  - Vanhat kitit soivat ennallaan: uudet säätimet ovat niissä nollassa.
 - **2.12.2026 (7), v0.4.0:** symbaaligeneraattorin parannukset.
   - **Suljettu hatti sovitettu oikeaan 909:ään** (kirjaston `RomCymbal`). Vanha malli oli liian soiva ja noin 2 kHz liian
     kirkas; oikea on lähes kohinaa. Nyt 1000 moodia, 32 mitattua osasäveltä, kaistakohtainen vaimeneminen ja äänitteen

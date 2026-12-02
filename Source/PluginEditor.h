@@ -119,7 +119,7 @@ private:
     juce::Rectangle<float> plot() const;
     juce::Rectangle<int> tab (int i) const;
     void paintCymbal (juce::Graphics&);
-    void paintKick (juce::Graphics&);
+    void paintKick (juce::Graphics&); void paintSnare (juce::Graphics&);
     pum::EnvPts read();
     void write (const pum::EnvPts&);
     int hitPoint (juce::Point<float> p, const pum::EnvPts& e) const;

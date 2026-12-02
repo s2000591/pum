@@ -259,7 +259,7 @@ void LayerList::mouseDown (const juce::MouseEvent& e)
     repaint();
     if (! e.mods.isPopupMenu()) return;
     juce::PopupMenu m;
-    m.addItem (1, "Init clap"); m.addItem (6, "Init cymbal"); m.addItem (7, "Init kick"); m.addItem (2, "Copy layer"); m.addItem (3, "Paste layer", hasClip); m.addItem (4, "Clear (off)"); m.addItem (5, "Mute / unmute");
+    m.addItem (1, "Init clap"); m.addItem (6, "Init cymbal"); m.addItem (7, "Init kick"); m.addItem (8, "Init snare"); m.addItem (2, "Copy layer"); m.addItem (3, "Paste layer", hasClip); m.addItem (4, "Clear (off)"); m.addItem (5, "Mute / unmute");
     juce::Component::SafePointer<LayerList> sp (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [sp, l] (int r)
     {
@@ -269,6 +269,7 @@ void LayerList::mouseDown (const juce::MouseEvent& e)
         if (r == 1) writeLayer (ld, defaultLayer (gClap));
         else if (r == 6) writeLayer (ld, defaultLayer (gHat));
         else if (r == 7) writeLayer (ld, defaultLayer (gKick));
+        else if (r == 8) writeLayer (ld, defaultLayer (gSnare));
         else if (r == 2) { readLayer (ld, sp->clip); sp->hasClip = true; }
         else if (r == 3 && sp->hasClip) writeLayer (ld, sp->clip);
         else if (r == 4) writeLayer (ld, emptyLayer());
@@ -345,7 +346,7 @@ juce::Rectangle<float> HitView::specArea() const { auto r = getLocalBounds().toF
 float HitView::viewMs() const
 {
     auto s = const_cast<HitView*> (this)->ctx.snap();
-    if ((int) s[iGen] == gHat || (int) s[iGen] == gKick)   // symbaali / kick: alku lähikuvana tai koko soitto
+    if (isSynthGen ((int) s[iGen]))   // symbaali / kick / virveli: alku lähikuvana tai koko soitto
         return full ? juce::jlimit (60.0f, 2500.0f, (float) (len * 1000.0 / rate) * 1.05f) : ((int) s[iGen] == gKick ? 80.0f : 60.0f);
     EnvTable bt; bt.build (envFrom (s, eBurst));
     const auto sc = computeSchedule (s, bt, nullptr);
@@ -380,7 +381,7 @@ void HitView::paint (juce::Graphics& g)
     const auto a = waveArea();
     const float vm = viewMs();
     const int gnow = (int) ctx.get (iGen);
-    const bool cym = gnow == gHat || gnow == gKick;
+    const bool cym = isSynthGen (gnow);
     // ruudukko
     const float gridMs = vm > 1200 ? 200 : vm > 500 ? 100 : vm > 200 ? 50 : vm > 80 ? 20 : 10;
     g.setFont (mono (11.5f));
@@ -406,7 +407,7 @@ void HitView::paint (juce::Graphics& g)
         g.drawText (i == 0 ? (cym ? "ATTACK" : "BURSTS") : "FULL", zr, juce::Justification::centred);
     }
     g.setColour (c.dim); g.setFont (mono (11.5f));
-    g.drawText (gnow == gHat ? "909 ROM cymbal" : gnow == gKick ? juce::String ("kick ") + kickModelNames()[juce::jlimit (0, 7, (int) ctx.get (iKModel))] : "drag bars: time / level", getWidth() - 330, 3, 180, 16, juce::Justification::right);
+    g.drawText (gnow == gHat ? "909 ROM cymbal" : gnow == gSnare ? juce::String ("snare") : gnow == gKick ? juce::String ("kick ") + kickModelNames()[juce::jlimit (0, 7, (int) ctx.get (iKModel))] : "drag bars: time / level", getWidth() - 330, 3, 180, 16, juce::Justification::right);
 
     // aaltomuoto (min/max pikselisarakkeittain)
     if (len > 1)
@@ -550,6 +551,7 @@ void EnvEditor::paint (juce::Graphics& g)
     box (g, getLocalBounds().toFloat());
     if ((int) ctx.get (iGen) == gHat) { paintCymbal (g); return; }
     if ((int) ctx.get (iGen) == gKick) { paintKick (g); return; }
+    if ((int) ctx.get (iGen) == gSnare) { paintSnare (g); return; }
     static const char* names[] = { "BURST", "TAIL", "FILTER" };
     for (int i = 0; i < 3; ++i)
     {
@@ -629,6 +631,41 @@ void EnvEditor::paintCymbal (juce::Graphics& g)
     g.drawText ("dB scale, 0 .. -60 dB   (AMP: DECAY, DECAY SHAPE; CORE: ROM LEN)", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
 }
 
+// virveli: rungon ja maton verhot (dB) samassa kuvassa
+void EnvEditor::paintSnare (juce::Graphics& g)
+{
+    const auto& c = pal();
+    g.setColour (c.mid); g.setFont (mono (13.0f, true));
+    g.drawText ("BODY / WIRES", 8, 3, 140, 18, juce::Justification::left);
+    const float bodyMs = ctx.get (iSnBodyDecay), wireMs = ctx.get (iSnWireDecay), rattle = ctx.get (iSnRattle), th = ctx.get (iSnThresh);
+    const float viewMs = juce::jlimit (60.0f, 2500.0f, std::max (bodyMs, wireMs) * 1.1f);
+    g.setColour (c.bright); g.setFont (mono (13.0f));
+    g.drawText (juce::String ("BODY ") + formatValue (*descFor (iSnBodyDecay), bodyMs) + "   WIRES " + (rattle > 0.5f ? juce::String ("follow body") : formatValue (*descFor (iSnWireDecay), wireMs)),
+                150, 3, getWidth() - 156, 18, juce::Justification::right);
+    const auto r = plot();
+    g.setColour (c.dim.withAlpha (0.35f));
+    for (int i = 1; i < 4; ++i) g.drawHorizontalLine ((int) (r.getY() + r.getHeight() * i / 4), r.getX(), r.getRight());
+    // -60 dB:n asteikko: verho on suora viiva
+    auto yDb = [&] (float db) { return r.getY() + r.getHeight() * juce::jlimit (0.0f, 1.0f, -db / 60.0f); };
+    auto xMs = [&] (float ms) { return r.getX() + r.getWidth() * juce::jlimit (0.0f, 1.0f, ms / viewMs); };
+    juce::Path pb; pb.startNewSubPath (xMs (0), yDb (0)); pb.lineTo (xMs (bodyMs), yDb (-60));
+    g.setColour (c.bright); g.strokePath (pb, juce::PathStrokeType (1.6f));
+    // matto: oma verho, tai ehdollisena katkeaa siinä kohdassa, jossa runko laskee kynnyksen alle
+    juce::Path pw;
+    const float thDb = 20.0f * std::log10 (std::max (0.001f, th));
+    const float gateMs = bodyMs * juce::jlimit (0.0f, 1.0f, -thDb / 60.0f);
+    const int burstN = juce::jlimit (1, 4, juce::roundToInt (ctx.get (iSnBursts))); const float sp = ctx.get (iSnBurstMs);
+    for (int b = 0; b < burstN - 1; ++b) { pw.startNewSubPath (xMs (b * sp), yDb (-3)); pw.lineTo (xMs (b * sp + sp * 0.9f), yDb (-48)); }
+    const float t0 = (burstN - 1) * sp;
+    pw.startNewSubPath (xMs (t0), yDb (-3));
+    const float endOwn = t0 + wireMs, endGate = gateMs;
+    const float endMs = endOwn + rattle * (endGate - endOwn);
+    pw.lineTo (xMs (endMs), yDb (-3.0f - 57.0f * (1.0f - 0.6f * rattle)));
+    if (rattle > 0.05f) pw.lineTo (xMs (endMs), yDb (-60));
+    g.setColour (c.mid); g.strokePath (pw, juce::PathStrokeType (1.3f));
+    g.setColour (c.dim); g.setFont (mono (11.5f));
+    g.drawText ("0 .. -60 dB   bright = body, dim = wires   0 .. " + juce::String (juce::roundToInt (viewMs)) + " ms", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
+}
 // kick: sävelen (Hz, log) ja tason (dB) käyrät
 void EnvEditor::paintKick (juce::Graphics& g)
 {
@@ -672,13 +709,13 @@ void EnvEditor::paintKick (juce::Graphics& g)
 
 void EnvEditor::mouseMove (const juce::MouseEvent& e)
 {
-    if ((int) ctx.get (iGen) == gHat || (int) ctx.get (iGen) == gKick) return;
+    if (isSynthGen ((int) ctx.get (iGen))) return;
     const int h = hitPoint (e.position, read());
     if (h != hover) { hover = h; repaint(); }
 }
 void EnvEditor::mouseDown (const juce::MouseEvent& e)
 {
-    if ((int) ctx.get (iGen) == gHat || (int) ctx.get (iGen) == gKick) return;
+    if (isSynthGen ((int) ctx.get (iGen))) return;
     for (int i = 0; i < 3; ++i) if (tab (i).contains (e.getPosition())) { env = i; repaint(); return; }
     auto pts = read();
     drag = hitPoint (e.position, pts);
@@ -698,7 +735,7 @@ void EnvEditor::mouseDown (const juce::MouseEvent& e)
 }
 void EnvEditor::mouseDrag (const juce::MouseEvent& e)
 {
-    if ((int) ctx.get (iGen) == gHat || (int) ctx.get (iGen) == gKick) return;
+    if (isSynthGen ((int) ctx.get (iGen))) return;
     if (drag < 0) return;
     auto pts = read();
     if (drag >= pts.n) return;
@@ -720,7 +757,7 @@ void EnvEditor::mouseDrag (const juce::MouseEvent& e)
 }
 void EnvEditor::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if ((int) ctx.get (iGen) == gHat || (int) ctx.get (iGen) == gKick) return;
+    if (isSynthGen ((int) ctx.get (iGen))) return;
     auto pts = read();
     const int i = hitPoint (e.position, pts);
     if (i <= 0 || i >= pts.n - 1) return;
@@ -978,7 +1015,7 @@ PumEditor::~PumEditor()
     setLookAndFeel (nullptr);
 }
 
-int PumEditor::viewGen() { const int g = (int) ctx.get (iGen); return g == gHat || g == gKick ? g : gClap; }
+int PumEditor::viewGen() { const int g = (int) ctx.get (iGen); return isSynthGen (g) ? g : gClap; }
 
 void PumEditor::setLayerValue (int idx, float v)
 {
@@ -1001,9 +1038,17 @@ void PumEditor::setLayerValue (int idx, float v)
         for (int i = 0; i < kLayerFloats; ++i) if (isKickIdx (i)) ctx.at (i).store (s[(size_t) i]);
         ctx.dataChanged();
     }
+    if (idx == iGen && (int) v == gSnare && ! snareParamsValid (ctx.snap()))
+    {
+        // vanhassa tilassa virvelin arvot ovat nollia: ladataan oletukset
+        auto s = ctx.snap();
+        snareDefaults (s);
+        for (int i = iSnFirst; i <= iSnLast; ++i) ctx.at (i).store (s[(size_t) i]);
+        ctx.dataChanged();
+    }
     if (idx == iGen || idx == iLevel || idx == iMute) layers.repaint();
     if (viewGen() != before || idx == iHatType || idx == iKModel) { refreshAll(); envEd.repaint(); }
-    if (viewGen() == gKick) envEd.repaint();
+    if (viewGen() == gKick || viewGen() == gSnare) envEd.repaint();
 }
 
 void PumEditor::buildRows()
@@ -1011,15 +1056,17 @@ void PumEditor::buildRows()
     // kerroksen parametrit osioittain viiteen sarakkeeseen
     // generaattorikohtaiset sarakkeet: rivit rakennetaan kerran, näkyvyys vaihtuu kerroksen generaattorin mukaan
     static const std::vector<std::vector<juce::String>> clapCols = {
-        { "LAYER", "NOISE" }, { "CLAPPERS", "BURSTS" }, { "FILTER" }, { "TAIL" }, { "COLOUR", "LIFE" } };
+        { "LAYER", "NOISE" }, { "CLAPPERS", "BURSTS" }, { "FILTER" }, { "TAIL", "CHORD", "CROWD" }, { "COLOUR", "LIFE" } };
     static const std::vector<std::vector<juce::String>> hatCols = {
         { "LAYER", "CYMBAL" }, { "CORE" }, { "MOTION", "STRIKE" }, { "AMP" } };
     static const std::vector<std::vector<juce::String>> kickCols = {
         { "LAYER", "KICK" }, { "PITCH", "MODEL" }, { "AMP" }, { "CLICK", "KNOCK", "SUB" }, { "DRIVE", "OUT", "RUMBLE" } };
     const int x0 = 264, y0 = 314, colW = 186, gap = 8, rowH = 19, hdrH = 22;
-    for (int gview : { gClap, gHat, gKick })
+    static const std::vector<std::vector<juce::String>> snareCols = {
+        { "LAYER", "SNARE" }, { "BODY", "BURSTS", "ROM" }, { "WIRES" }, { "OUT" } };
+    for (int gview : { gClap, gHat, gKick, gSnare })
     {
-    const auto& cols = gview == gHat ? hatCols : gview == gKick ? kickCols : clapCols;
+    const auto& cols = gview == gHat ? hatCols : gview == gKick ? kickCols : gview == gSnare ? snareCols : clapCols;
     for (int ci = 0; ci < (int) cols.size(); ++ci)
     {
         int y = y0;

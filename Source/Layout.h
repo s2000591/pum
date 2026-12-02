@@ -15,6 +15,7 @@
 #include <vector>
 #include "Drums.h"
 #include "Kicks.h"
+#include "Snares.h"
 
 namespace pum
 {
@@ -22,7 +23,7 @@ constexpr int kPads = 16, kLayers = 4, kLayerFloats = 384, kPadFloats = 16, kSte
 constexpr int kMaxClappers = 8, kMaxBursts = 8, kEnvPoints = kdrum::kBpMax, kNumEnvs = 3;
 constexpr int kFirstNote = 36; // C1 = pad 1
 
-enum Generator { gOff = 0, gClap = 1, gHat = 2, gKick = 3, gCount };
+enum Generator { gOff = 0, gClap = 1, gHat = 2, gKick = 3, gSnare = 4, gCount };
 
 // --- Kerroksen indeksit. 0..7 yhteiset kaikille generaattoreille.
 enum Idx
@@ -37,6 +38,8 @@ enum Idx
     iTailLevel = 64, iTailLen, iTailHz, iTailQ, iTailStart, iSwellLevel, iSwellLen,
     iRoomMix, iRoomSize, iRoomDamp, iRoomGate,
     iTransient = 80, iDriveType, iDriveAmt, iDriveTone, iExciter, iHaas, iWidth, iCombMs, iCombFb, iCombMix,
+    // taputuksen jatko (2.12.2026): 0 = pois, joten vanhat tilat soivat ennallaan
+    iVelCrowd = 90, iChordMix, iChordNote, iChordType, iChordRing,
     iLifeTime = 96, iLifeTone, iLifeLevel, iLifeBurst, iVelLevel, iVelTone,
     // symbaali (kdrum::RomCymbal) 102..127
     iHatType = 102, iHatTone, iHatTilt, iHatSeed, iHatDecay, iHatLinear, iHatHp, iHatLp,
@@ -64,13 +67,20 @@ enum Idx
     // symbaalin jatko (2.12.2026): 0 = tyypin oletus kaikissa, jotta vanhat tilat soivat ennallaan
     iHatWave = 340, iHatPartials, iHatSplash, iHatGrit,
     iHat2Last = iHatGrit,
+    // virveli (kdrum::Snare) 344..370
+    iSnTune = 344, iSnSemi, iSnPitch, iSnPitchT, iSnPos, iSnRim,
+    iSnBody, iSnBodyDecay, iSnOvertones,
+    iSnWire, iSnWireDecay, iSnWireHz, iSnWireTone, iSnRattle, iSnThresh, iSnBuzz,
+    iSnBursts, iSnBurstMs, iSnBits, iSnRate,
+    iSnSnap, iSnDrive, iSnHp, iSnLp, iSnWidth, iSnVelLevel, iSnVelWire,
+    iSnFirst = iSnTune, iSnLast = iSnVelWire,
 };
 enum EnvId { eBurst = 0, eTail = 1, eFilter = 2 };
 constexpr int envIdx (int e) { return iEnvBase + e * kEnvStride; }
 static_assert (envIdx (kNumEnvs) <= iBarT, "verhot eivät mahdu");
 static_assert (iBarL + kMaxBursts <= iKKnockDecay, "pylväät eivät mahdu");
 static_assert (iKLast < kLayerFloats, "bassorumpu ei mahdu");
-static_assert (iKLast < iHatWave && iHat2Last < kLayerFloats, "symbaalin jatko ei mahdu");
+static_assert (iKLast < iHatWave && iHat2Last < iSnFirst && iSnLast < kLayerFloats, "symbaalin jatko tai virveli ei mahdu");
 
 // --- Padin indeksit
 enum PadIdx { pCategory = 0, pLevel, pPan, pChoke };
@@ -109,10 +119,11 @@ struct Desc
 
 inline const char* const* noiseNames()
 {
-    static const char* n[] = { "WHITE", "PINK", "BROWN", "VELVET", "CRACKLE", "METAL", "NES LONG", "NES SHORT" };
+    static const char* n[] = { "WHITE", "PINK", "BROWN", "VELVET", "CRACKLE", "METAL", "NES LONG", "NES SHORT", "909 METAL" };
     return n;
 }
-constexpr int kNoiseTypes = 8;
+constexpr int kNoiseTypes = 9;
+inline const char* const* chordNames() { static const char* n[] = { "NOTE", "FIFTH", "MAJOR", "MINOR", "SUS4", "OCTAVES" }; return n; }
 inline const char* const* bodyNames()
 {
     static const char* n[] = { "CLEAN BP", "SEM BP", "POLIVOKS BP", "MS-20 HP", "WASP BP", "STEINER BP", "SERGE BP",
@@ -129,7 +140,7 @@ inline const char* const* driveNames()
 }
 constexpr int kDriveTypes = 14;
 inline const char* const* threshNames() { static const char* n[] = { "TIME", "THRESHOLD" }; return n; }
-inline const char* const* genNames() { static const char* n[] = { "OFF", "CLAP", "CYMBAL", "KICK" }; return n; }
+inline const char* const* genNames() { static const char* n[] = { "OFF", "CLAP", "CYMBAL", "KICK", "SNARE" }; return n; }
 inline const char* const* kickModelNames() { static const char* n[] = { "SINE", "909", "808", "FM", "MEMBRANE", "NES", "GB", "HARD" }; return n; }
 inline const char* const* kickClickNames() { static const char* n[] = { "PULSE", "NOISE", "IMPULSE", "BEATER", "TICK" }; return n; }
 inline const char* const* kickDriveNames() { static const char* n[] = { "CLEAN", "SOFT", "TUBE", "TAPE", "FOLD", "HARD" }; return n; }
@@ -140,12 +151,16 @@ inline const char* const* expLin() { static const char* n[] = { "EXP", "LINEAR" 
 // kuuluuko parametri generaattorille (editorin rivit, satunnaistus, variaatiot)
 inline bool isHatIdx (int idx) { return (idx >= iHatFirst && idx <= iHatLast) || (idx >= iHatWave && idx <= iHat2Last); }
 inline bool isKickIdx (int idx) { return (idx >= iKModel && idx <= iKKnockHz) || (idx >= iKKnockDecay && idx <= iKLast); }
+inline bool isSnareIdx (int idx) { return idx >= iSnFirst && idx <= iSnLast; }
+// generaattorit, joilla ei ole taputuksen purskeverhoja (oma näkymä editorissa)
+inline bool isSynthGen (int gen) { return gen == gHat || gen == gKick || gen == gSnare; }
 inline bool descForGen (int idx, int gen)
 {
     if (idx < iNoiseA) return true;
     if (gen == gHat) return isHatIdx (idx);
     if (gen == gKick) return isKickIdx (idx);
-    return ! isHatIdx (idx) && ! isKickIdx (idx);
+    if (gen == gSnare) return isSnareIdx (idx);
+    return ! isHatIdx (idx) && ! isKickIdx (idx) && ! isSnareIdx (idx);
 }
 inline const char* const* hatWaveNames() { static const char* n[] = { "SINE", "TRI", "SQUARE", "SAW" }; return n; }
 inline const char* const* offOn() { static const char* n[] = { "OFF", "ON" }; return n; }
@@ -239,6 +254,40 @@ inline const std::vector<Desc>& descs()
         { iLifeBurst, "LIFE", "BURST JITTER", 0, 1, 0.2f, 0, uPct, 0, 0.4f, nullptr, 0, "Purskeiden tasot vaihtelevat iskusta toiseen." },
         { iVelLevel, "LIFE", "VEL > LEVEL", 0, 1, 0.7f, 0, uPct, 0.3f, 1, nullptr, 0, "Velocityn vaikutus tasoon." },
         { iVelTone, "LIFE", "VEL > TONE", 0, 1, 0.3f, 0, uOct, 0, 0.6f, nullptr, 0, "Velocityn vaikutus sävyyn: kovempi isku = kirkkaampi." },
+        // taputuksen jatko: sointuresonaattorit ja velocityn ohjaama väkijoukko
+        { iChordMix, "CHORD", "CHORD MIX", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "Sointutaputus: purskeet herättävät viritetyt resonaattorit, jolloin taputus soi sävelenä tai sointuna (0 = pois)." },
+        { iChordNote, "CHORD", "CHORD NOTE", 36, 96, 69, 0, uNote, 57, 81, nullptr, 0, "Soinnun pohjasävel." },
+        { iChordType, "CHORD", "CHORD TYPE", 0, 5, 2, 0, uChoice, 0, 5, chordNames(), 6, "NOTE = yksi sävel, FIFTH = kvintti, MAJOR / MINOR / SUS4 = kolmisointu, OCTAVES = kolme oktaavia." },
+        { iChordRing, "CHORD", "CHORD RING", 0, 1, 0.5f, 0, uPct, 0.2f, 0.8f, nullptr, 0, "Resonaattorien soiton pituus: vähän = sävytetty taputus, paljon = soiva kello." },
+        { iVelCrowd, "CROWD", "VEL > CROWD", 0, 1, 0, 0, uPct, 0, 0.8f, nullptr, 0, "Velocity ohjaa väkijoukon kokoa: hiljainen isku on yksi käsipari, täysi isku kaikki CLAPPERS-säätimen taputtajat hajontoineen." },
+        // SNARE (kdrum::Snare)
+        { iSnTune, "SNARE", "TUNE", 80, 400, 185, 180, uHz, 140, 260, nullptr, 0, "Kalvon perustaajuus." },
+        { iSnSemi, "SNARE", "NOTE +/-", -24, 24, 0, 0, uSemi, 0, 0, nullptr, 0, "Viritetty virveli: rungon sävel puolisävelinä, matto pysyy paikallaan. Eri padeille eri sävel = melodiset fillit." },
+        { iSnPitch, "SNARE", "PITCH DROP", 0, 36, 10, 0, uSemi, 3, 18, nullptr, 0, "Sävelen pudotus iskun hetkellä." },
+        { iSnPitchT, "SNARE", "DROP TIME", 1, 120, 14, 20, uMs, 5, 40, nullptr, 0, "Pudotuksen nopeus." },
+        { iSnPos, "SNARE", "POSITION", 0, 1, 0.3f, 0, uPct, 0.1f, 0.8f, nullptr, 0, "Lyöntikohta: 0 % = keskellä (tumma ja kuiva), 100 % = kehällä (soiva ja ohut)." },
+        { iSnRim, "SNARE", "RIM", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "Kanttilyönti: metallinen napsahdus ja korkeat osasävelet (rimshot)." },
+        { iSnBody, "BODY", "BODY", 0, 1, 0.8f, 0, uPct, 0.4f, 1, nullptr, 0, "Rungon taso. Ehdollinen matto seuraa kalvoa, vaikka runko olisi hiljennetty." },
+        { iSnBodyDecay, "BODY", "BODY DECAY", 20, 1500, 130, 200, uMs, 70, 300, nullptr, 0, "Rungon vaimeneminen. Ehdollisella matolla tämä määrää myös räminän pituuden." },
+        { iSnOvertones, "BODY", "OVERTONES", 0, 1, 0.5f, 0, uPct, 0.2f, 0.8f, nullptr, 0, "Ylempien kalvomoodien määrä." },
+        { iSnSnap, "BODY", "SNAP", 0, 1, 0.3f, 0, uPct, 0.1f, 0.6f, nullptr, 0, "Kapulan napsahdus." },
+        { iSnWire, "WIRES", "WIRES", 0, 1, 0.8f, 0, uPct, 0.4f, 1, nullptr, 0, "Virvelimaton taso." },
+        { iSnWireDecay, "WIRES", "WIRE DECAY", 20, 2000, 190, 250, uMs, 90, 400, nullptr, 0, "Maton oman verhon vaimeneminen (RATTLE 0 %)." },
+        { iSnWireHz, "WIRES", "WIRE FREQ", 500, 12000, 4200, 3500, uHz, 2500, 7000, nullptr, 0, "Maton suotimen taajuus." },
+        { iSnWireTone, "WIRES", "WIRE TONE", 0, 1, 0.5f, 0, uPct, 0.2f, 0.9f, nullptr, 0, "0 % = kapea kaista (nenäinen), 100 % = ylipäästö (sihisevä)." },
+        { iSnRattle, "WIRES", "RATTLE", 0, 1, 0, 0, uPct, 0, 1, nullptr, 0, "Ehdollinen matto: 0 % = matolla oma verho, 100 % = matto rämisee vain, kun kalvon liike ylittää kynnyksen. Kova isku rämisee pitkään, hiljainen tuskin lainkaan." },
+        { iSnThresh, "WIRES", "THRESHOLD", 0, 0.9f, 0.12f, 0, uPct, 0.05f, 0.4f, nullptr, 0, "Kynnys, jonka yli kalvon liike saa maton rämisemään." },
+        { iSnBuzz, "WIRES", "BUZZ", 0, 1, 0, 0, uPct, 0, 0.7f, nullptr, 0, "Räminä sykkii kalvon värähtelyn tahdissa (matto lyö kalvoon kerran jaksossa): pörisevä, sävelinen matto." },
+        { iSnBursts, "BURSTS", "BURSTS", 1, 4, 1, 0, uInt, 1, 3, nullptr, 0, "Taputusvirveli: maton kohina tulee 1-4 nopeana purskeena." },
+        { iSnBurstMs, "BURSTS", "SPACING", 2, 40, 9, 0, uMs, 6, 16, nullptr, 0, "Purskeiden väli." },
+        { iSnBits, "ROM", "BITS", 2, 16, 16, 0, uInt, 6, 16, nullptr, 0, "ROM-virveli: bittisyys (16 = pois). Koko ääni kvantisoidaan kuin näytekoneessa." },
+        { iSnRate, "ROM", "ROM RATE", 4000, 48000, 48000, 20000, uHz, 12000, 48000, nullptr, 0, "ROM-virveli: näytetaajuus ilman jälkisuodinta (48 kHz = pois). Peilikuvat kuuluvat." },
+        { iSnDrive, "OUT", "DRIVE", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Särö." },
+        { iSnHp, "OUT", "HP FREQ", 20, 1000, 90, 150, uHz, 60, 250, nullptr, 0, "Ylipäästö lähdössä." },
+        { iSnLp, "OUT", "LP FREQ", 1000, 20000, 16000, 8000, uHz, 6000, 20000, nullptr, 0, "Alipäästö lähdössä." },
+        { iSnWidth, "OUT", "WIDTH", 0, 1, 0.3f, 0, uPct, 0, 0.6f, nullptr, 0, "Maton stereoleveys (runko pysyy keskellä)." },
+        { iSnVelLevel, "OUT", "VEL > LEVEL", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Velocityn vaikutus tasoon." },
+        { iSnVelWire, "OUT", "VEL > WIRES", 0, 1, 0.4f, 0, uPct, 0, 0.8f, nullptr, 0, "Hiljainen isku = vähemmän mattoa (oma verho; ehdollinen matto riippuu iskusta jo itsestään)." },
         // CYMBAL (909-tyyppinen ROM-symbaali ilman näytteitä: kdrum::RomCymbal)
         { iHatType, "CYMBAL", "TYPE", 0, 3, 1, 0, uChoice, 0, 3, cymbalNames(), 4,
           "Symbaalin tyyppi. Vaihto lataa tyypin 909-arvot kaikkiin CORE-, MOTION- ja STRIKE-säätimiin sekä AMP-decayhin." },
@@ -543,6 +592,23 @@ inline kdrum::Kick::Params kickParams (const LayerSnap& s, float vel, double bpm
     return p;
 }
 
+// virveli: kerroksen parametrit -> kdrum::Snare (vanhoissa tiloissa virvelin arvot ovat nollia)
+inline bool snareParamsValid (const LayerSnap& s) { return s[iSnTune] >= 40.0f && s[iSnRate] >= 1000.0f; }
+inline kdrum::Snare::Params snareParams (const LayerSnap& s, float vel)
+{
+    kdrum::Snare::Params p;
+    p.tune = s[iSnTune]; p.semis = s[iSnSemi]; p.pitchAmt = s[iSnPitch]; p.pitchMs = s[iSnPitchT]; p.position = s[iSnPos]; p.rim = s[iSnRim];
+    p.body = s[iSnBody]; p.bodyMs = s[iSnBodyDecay]; p.overtones = s[iSnOvertones]; p.snap = s[iSnSnap];
+    p.wire = s[iSnWire]; p.wireMs = s[iSnWireDecay]; p.wireHz = s[iSnWireHz]; p.wireTone = s[iSnWireTone];
+    p.rattle = s[iSnRattle]; p.thresh = s[iSnThresh]; p.buzz = s[iSnBuzz];
+    p.bursts = std::clamp ((int) std::lround (s[iSnBursts]), 1, 4); p.burstMs = s[iSnBurstMs];
+    p.bits = s[iSnBits]; p.romRate = s[iSnRate];
+    p.drive = s[iSnDrive]; p.hp = s[iSnHp]; p.lp = s[iSnLp]; p.width = s[iSnWidth]; p.velWire = s[iSnVelWire];
+    p.vel = vel;
+    return p;
+}
+// virvelin oletusarvot kerrokseen (generaattorin vaihto vanhassa tilassa)
+inline void snareDefaults (LayerSnap& s) { for (auto& d : descs()) if (isSnareIdx (d.idx)) s[(size_t) d.idx] = d.def; }
 // oletuskerros generaattorille
 inline LayerSnap defaultLayer (int gen = gClap)
 {

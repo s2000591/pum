@@ -121,6 +121,9 @@ public:
 
         // --- taputtajat (siemen = porukka, isku = pieni elävyys)
         nCl = std::clamp ((int) std::lround (P (iClappers)), 1, kMaxClappers);
+        // väkijoukko velocitystä: hiljainen isku = yksi käsipari, täysi = kaikki taputtajat hajontoineen
+        const float crowdK = 1.0f - std::clamp (P (iVelCrowd), 0.0f, 1.0f) * (1.0f - vel);
+        nCl = std::clamp ((int) std::lround (1.0f + (float) (nCl - 1) * crowdK * crowdK), 1, nCl);
         Rng crowd ((uint32_t) std::lround (P (iSeed)) * 7919u + (uint32_t) layerIdx * 17u + 3u);
         const int nA = std::clamp ((int) P (iNoiseA), 0, kNoiseTypes - 1), nB = std::clamp ((int) P (iNoiseB), 0, kNoiseTypes - 1);
         mixB = std::clamp (P (iNoiseMix), 0.0f, 1.0f);
@@ -134,7 +137,7 @@ public:
         for (int c = 0; c < nCl; ++c)
         {
             auto& k = cl[c];
-            const float off = c == 0 ? 0.0f : crowd.uni() * P (iTimeSpread);
+            const float off = c == 0 ? 0.0f : crowd.uni() * P (iTimeSpread) * crowdK;
             const float toneSt = c == 0 ? 0.0f : crowd.bi() * 0.5f * P (iToneSpread);
             const float lvDb = c == 0 ? 0.0f : -crowd.uni() * P (iLevelSpread);
             const float pn = nCl == 1 ? 0.0f : std::clamp (crowd.bi() * P (iStereoSpread), -1.0f, 1.0f);
@@ -225,11 +228,33 @@ public:
         combMix = P (iCombMix); combFb = P (iCombFb);
         combD = std::max (1, (int) std::lround (P (iCombMs) * 0.001 * fs));
         for (auto& c : comb) c.clear();
+        // sointutaputus: viritetyt resonaattorit (kaistanpäästöt) pohjasävelestä ja soinnun sävelistä
+        chordMix = std::clamp (P (iChordMix), 0.0f, 1.0f); chordN = 0;
+        if (chordMix > 0.001f)
+        {
+            static const int iv[6][4] = { { 0, -1, -1, -1 }, { 0, 7, 12, -1 }, { 0, 4, 7, 12 }, { 0, 3, 7, 12 }, { 0, 5, 7, 12 }, { 0, 12, 24, -1 } };
+            const int ty = std::clamp ((int) std::lround (P (iChordType)), 0, 5);
+            const double f0 = 440.0 * std::exp2 (((P (iChordNote) >= 24.0f ? P (iChordNote) : 69.0f) - 69.0) / 12.0);   // vanhoissa tiloissa 0 -> A4
+            const double q = 12.0 * std::pow (40.0, (double) std::clamp (P (iChordRing), 0.0f, 1.0f));   // 12 .. 480
+            double ring = 0.0;
+            for (int k = 0; k < 4; ++k)
+            {
+                if (iv[ty][k] < 0) continue;
+                const double f = f0 * std::exp2 (iv[ty][k] / 12.0);
+                if (f > 0.4 * fs) continue;
+                for (int c = 0; c < 2; ++c) { chord[c][chordN].reset(); chord[c][chordN].set (f * (c == 0 ? 1.0 : 1.0015), q, fs); }
+                ring = std::max (ring, 6.9 * q / (kPi * f));
+                ++chordN;
+            }
+            chordGain = 8.0f * (float) std::sqrt (q / 12.0) / (float) std::sqrt ((double) std::max (1, chordN));
+            chordRing = ring;
+        }
 
         // --- loppu
         double end = std::max (clapEnd, hasTail ? tS0 + tLen : 0.0);
         if (roomMix > 0.001f) end += gateEnd > 0 ? 0.03 * fs : (0.1 + 0.9 * P (iRoomSize)) * fs;
         if (combMix > 0.001f) end += combD * 30.0 * (combFb + 0.05);
+        if (chordMix > 0.001f && chordN > 0) end += chordRing * fs;
         endS = end + 0.05 * fs;
         t = 0; fade = 1.0f; fadeStep = 0.0f; ctl = 0; quiet = 0;
         active = true;
@@ -325,6 +350,13 @@ public:
                     ch[c] = ch[c] * (1.0f - 0.5f * combMix) + combMix * 0.6f * y;
                 }
             }
+            if (chordN > 0)
+                for (int c = 0; c < 2; ++c)
+                {
+                    double acc = 0.0;
+                    for (int k = 0; k < chordN; ++k) { double bp, hv; chord[c][k].tick (ch[c], bp, hv); acc += bp * chord[c][k].k; }
+                    ch[c] = ch[c] * (1.0f - 0.7f * chordMix) + chordMix * chordGain * (float) acc;
+                }
             if (exc > 0.001f) exciter.process (ch[0], ch[1]);
             if (haasD > 0) { haas.push (ch[1]); ch[1] = haas.read (haasD); }
             {
@@ -413,6 +445,7 @@ private:
     kfx::Exciter exciter; float exc = 0;
     Delay haas; int haasD = 0; float width = 1;
     Delay comb[2]; int combD = 100; float combMix = 0, combFb = 0;
+    kfx::Svf chord[2][4]; int chordN = 0; float chordMix = 0, chordGain = 1; double chordRing = 0;
     float gL = 1, gR = 1, fade = 1, fadeStep = 0;
 
     friend class Engine;
@@ -580,10 +613,55 @@ private:
 };
 
 // ---------------------------------------------------------------------------
+// Virveli: kdrum::Snare (kalvomoodit, ehdollinen matto, purskeet, ROM-vaihe) -> taso ja panorointi
+class SnareVoice
+{
+public:
+    bool active = false;
+    int pad = 0, layer = 0, choke = 0;
+    uint32_t age = 0;
+
+    void prepare (double sampleRate) { fs = sampleRate; sn.prepare (fs); active = false; }
+    void start (const LayerSnap& s, int padIdx, int layerIdx, int chokeGroup, float padGainDb, float padPan, float vel, uint32_t hitSeed)
+    {
+        pad = padIdx; layer = layerIdx; choke = chokeGroup;
+        auto P = [&] (int i) { return s[(size_t) i]; };
+        vel = std::clamp (vel, 0.0f, 1.0f);
+        float g = kGain * std::pow (10.0f, (P (iLevel) + padGainDb) / 20.0f);
+        // tasovaikutus: virvelin oma velocity (rungon voima) on jo mallissa, tämä skaalaa loput
+        g *= 1.0f - P (iSnVelLevel) * 0.6f * (1.0f - std::pow (vel, 1.5f));
+        const float pan = std::clamp (P (iPan) + padPan, -1.0f, 1.0f);
+        gL = g * std::cos ((pan + 1.0f) * 0.25f * (float) kPi) * 1.41421f;
+        gR = g * std::sin ((pan + 1.0f) * 0.25f * (float) kPi) * 1.41421f;
+        wait = (int) (P (iDelay) * 0.001 * fs);
+        sn.trigger (snareParams (s, vel), hitSeed * 37u + (uint32_t) layerIdx);
+        active = true;
+    }
+    void release() { sn.release(); }
+    void render (float* outL, float* outR, int n)
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            if (wait > 0) { --wait; continue; }
+            float l, r; sn.tick (l, r);
+            outL[i] += l * gL; outR[i] += r * gR;
+            if (! sn.active()) { active = false; return; }
+        }
+    }
+
+private:
+    static constexpr float kGain = 1.1f;
+    double fs = 48000;
+    kdrum::Snare sn;
+    float gL = 1, gR = 1;
+    int wait = 0;
+};
+
+// ---------------------------------------------------------------------------
 class Engine
 {
 public:
-    explicit Engine (int numVoices = 24, int numHats = 12, int numKicks = 8) : voices ((size_t) numVoices), hats ((size_t) numHats), kicks ((size_t) numKicks) {}
+    explicit Engine (int numVoices = 24, int numHats = 12, int numKicks = 8, int numSnares = 8) : voices ((size_t) numVoices), hats ((size_t) numHats), kicks ((size_t) numKicks), snares ((size_t) numSnares) {}
     void setTempo (double b) { bpm = b; }
     // reaaliaikamoottori: valmiit ROMit viestisäikeeltä (offline-moottori rakentaa itse)
     void setRomBank (HatRomBank* b) { bank = b; }
@@ -594,6 +672,8 @@ public:
         for (auto& v : voices) v.prepare (fs);
         for (auto& h : hats) h.prepare (fs);
         for (auto& k : kicks) k.prepare (fs);
+        for (auto& sv : snares) sv.prepare (fs);
+        kdrum::ensureMetalNoise();   // 909 METAL -kohinan taulukko (kerran, ei äänisäikeessä)
         // transienttiseuraajien kertoimet näytetaajuudesta
         for (auto& v : voices)
         {
@@ -610,6 +690,7 @@ public:
             for (auto& v : voices) if (v.active && v.choke == choke && v.pad != pad) v.release();
             for (auto& h : hats) if (h.active && h.choke == choke && h.pad != pad) h.release();
             for (auto& k : kicks) if (k.active && k.choke == choke && k.pad != pad) k.release();
+            for (auto& sv : snares) if (sv.active && sv.choke == choke && sv.pad != pad) sv.release();
         }
         for (int l = 0; l < kLayers; ++l)
         {
@@ -632,6 +713,18 @@ public:
                 auto& kv = freeKick();
                 kv.start (s, pad, l, choke, padGainDb, padPan, vel, hitSeed, bpm);
                 kv.age = ++counter;
+                continue;
+            }
+            if ((int) s[iGen] == gSnare)
+            {
+                if (! snareParamsValid (s)) continue;
+                // sama pad+kerros: edellinen häivytetään (nopeat rullaukset eivät puuroudu)
+                for (auto& sv : snares) if (sv.active && sv.pad == pad && sv.layer == l) sv.release();
+                SnareVoice* f = nullptr;
+                for (auto& sv : snares) if (! sv.active) { f = &sv; break; }
+                if (! f) { f = &snares[0]; for (auto& sv : snares) if (sv.age < f->age) f = &sv; }
+                f->start (s, pad, l, choke, padGainDb, padPan, vel, hitSeed);
+                f->age = ++counter;
                 continue;
             }
             if ((int) s[iGen] != gClap) continue;
@@ -659,15 +752,17 @@ public:
         for (auto& v : voices) if (v.active) v.render (L, R, n);
         for (auto& h : hats) if (h.active) h.render (L, R, n);
         for (auto& k : kicks) if (k.active) k.render (L, R, n);
+        for (auto& sv : snares) if (sv.active) sv.render (L, R, n);
     }
     bool anyActive() const
     {
         for (auto& v : voices) if (v.active) return true;
         for (auto& h : hats) if (h.active) return true;
         for (auto& k : kicks) if (k.active) return true;
+        for (auto& sv : snares) if (sv.active) return true;
         return false;
     }
-    void allOff() { for (auto& v : voices) v.active = false; for (auto& h : hats) h.active = false; for (auto& k : kicks) k.active = false; }
+    void allOff() { for (auto& v : voices) v.active = false; for (auto& h : hats) h.active = false; for (auto& k : kicks) k.active = false; for (auto& sv : snares) sv.active = false; }
 
 private:
     float coef (double sec) const { return 1.0f - (float) std::exp (-1.0 / (sec * fs)); }
@@ -688,6 +783,7 @@ private:
     std::vector<ClapVoice> voices;
     std::vector<HatVoice> hats;
     std::vector<KickVoice> kicks;
+    std::vector<SnareVoice> snares;
     double bpm = 120.0;
     KickVoice& freeKick()
     {

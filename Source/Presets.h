@@ -557,6 +557,61 @@ inline Pads hatBellTick()    // harvat osasävelet ja kelloa: helisevä metallin
 {
     return one (hatv (0, { { iHatModes, 30 }, { iHatBell, 0.45f }, { iHatShimmer, 0.2f }, { iHatFm, 0.2f }, { iHatDecay, 180 }, { iHatTone, 0.2f }, { iHatBits, 8 } }));
 }
+// --- Virvelit (kdrum::Snare)
+inline LayerSnap snare (std::initializer_list<std::pair<int, float>> v = {})
+{
+    auto s = defaultLayer (gSnare);
+    for (auto& x : v) s[(size_t) x.first] = x.second;
+    return s;
+}
+inline Pads snInit() { return one (snare()); }
+inline Pads snTight() { return one (snare ({ { iSnTune, 215 }, { iSnBodyDecay, 80 }, { iSnWireDecay, 110 }, { iSnPos, 0.45f }, { iSnWireHz, 5200 }, { iSnSnap, 0.45f } })); }
+inline Pads snFat() { return one (snare ({ { iSnTune, 150 }, { iSnBodyDecay, 220 }, { iSnPos, 0.1f }, { iSnOvertones, 0.35f }, { iSnWireDecay, 260 }, { iSnWireHz, 3200 }, { iSnDrive, 0.25f }, { iSnPitch, 14 } })); }
+inline Pads snPiccolo() { return one (snare ({ { iSnTune, 290 }, { iSnBodyDecay, 90 }, { iSnPos, 0.6f }, { iSnOvertones, 0.7f }, { iSnWireDecay, 150 }, { iSnWireHz, 6000 }, { iSnWireTone, 0.8f }, { iSnPitch, 6 } })); }
+inline Pads sn808ish() { return one (snare ({ { iSnTune, 175 }, { iSnPos, 0.0f }, { iSnOvertones, 0.2f }, { iSnPitch, 2 }, { iSnBodyDecay, 160 }, { iSnWireHz, 6500 }, { iSnWireTone, 1.0f }, { iSnWireDecay, 170 }, { iSnSnap, 0.1f }, { iSnWidth, 0.0f } })); }
+// ehdollinen matto: räminän pituus tulee iskun voimasta
+inline Pads snRattle() { return one (snare ({ { iSnRattle, 1.0f }, { iSnThresh, 0.1f }, { iSnBodyDecay, 260 }, { iSnPos, 0.25f }, { iSnWireHz, 3800 } })); }
+inline Pads snBuzz() { return one (snare ({ { iSnRattle, 1.0f }, { iSnBuzz, 0.75f }, { iSnThresh, 0.06f }, { iSnBodyDecay, 320 }, { iSnTune, 165 }, { iSnPitch, 5 }, { iSnWireHz, 3000 }, { iSnWireTone, 0.3f } })); }
+inline Pads snGhost() { return one (snare ({ { iSnRattle, 0.8f }, { iSnThresh, 0.3f }, { iSnBodyDecay, 150 }, { iSnVelLevel, 0.9f }, { iSnSnap, 0.2f } })); }
+// ROM-virvelit
+inline Pads snRom8() { return one (snare ({ { iSnBits, 8 }, { iSnRate, 15000 }, { iSnTune, 200 }, { iSnWireDecay, 150 }, { iSnDrive, 0.15f }, { iSnWidth, 0.0f } })); }
+inline Pads snRom12() { return one (snare ({ { iSnBits, 12 }, { iSnRate, 26040 }, { iSnTune, 170 }, { iSnBodyDecay, 170 }, { iSnPos, 0.15f }, { iSnLp, 11000 }, { iSnDrive, 0.2f }, { iSnWidth, 0.0f } })); }
+inline Pads snCrushed() { return one (snare ({ { iSnBits, 4 }, { iSnRate, 9000 }, { iSnWireDecay, 240 }, { iSnHp, 150 } })); }
+// taputusvirveli, kanttilyönnit, lyöntikohta
+inline Pads snClap() { return one (snare ({ { iSnBursts, 3 }, { iSnBurstMs, 10 }, { iSnWireHz, 2600 }, { iSnWireTone, 0.25f }, { iSnWireDecay, 230 }, { iSnBody, 0.6f }, { iSnWidth, 0.6f } })); }
+inline Pads snRimshot() { return one (snare ({ { iSnRim, 1.0f }, { iSnPos, 0.7f }, { iSnBody, 0.7f }, { iSnWire, 0.6f }, { iSnSnap, 0.6f }, { iSnWireDecay, 150 } })); }
+inline Pads snSideStick() { return one (snare ({ { iSnRim, 1.0f }, { iSnBody, 0.15f }, { iSnWire, 0.06f }, { iSnSnap, 0.7f }, { iSnWireDecay, 60 }, { iSnHp, 250 } })); }
+inline Pads snEdge() { return one (snare ({ { iSnPos, 0.95f }, { iSnOvertones, 0.8f }, { iSnBodyDecay, 200 }, { iSnWire, 0.5f }, { iSnWireTone, 0.7f } })); }
+// viritetty: sama virveli kvinttiä ylempänä (kopioi padeille ja muuta NOTE +/-)
+inline Pads snNote() { return one (snare ({ { iSnSemi, 7 }, { iSnBodyDecay, 260 }, { iSnOvertones, 0.25f }, { iSnPos, 0.1f }, { iSnPitch, 3 }, { iSnWire, 0.45f }, { iSnRattle, 0.6f } })); }
+// --- Uudet taputukset (2.12.2026)
+inline Pads clapMetal()   // purskeiden sisältö on 909-hatin metallia
+{
+    auto s = tr909()[0];
+    s[iNoiseA] = 8; s[iNoiseMix] = 0.0f; s[iMetalHz] = 205; s[iBodyAmt] = 0.35f; s[iLpHz] = 15000; s[iHpHz] = 700; s[iPalmAmt] = 0.2f;
+    return one (s);
+}
+inline Pads clapMetalLow() { auto s = clapMetal()[0]; s[iMetalHz] = 120; s[iNoiseB] = 0; s[iNoiseMix] = 0.25f; s[iBodyAmt] = 0.5f; return one (s); }
+inline Pads clapChord()   // A-duuri soi taputuksen alla
+{
+    auto s = tr909()[0];
+    s[iChordMix] = 0.6f; s[iChordNote] = 69; s[iChordType] = 2; s[iChordRing] = 0.55f;
+    return one (s);
+}
+inline Pads clapBell() { auto s = tr808()[0]; s[iChordMix] = 0.85f; s[iChordNote] = 76; s[iChordType] = 5; s[iChordRing] = 0.9f; s[iTailLevel] = 0.2f; return one (s); }
+inline Pads clapBounce()  // kimpoava: välit lyhenevät, purskeet lyhenevät ja kirkastuvat
+{
+    auto s = defaultLayer();
+    s[iClappers] = 1; s[iBursts] = 8; s[iSpacing] = 34; s[iSpaceSkew] = -0.24f; s[iBurstLen] = 16; s[iLenSkew] = -0.16f; s[iTilt] = -0.55f; s[iBurstShift] = 1.2f;
+    s[iTailLevel] = 0.0f; s[iRoomMix] = 0.12f; s[iLifeTime] = 0.0f; s[iLifeBurst] = 0.0f;
+    return one (s);
+}
+inline Pads clapCrowdVel() // velocity = väkijoukon koko
+{
+    auto s = defaultLayer();
+    s[iClappers] = 8; s[iVelCrowd] = 1.0f; s[iTimeSpread] = 14; s[iToneSpread] = 5; s[iStereoSpread] = 0.8f; s[iLevelSpread] = 4; s[iRoomMix] = 0.2f; s[iRoomSize] = 0.6f;
+    return one (s);
+}
 // --- Bassorummut (kdrum::Kick)
 inline LayerSnap kick (int model, std::initializer_list<std::pair<int, float>> v = {})
 {
@@ -672,6 +727,14 @@ inline const std::vector<Start>& starts()
         { "MINIMAL TICK", "HAT", hatMinimalTick, catHat, 1 }, { "HOUSE OPEN", "HAT", hatHouseOpen, catHat, 1 }, { "SIZZLE", "HAT", hatSizzle, catHat, 1 },
         { "SHAKER HAT", "HAT", hatShaker, catHat, 1 }, { "CRUNCH HAT", "HAT", hatCrunch, catHat, 1 }, { "BELL TICK", "HAT", hatBellTick, catHat, 1 },
         { "SQUARE METAL", "HAT", hatSquareMetal, catHat, 1 }, { "SAW FIZZ", "HAT", hatSawFizz, catHat, 1 }, { "GRIT OPEN", "HAT", hatGritOpen, catHat, 1 },
+        { "SNARE", "SNARE", snInit, catSnare, 0 }, { "TIGHT SNARE", "SNARE", snTight, catSnare, 0 }, { "FAT SNARE", "SNARE", snFat, catSnare, 0 },
+        { "PICCOLO", "SNARE", snPiccolo, catSnare, 0 }, { "808-ISH SNARE", "SNARE", sn808ish, catSnare, 0 },
+        { "RATTLE SNARE", "SNARE", snRattle, catSnare, 0 }, { "BUZZ SNARE", "SNARE", snBuzz, catSnare, 0 }, { "GHOST SNARE", "SNARE", snGhost, catSnare, 0 },
+        { "ROM SNARE 8", "SNARE", snRom8, catSnare, 0 }, { "ROM SNARE 12", "SNARE", snRom12, catSnare, 0 }, { "CRUSHED SNARE", "SNARE", snCrushed, catSnare, 0 },
+        { "CLAP SNARE", "SNARE", snClap, catSnare, 0 }, { "RIMSHOT", "SNARE", snRimshot, catSnare, 0 }, { "SIDE STICK", "SNARE", snSideStick, catSnare, 0 },
+        { "EDGE SNARE", "SNARE", snEdge, catSnare, 0 }, { "NOTE SNARE", "SNARE", snNote, catSnare, 0 },
+        { "METAL CLAP", "NEW CLAPS", clapMetal }, { "METAL CLAP LOW", "NEW CLAPS", clapMetalLow }, { "CHORD CLAP", "NEW CLAPS", clapChord },
+        { "BELL CLAP", "NEW CLAPS", clapBell }, { "BOUNCE CLAP", "NEW CLAPS", clapBounce }, { "CROWD BY VELOCITY", "NEW CLAPS", clapCrowdVel },
     };
     return s;
 }
@@ -719,7 +782,7 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.7f, 8.1f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f };
+    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -4.2f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.7f, 8.1f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, -2.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum
