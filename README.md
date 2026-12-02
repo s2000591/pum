@@ -109,6 +109,10 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
   **909 B (ROB ROY)**, kalibroitu Rob Royn 909-sarjan taputukseen: kapeampi ja tummempi (purskeet
   kaistanpäästetty ~1 kHz, neljäs purske venyy, häntä kapea ~950 Hz). Ero oikeaan: spektri 3,3 dB,
   verho 2,1 dB (10 ms) / 3,7 dB (1 ms).
+- **2.12.2026 (5), v0.3.5:** avoimen hatin häntä ja runko. Hännän diskantti oli mallissa 6-bittisen ROMin kohinalattiaa
+  (tasainen suhina, joka toi mieleen akustisen hatin): nyt ROM on lähes tasainen ja verho tehdään soitossa, joten häntä
+  pysyy metallisena loppuun asti. Vaimeneminen ja taso on sovitettu oikeaan 909:ään kolmasosaoktaaveittain; 0,4–2,5 kHz
+  sai lisää runkoa (ääni oli ohut). Oletus-FM 0,8 → 1,0. `samples/43_909_open.mp3` päivitetty.
 - **2.12.2026 (4), v0.3.4:** avoimen hatin matala-keskialue (0,4–1,6 kHz) alkaa voimakkaampana ja vaimenee nopeammin,
   kuten oikeassa 909:ssä: isku ei enää kuulosta aavistuksen korkeammalta kuin oikea. Spektriero 3,85 → 3,15 dB.
   `samples/43_909_open.mp3` päivitetty.
