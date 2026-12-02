@@ -109,6 +109,12 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
   **909 B (ROB ROY)**, kalibroitu Rob Royn 909-sarjan taputukseen: kapeampi ja tummempi (purskeet
   kaistanpäästetty ~1 kHz, neljäs purske venyy, häntä kapea ~950 Hz). Ero oikeaan: spektri 3,3 dB,
   verho 2,1 dB (10 ms) / 3,7 dB (1 ms).
+- **2.12.2026 (3), v0.3.3:** avoimen hatin aluke ja häntä (kirjaston `RomCymbal`). Alun muoto on nyt mitattu
+  oikeasta 909:stä (heikko kosketus, napsahdus ~0,75 ms, vaimeampi jakso, runko täyteen ~3 ms), diskantin roiske
+  on ensimmäiset ~40 ms tasanteena rungon yläpuolella, ja ROM tallennetaan loivemmin vaimenevana (soitto palauttaa
+  verhon), jolloin häntä ei muutu kvantisointikohinaksi vaan pysyy metallisena loppuun asti. Alukkeen virhe
+  3,4 → 0,8 dB, huipun ja rungon suhde 15 → 17–18 dB (oikea 18,2). Oletus-FM avoimelle hatille 0,5 → 0,8.
+  `samples/43_909_open.mp3` päivitetty.
 - **2.12.2026 (2), v0.3.2:** avoimen hatin pohjakohina uusiksi (kirjaston `RomCymbal`). Toinen, riippumaton
   909-sarja näytti, että vanha ydin oli liian harva ja vakaa (250 tasaista siniä): nyt 1000 huojuvaa moodia,
   64 oikeasta 909:stä mitattua kiinteää osasäveltä (ryppäät 3,8–7,5 kHz antavat hatille sen sävelen) ja lievä
