@@ -3,6 +3,7 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "PluginProcessor.h"
 namespace ui { class LogicView; class PageTabs; }   // LOGIC-MODUULI
+namespace ui { class SamplePanel; }                 // SAMPLER-MODUULI
 
 // 80-luvun pääte: musta pohja, yksi fosforiväri kolmena kirkkautena.
 namespace ui
@@ -185,9 +186,12 @@ public:
 };
 } // namespace ui
 
-class PumEditor : public juce::AudioProcessorEditor, private juce::Timer
+class PumEditor : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
+    // SAMPLER-MODUULI: äänitiedoston pudotus padille
+    bool isInterestedInFileDrag (const juce::StringArray&) override;
+    void filesDropped (const juce::StringArray&, int x, int y) override;
     explicit PumEditor (PumProcessor&);
     ~PumEditor() override;
     void paint (juce::Graphics&) override;
@@ -222,7 +226,9 @@ private:
     // LOGIC-MODUULI: logiikkasekvensseri sekvensserisivun toisena välilehtenä
     std::unique_ptr<ui::LogicView> logicView;
     std::unique_ptr<ui::PageTabs> seqTabs;
-    int seqPage = 1;   // F5 avaa viimeksi käytetyn: 1 = STEP, 4 = LOGIC
+    int seqPage = 1;
+    std::unique_ptr<ui::SamplePanel> samplePanel;   // SAMPLER-MODUULI
+    void updateGenPanels();   // F5 avaa viimeksi käytetyn: 1 = STEP, 4 = LOGIC
     ui::TextPanel help;
     ui::SetupPanel setup { ctx };
     ui::FKeyBar fbar;

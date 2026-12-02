@@ -128,6 +128,17 @@ Kuva oikealla ylhäällä näyttää rungon (kirkas) ja maton (himmeä) verhot d
   taputus, pitkällä soiva kello. TYPE: NOTE, FIFTH, MAJOR, MINOR, SUS4, OCTAVES.
 - **VEL > CROWD:** velocity ohjaa taputtajien määrää ja hajontaa (hiljaa yksi käsipari, täysillä koko joukko).
 
+## Sampleri (SAMPLE)
+
+![Sampleri](samples/sampleri.png)
+
+Viides generaattori: sample kerrokseen. Lataus LOAD-napilla tai pudottamalla tiedosto samplepaneeliin tai padille.
+Paneelissa aaltomuoto vedettävine alku-, loppu- ja jakokohtineen sekä analyysi (perussävel nuottina, huippu, RMS,
+transientin loppu). Pääominaisuus on **iskun ja rungon jako**: isku ja runko omilla tasoillaan, iskulla oma sävel ja
+ajoitus, ja kummankin voi kuunnella erikseen. Lisäksi sävel ja sävelverho, AHD-verho, suodin verhoineen, särö ja lo-fi.
+Samplet ja synteesi toimivat samassa padissa eri kerroksissa. Tarkemmin ja moduulin rajat:
+[docs/SAMPLERI.md](docs/SAMPLERI.md) (Toteutettu).
+
 ## Logiikkasekvensseri (LOGIC)
 
 ![Logiikkasekvensseri](samples/logiikka.png)
@@ -171,6 +182,10 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
   **909 B (ROB ROY)**, kalibroitu Rob Royn 909-sarjan taputukseen: kapeampi ja tummempi (purskeet
   kaistanpäästetty ~1 kHz, neljäs purske venyy, häntä kapea ~950 Hz). Ero oikeaan: spektri 3,3 dB,
   verho 2,1 dB (10 ms) / 3,7 dB (1 ms).
+- **2.12.2026 (10), v0.7.0:** sampleri (SAMPLE-generaattori, kirjaston `ksamp`): lataus ja pudotus padille,
+  samplepaneeli, iskun ja rungon jako, sävel, verhot, suodin, särö, lo-fi, analyysi. Erillinen moduuli (merkitty
+  `SAMPLER-MODUULI`). Kerroksen parametritaulukko kasvoi 384 → 448; vanhat kitit latautuvat ennallaan. Kitin tilaan
+  tallentuvat samplejen polut (ei upotusta vielä).
 - **2.12.2026 (9), v0.6.0:** logiikkasekvensseri (LOGIC-välilehti sekvensserisivulla, kirjaston `klogic::Machine`).
   Erillinen moduuli (`Source/LogicSeq.h`, `Source/LogicView.*`, kytkökset merkitty `LOGIC-MODUULI`), oletuksena pois
   päältä; vanhat kitit latautuvat ennallaan. Kahdeksan esimerkkiä, jotka soittavat oletuskitin rumpuja. Lisäksi

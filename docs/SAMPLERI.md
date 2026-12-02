@@ -1,6 +1,46 @@
 # Pum sampleriksi – ideat ja suunnitelma
 
-Tavoite: Pum korvaa ADSR Drum Machinen (ja TAL-Drumin) omassa käytössä. Tässä vaiheessa vain suunnitelma, ei koodia.
+Tavoite: Pum korvaa ADSR Drum Machinen (ja TAL-Drumin) omassa käytössä. Ensimmäinen versio on toteutettu (v0.7.0,
+ks. Toteutettu alla); muu on yhä suunnitelmaa.
+
+## Toteutettu (v0.7.0, 2.12.2026)
+
+Ensimmäinen versio: SAMPLE-generaattori samaan kerrosmalliin kuin CLAP, CYMBAL, KICK ja SNARE. Kuuntelukoe tekemättä.
+
+- **Lataus:** LOAD-nappi tai tiedoston pudotus samplepaneeliin tai padille (WAV, AIFF, FLAC, OGG, MP3; enintään 60 s).
+  Pudotus padille: padin valittuun kerrokseen, jos se on SAMPLE, muuten ensimmäiseen tyhjään kerrokseen. Useampi
+  tiedosto täyttää seuraavat padit. Kerroksen oikean napin valikossa Init sample.
+- **Samplepaneeli** (oikea yläkulma verhoeditorin paikalla): aaltomuoto, alku-, loppu- ja jakokohta vedettävissä,
+  ZOOM (iskun lähikuva), AUTO SPLIT, LISTEN (molemmat / isku / runko), analyysi: pituus, näytetaajuus, huippu, RMS,
+  **perussävel nuottina** (YIN, esim. `A1 +2c (55.1 Hz)`) ja transientin loppu.
+- **SAMPLE:** alku, loppu, häivytykset, takaperin, normalisointi.
+- **PITCH:** sävel ja sentit (Hermite-interpolointi; sinc on yhä suunnitelmaa), sävelverho (määrä, aika).
+- **AMP:** attack, hold, decay (0 = soi loppuun), käyrä, velocity.
+- **SPLIT (iskun ja rungon jako, ajan mukaan):** jakokohta, ristihäivytys, iskun ja rungon tasot, iskun sävel rungosta
+  riippumatta, iskun ajoitus (+ = isku myöhemmin, - = runko myöhemmin), kuuntelu erikseen. Samoilla asetuksilla tulos
+  on täsmälleen alkuperäinen sample (testattu). Taajuusjako ja osien omat ketjut ovat yhä suunnitelmaa.
+- **FILTER:** LP / HP / BP, resonanssi, verho (oktaavit, aika), velocity.
+- **DRIVE:** soft, hard clip, fold. **LO-FI:** bitit ja näytetaajuus.
+- **Tallennus:** kerros tallentaa samplen tunnisteen; kitin tilaan tallentuvat tiedostopolut (`SAMPLES`), ja samplet
+  luetaan uudelleen latauksessa. Puuttuva tiedosto: kerros on hiljaa ja paneeli näyttää polun. Upotus on suunnitelmaa.
+- Synteesi ja samplet samassa padissa toimivat sellaisenaan (esim. sample-runko + KICKin klikki toisessa kerroksessa).
+
+**Moduulin rajat** (erotettavissa omaksi pluginikseen):
+
+| Tiedosto | Sisältö |
+|---|---|
+| `lib/kirjasto/include/Sampler.h` | ääni (`ksamp::Voice`) ja analyysi (`ksamp::analyze`), ei JUCEa; testit kirjaston `tests/sampler_test.cpp` |
+| `Source/SampleParams.h` | parametrien indeksit (kerroksen taulukossa 384–417) ja rivit |
+| `Source/SampleGen.h` | samplepankki (`SampleBank`), parametrimuunnos, ääni (`SampleVoice`), ei JUCEa |
+| `Source/SampleView.h/.cpp` | samplepaneeli ja lataus |
+
+Muualla viittaukset on merkitty kommentilla `SAMPLER-MODUULI`: `Layout.h` (indeksit, rivit, generaattori; kerroksen
+taulukko kasvoi 384 → 448), `Engine.h` (äänet, pankki), `PluginProcessor.h/.cpp` (pankki, tiedoston luku, tallennus),
+`PluginEditor.h/.cpp` (paneeli, sarakkeet, valikko, pudotus padille), `CMakeLists.txt`, `tests/RenderTest.cpp`.
+
+Seuraavat askeleet suunnitelman vaiheista: kerroksen ketju (EQ, kompressori, clipperi, transienttimuokkain), osien omat
+ketjut ja taajuusjako, padin yhteinen verho, velocity-kerrokset ja round robin, upotus, sinc-interpolointi, sävel
+ilman pituuden muutosta, jäädytys.
 
 ## Käyttäjän tarpeet (2.12.2026)
 

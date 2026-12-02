@@ -33,6 +33,8 @@ PumProcessor::PumProcessor()
     compAmt = apvts.getRawParameterValue ("comp");
     compSpeed = apvts.getRawParameterValue ("compSpeed");
     engine.setRomBank (&romBank);
+    engine.setSampleBank (&sampleBank); offline.setSampleBank (&sampleBank);   // SAMPLER-MODUULI
+    formats.registerBasicFormats();
     refreshRoms();
     startTimerHz (15);
 
@@ -247,6 +249,11 @@ void PumProcessor::getStateInformation (juce::MemoryBlock& destData)
             le->setAttribute ("v", floatsToString (snap.data(), kLayerFloats));
         }
     }
+    {   // SAMPLER-MODUULI: samplejen polut (samplet itse luetaan uudelleen latauksessa)
+        auto* se = root.createNewChildElement ("SAMPLES");
+        for (int id = 1; id <= pum::SampleBank::kSlots; ++id)
+            if (sampleBank.used (id)) { auto* e = se->createNewChildElement ("S"); e->setAttribute ("id", id); e->setAttribute ("path", juce::String (sampleBank.path (id))); }
+    }
     {   // LOGIC-MODUULI
         const auto ls = logic.snap();
         root.createNewChildElement ("LOGIC")->setAttribute ("v", floatsToString (ls.data(), pum::logic::kLogicFloats));
@@ -280,6 +287,20 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
             stringToFloats (le->getStringAttribute ("v"), snap.data(), kLayerFloats);
             writeLayer (kit.pad[(size_t) p].layer[(size_t) l], snap);
         }
+    }
+    {   // SAMPLER-MODUULI: samplet uudelleen tiedostoista (puuttuva tiedosto = hiljainen kerros, polku säilyy)
+        const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        sampleBank.clear (now);
+        if (auto* se = xml->getChildByName ("SAMPLES"))
+            for (auto* e : se->getChildWithTagNameIterator ("S"))
+            {
+                const int id = e->getIntAttribute ("id", 0);
+                const juce::String path = e->getStringAttribute ("path");
+                juce::String err;
+                auto d = readSampleFile (juce::File (path), err);
+                if (! d) { d = std::make_unique<ksamp::SampleData>(); d->length = 0; }   // muistetaan polku, vaikka tiedosto puuttuu
+                sampleBank.put (id, std::move (d), path.toStdString(), now);
+            }
     }
     {   // LOGIC-MODUULI: puuttuu vanhoista tiloista -> oletukset (pois päältä)
         auto ls = pum::logic::defaults();
@@ -400,3 +421,44 @@ int PumProcessor::renderPreview (int pad, std::vector<float>& L, std::vector<flo
 #ifndef PUM_NO_PLUGIN_ENTRY
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new PumProcessor(); }
 #endif
+
+// ---------------------------------------------------------------------------
+// SAMPLER-MODUULI: tiedoston luku ja kytkentä kerrokseen (viestisäie)
+std::unique_ptr<ksamp::SampleData> PumProcessor::readSampleFile (const juce::File& f, juce::String& err)
+{
+    std::unique_ptr<juce::AudioFormatReader> r (formats.createReaderFor (f));
+    if (! r) { err = "CANNOT READ " + f.getFileName(); return nullptr; }
+    const juce::int64 maxLen = (juce::int64) (r->sampleRate * 60.0);
+    const int n = (int) std::min (r->lengthInSamples, maxLen);
+    if (n < 16) { err = "TOO SHORT: " + f.getFileName(); return nullptr; }
+    juce::AudioBuffer<float> b ((int) std::min<unsigned int> (2u, std::max (1u, r->numChannels)), n);
+    r->read (&b, 0, n, 0, true, true);
+    auto d = std::make_unique<ksamp::SampleData>();
+    d->rate = r->sampleRate; d->length = n; d->channels = b.getNumChannels();
+    for (int c = 0; c < d->channels; ++c) d->ch[c].assign (b.getReadPointer (c), b.getReadPointer (c) + n);
+    // kaksi samaa kanavaa = mono
+    if (d->channels == 2 && d->ch[0] == d->ch[1]) { d->channels = 1; d->ch[1].clear(); }
+    ksamp::analyze (*d);
+    if (r->lengthInSamples > maxLen) err = "CUT TO 60 S: " + f.getFileName();
+    return d;
+}
+
+juce::String PumProcessor::loadSample (int pad, int layer, const juce::File& f)
+{
+    juce::String err;
+    auto d = readSampleFile (f, err);
+    if (! d) return err;
+    const double split = d->splitMs;
+    const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    const int id = sampleBank.add (std::move (d), f.getFullPathName().toStdString(), now);
+    if (id == 0) return "TOO MANY SAMPLES (128)";
+    auto& ld = kit.pad[(size_t) pad].layer[(size_t) layer];
+    pum::LayerSnap s; pum::readLayer (ld, s);
+    if ((int) s[pum::iGen] != pum::gSample || ! pum::sampleParamsValid (s)) s = pum::defaultLayer (pum::gSample);
+    s[pum::iSmId] = (float) id;
+    s[pum::iSmStart] = 0.0f; s[pum::iSmEnd] = 1.0f;
+    s[pum::iSmSplitMs] = (float) split;
+    pum::writeLayer (ld, s);
+    if (padNames[pad].isEmpty() || padNames[pad] == "PAD") padNames.set (pad, f.getFileNameWithoutExtension().toUpperCase().substring (0, 16));
+    return err;
+}

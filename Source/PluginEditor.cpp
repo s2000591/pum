@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "LogicView.h"   // LOGIC-MODUULI
+#include "SampleView.h"  // SAMPLER-MODUULI
 #include "BinaryData.h"
 #include "ui/Tooltip.h"
 #include <complex>
@@ -260,7 +261,7 @@ void LayerList::mouseDown (const juce::MouseEvent& e)
     repaint();
     if (! e.mods.isPopupMenu()) return;
     juce::PopupMenu m;
-    m.addItem (1, "Init clap"); m.addItem (6, "Init cymbal"); m.addItem (7, "Init kick"); m.addItem (8, "Init snare"); m.addItem (2, "Copy layer"); m.addItem (3, "Paste layer", hasClip); m.addItem (4, "Clear (off)"); m.addItem (5, "Mute / unmute");
+    m.addItem (1, "Init clap"); m.addItem (6, "Init cymbal"); m.addItem (7, "Init kick"); m.addItem (8, "Init snare"); m.addItem (9, "Init sample"); m.addItem (2, "Copy layer"); m.addItem (3, "Paste layer", hasClip); m.addItem (4, "Clear (off)"); m.addItem (5, "Mute / unmute");
     juce::Component::SafePointer<LayerList> sp (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [sp, l] (int r)
     {
@@ -271,6 +272,7 @@ void LayerList::mouseDown (const juce::MouseEvent& e)
         else if (r == 6) writeLayer (ld, defaultLayer (gHat));
         else if (r == 7) writeLayer (ld, defaultLayer (gKick));
         else if (r == 8) writeLayer (ld, defaultLayer (gSnare));
+        else if (r == 9) writeLayer (ld, defaultLayer (gSample));
         else if (r == 2) { readLayer (ld, sp->clip); sp->hasClip = true; }
         else if (r == 3 && sp->hasClip) writeLayer (ld, sp->clip);
         else if (r == 4) writeLayer (ld, emptyLayer());
@@ -408,7 +410,7 @@ void HitView::paint (juce::Graphics& g)
         g.drawText (i == 0 ? (cym ? "ATTACK" : "BURSTS") : "FULL", zr, juce::Justification::centred);
     }
     g.setColour (c.dim); g.setFont (mono (11.5f));
-    g.drawText (gnow == gHat ? "909 ROM cymbal" : gnow == gSnare ? juce::String ("snare") : gnow == gKick ? juce::String ("kick ") + kickModelNames()[juce::jlimit (0, 7, (int) ctx.get (iKModel))] : "drag bars: time / level", getWidth() - 330, 3, 180, 16, juce::Justification::right);
+    g.drawText (gnow == gHat ? "909 ROM cymbal" : gnow == gSample ? juce::String ("sample") : gnow == gSnare ? juce::String ("snare") : gnow == gKick ? juce::String ("kick ") + kickModelNames()[juce::jlimit (0, 7, (int) ctx.get (iKModel))] : "drag bars: time / level", getWidth() - 330, 3, 180, 16, juce::Justification::right);
 
     // aaltomuoto (min/max pikselisarakkeittain)
     if (len > 1)
@@ -972,6 +974,10 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     for (auto* c : std::initializer_list<juce::Component*> { &pads, &layers, &hit, &envEd, &seq, &help, &setup, &fbar })
         addAndMakeVisible (c);
     fbar.onKey = [this] (int k) { fkey (k); };
+    // SAMPLER-MODUULI
+    samplePanel = std::make_unique<ui::SamplePanel> (ctx);
+    samplePanel->loaded = [this] { refreshAll(); };
+    addChildComponent (*samplePanel);
     // LOGIC-MODUULI
     logicView = std::make_unique<ui::LogicView> (proc);
     logicView->status = ctx.status;
@@ -1046,6 +1052,13 @@ void PumEditor::setLayerValue (int idx, float v)
         for (int i = 0; i < kLayerFloats; ++i) if (isKickIdx (i)) ctx.at (i).store (s[(size_t) i]);
         ctx.dataChanged();
     }
+    if (idx == iGen && (int) v == gSample && ! sampleParamsValid (ctx.snap()))   // SAMPLER-MODUULI
+    {
+        auto s = ctx.snap();
+        for (auto& d : sampleDescs()) s[(size_t) d.idx] = d.def;
+        for (int i = iSmFirst; i <= iSmLast; ++i) ctx.at (i).store (s[(size_t) i]);
+        ctx.dataChanged();
+    }
     if (idx == iGen && (int) v == gSnare && ! snareParamsValid (ctx.snap()))
     {
         // vanhassa tilassa virvelin arvot ovat nollia: ladataan oletukset
@@ -1057,6 +1070,7 @@ void PumEditor::setLayerValue (int idx, float v)
     if (idx == iGen || idx == iLevel || idx == iMute) layers.repaint();
     if (viewGen() != before || idx == iHatType || idx == iKModel) { refreshAll(); envEd.repaint(); }
     if (viewGen() == gKick || viewGen() == gSnare) envEd.repaint();
+    updateGenPanels();
 }
 
 void PumEditor::buildRows()
@@ -1070,11 +1084,13 @@ void PumEditor::buildRows()
     static const std::vector<std::vector<juce::String>> kickCols = {
         { "LAYER", "KICK" }, { "PITCH", "MODEL" }, { "AMP" }, { "CLICK", "KNOCK", "SUB" }, { "DRIVE", "OUT", "RUMBLE" } };
     const int x0 = 264, y0 = 314, colW = 186, gap = 8, rowH = 19, hdrH = 22;
+    static const std::vector<std::vector<juce::String>> sampleCols = {   // SAMPLER-MODUULI
+        { "LAYER", "SAMPLE" }, { "PITCH", "AMP" }, { "SPLIT" }, { "FILTER" }, { "DRIVE", "LO-FI" } };
     static const std::vector<std::vector<juce::String>> snareCols = {
         { "LAYER", "SNARE" }, { "BODY", "BURSTS", "ROM" }, { "WIRES" }, { "OUT" } };
-    for (int gview : { gClap, gHat, gKick, gSnare })
+    for (int gview : { gClap, gHat, gKick, gSnare, gSample })
     {
-    const auto& cols = gview == gHat ? hatCols : gview == gKick ? kickCols : gview == gSnare ? snareCols : clapCols;
+    const auto& cols = gview == gHat ? hatCols : gview == gKick ? kickCols : gview == gSnare ? snareCols : gview == gSample ? sampleCols : clapCols;
     for (int ci = 0; ci < (int) cols.size(); ++ci)
     {
         int y = y0;
@@ -1161,6 +1177,7 @@ void PumEditor::resized()
     layers.setBounds (12, 446 + 18, 240, 92);
     hit.setBounds (264, 52, 562, 250);
     envEd.setBounds (836, 52, 392, 250);
+    if (samplePanel) samplePanel->setBounds (envEd.getBounds());   // SAMPLER-MODUULI
     paramArea = { 264, 312, 964, 450 };
     seq.setBounds (paramArea.withTrimmedTop (22));
     logicView->setBounds (paramArea.withTrimmedTop (22));   // LOGIC-MODUULI
@@ -1252,6 +1269,7 @@ void PumEditor::refreshAll()
     for (auto& r : padRows) r->repaint();
     repaint (paramArea);
     pads.repaint(); layers.repaint(); envEd.repaint(); seq.repaint(); setup.repaint();
+    updateGenPanels();
     dirty = true;
     repaint (0, 0, getWidth(), 46);
 }
@@ -1261,7 +1279,7 @@ void PumEditor::randomize()
     juce::Random rnd;
     for (const auto& d : descs())
     {
-        if (d.idx < iNoiseA || ctx.locks[(size_t) d.idx] || ! descForGen (d.idx, viewGen()) || d.idx == iHatType || d.idx == iKModel || d.idx == iKDecayUnit) continue;
+        if (d.idx < iNoiseA || ctx.locks[(size_t) d.idx] || ! descForGen (d.idx, viewGen()) || d.idx == iHatType || d.idx == iKModel || d.idx == iKDecayUnit || d.idx == iSmListen) continue;
         if (d.unit == uChoice)
         {
             if (rnd.nextFloat() < 0.3f) ctx.at (d.idx).store ((float) rnd.nextInt (d.nChoices));
@@ -1395,4 +1413,50 @@ void PumEditor::timerCallback()
         envEd.repaint(); layers.repaint();
     }
     if (statusText.isNotEmpty() && juce::Time::getMillisecondCounter() - statusTime > 5000) { statusText.clear(); repaint (0, 0, getWidth(), 46); }
+}
+
+// ---------------------------------------------------------------------------
+// SAMPLER-MODUULI: samplepaneeli korvaa verhoeditorin, kun kerros on SAMPLE; äänitiedoston pudotus padille
+void PumEditor::updateGenPanels()
+{
+    if (! samplePanel) return;
+    const bool smp = (int) ctx.get (iGen) == gSample;
+    samplePanel->setVisible (smp);
+    envEd.setVisible (! smp);
+    if (smp) samplePanel->repaint();
+}
+bool PumEditor::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    for (auto& f : files) if (ui::SamplePanel::isAudioFile (f)) return true;
+    return false;
+}
+void PumEditor::filesDropped (const juce::StringArray& files, int x, int y)
+{
+    // padin päälle: sen valittuun kerrokseen, jos se on SAMPLE, muuten ensimmäiseen tyhjään (tai valittuun);
+    // muualle: nykyisen padin nykyiseen kerrokseen. Useampi tiedosto täyttää seuraavat padit.
+    const auto pr = pads.getBounds();
+    int pad = ctx.pad;
+    if (pr.contains (x, y))
+    {
+        const int col = juce::jlimit (0, 3, (x - pr.getX()) * 4 / pr.getWidth()), row = juce::jlimit (0, 3, (y - pr.getY()) * 4 / pr.getHeight());
+        pad = row * 4 + col;
+    }
+    for (auto& f : files)
+    {
+        if (! ui::SamplePanel::isAudioFile (f) || pad >= kPads) continue;
+        int layer = ctx.layer;
+        if (pad != ctx.pad || (int) proc.kit.pad[(size_t) pad].layer[(size_t) layer].v[iGen].load() != gSample)
+        {
+            layer = -1;
+            for (int l = 0; l < kLayers && layer < 0; ++l)
+                if ((int) proc.kit.pad[(size_t) pad].layer[(size_t) l].v[iGen].load() == gSample) layer = l;
+            for (int l = 0; l < kLayers && layer < 0; ++l)
+                if ((int) proc.kit.pad[(size_t) pad].layer[(size_t) l].v[iGen].load() == gOff) layer = l;
+            if (layer < 0) layer = pad == ctx.pad ? ctx.layer : 0;
+        }
+        ui::SamplePanel::loadInto (ctx, pad, layer, juce::File (f));
+        ctx.pad = pad; ctx.layer = layer;
+        ++pad;
+    }
+    refreshAll();
 }

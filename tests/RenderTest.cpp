@@ -185,6 +185,37 @@ int main (int argc, char** argv)
         check (r1 < r0 - 1.0f && b.getMagnitude (0, b.getNumSamples()) <= 1.0f,
                String::formatted ("kompressori: kova/hiljainen %.1f -> %.1f dB, GR %.1f dB", r0, r1, proc.compGrDb.load()));
     }
+    { // SAMPLER-MODUULI: sample tiedostosta, soitto, jako, tallennus ja lataus
+        const File wav = dir.getChildFile ("test_kick_in.wav");
+        {
+            AudioBuffer<float> k (1, (int) (0.5 * SR));
+            for (int n = 0; n < k.getNumSamples(); ++n)
+            {
+                const double t = n / SR;
+                k.setSample (0, n, (float) (0.8 * std::sin (2 * MathConstants<double>::pi * 55.0 * t) * std::exp (-t * 7.0) + (t < 0.004 ? 0.6 * std::sin (n * 1.7) : 0.0)));
+            }
+            writeWav (wav, k);
+        }
+        PumProcessor proc;
+        if (auto* v = proc.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+        const auto err = proc.loadSample (0, 1, wav);
+        const auto* d = proc.sampleBank.get ((int) proc.kit.pad[0].layer[1].v[pum::iSmId].load());
+        check (err.isEmpty() && d != nullptr && std::abs (d->rootHz - 55.0) < 2.0,
+               String::formatted ("sampleri: lataus ja analyysi (perussävel %.1f Hz, jako %.1f ms)", d ? d->rootHz : 0.0, d ? d->splitMs : 0.0));
+        for (int l : { 0, 2, 3 }) proc.kit.pad[0].layer[(size_t) l].v[pum::iMute].store (1.0f);
+        auto a = render (proc, { { 0.05, pum::kFirstNote + 0, 127 } }, 0.8);
+        const float pk = a.getMagnitude (0, a.getNumSamples());
+        check (pk > 0.2f && pk <= 1.0f, String::formatted ("sampleri: soi (huippu %.2f)", pk));
+        proc.kit.pad[0].layer[1].v[pum::iSmSplit].store (1.0f);
+        proc.kit.pad[0].layer[1].v[pum::iSmListen].store (2.0f);   // vain runko
+        auto b = render (proc, { { 0.05, pum::kFirstNote + 0, 127 } }, 0.8);
+        check (b.getMagnitude (0, (int) (0.051 * SR)) < 1e-4f && b.getMagnitude (0, b.getNumSamples()) > 0.1f, "sampleri: vain runko (alku hiljaa)");
+        MemoryBlock mb; proc.getStateInformation (mb);
+        PumProcessor proc2; proc2.setStateInformation (mb.getData(), (int) mb.getSize());
+        const auto* d2 = proc2.sampleBank.get ((int) proc2.kit.pad[0].layer[1].v[pum::iSmId].load());
+        check (d2 != nullptr && d2->length == d->length, "sampleri: tila tallentuu ja sample latautuu uudelleen");
+        writeWav (dir.getChildFile ("sample_body.wav"), b);
+    }
     { // editori
         PumProcessor proc;
         render (proc, { { 0.01, 36 + 4, 127 } }, 0.2);
@@ -208,6 +239,15 @@ int main (int argc, char** argv)
         shot ("editor_kick.png");
         if (pe) { pe->testSelect (7, 0); pe->testMode (1); }
         shot ("editor_seq.png");
+        // SAMPLER-MODUULI: sample padin 1 toiseen kerrokseen ja näkymä
+        {
+            const File wav = dir.getChildFile ("test_kick_in.wav");
+            if (pe) { pe->testMode (0); }
+            proc.loadSample (0, 1, wav);
+            proc.kit.pad[0].layer[1].v[pum::iSmSplit].store (1.0f);
+            if (pe) pe->testSelect (0, 1);
+            shot ("editor_sample.png");
+        }
         // LOGIC-MODUULI: esimerkki päälle ja näkymä
         proc.logic.load (pum::logic::makeExample (3));
         if (pe) pe->testMode (4);

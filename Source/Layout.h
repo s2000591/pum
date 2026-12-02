@@ -19,11 +19,11 @@
 
 namespace pum
 {
-constexpr int kPads = 16, kLayers = 4, kLayerFloats = 384, kPadFloats = 16, kSteps = 16;
+constexpr int kPads = 16, kLayers = 4, kLayerFloats = 448, kPadFloats = 16, kSteps = 16;
 constexpr int kMaxClappers = 8, kMaxBursts = 8, kEnvPoints = kdrum::kBpMax, kNumEnvs = 3;
 constexpr int kFirstNote = 36; // C1 = pad 1
 
-enum Generator { gOff = 0, gClap = 1, gHat = 2, gKick = 3, gSnare = 4, gCount };
+enum Generator { gOff = 0, gClap = 1, gHat = 2, gKick = 3, gSnare = 4, gSample = 5, gCount };
 
 // --- Kerroksen indeksit. 0..7 yhteiset kaikille generaattoreille.
 enum Idx
@@ -116,6 +116,12 @@ struct Desc
     int nChoices;
     const char* help;            // tooltip (suomeksi)
 };
+} // namespace pum
+#include "SampleParams.h"   // SAMPLER-MODUULI: SAMPLE-generaattorin indeksit ja rivit
+namespace pum
+{
+static_assert (iSnLast < iSmFirst && iSmLast < kLayerFloats, "sampleri ei mahdu");
+
 
 inline const char* const* noiseNames()
 {
@@ -140,7 +146,7 @@ inline const char* const* driveNames()
 }
 constexpr int kDriveTypes = 14;
 inline const char* const* threshNames() { static const char* n[] = { "TIME", "THRESHOLD" }; return n; }
-inline const char* const* genNames() { static const char* n[] = { "OFF", "CLAP", "CYMBAL", "KICK", "SNARE" }; return n; }
+inline const char* const* genNames() { static const char* n[] = { "OFF", "CLAP", "CYMBAL", "KICK", "SNARE", "SAMPLE" }; return n; }
 inline const char* const* kickModelNames() { static const char* n[] = { "SINE", "909", "808", "FM", "MEMBRANE", "NES", "GB", "HARD" }; return n; }
 inline const char* const* kickClickNames() { static const char* n[] = { "PULSE", "NOISE", "IMPULSE", "BEATER", "TICK" }; return n; }
 inline const char* const* kickDriveNames() { static const char* n[] = { "CLEAN", "SOFT", "TUBE", "TAPE", "FOLD", "HARD" }; return n; }
@@ -153,14 +159,15 @@ inline bool isHatIdx (int idx) { return (idx >= iHatFirst && idx <= iHatLast) ||
 inline bool isKickIdx (int idx) { return (idx >= iKModel && idx <= iKKnockHz) || (idx >= iKKnockDecay && idx <= iKLast); }
 inline bool isSnareIdx (int idx) { return idx >= iSnFirst && idx <= iSnLast; }
 // generaattorit, joilla ei ole taputuksen purskeverhoja (oma näkymä editorissa)
-inline bool isSynthGen (int gen) { return gen == gHat || gen == gKick || gen == gSnare; }
+inline bool isSynthGen (int gen) { return gen == gHat || gen == gKick || gen == gSnare || gen == gSample; }
 inline bool descForGen (int idx, int gen)
 {
     if (idx < iNoiseA) return true;
     if (gen == gHat) return isHatIdx (idx);
     if (gen == gKick) return isKickIdx (idx);
     if (gen == gSnare) return isSnareIdx (idx);
-    return ! isHatIdx (idx) && ! isKickIdx (idx) && ! isSnareIdx (idx);
+    if (gen == gSample) return isSampleIdx (idx);
+    return ! isHatIdx (idx) && ! isKickIdx (idx) && ! isSnareIdx (idx) && ! isSampleIdx (idx);
 }
 inline const char* const* hatWaveNames() { static const char* n[] = { "SINE", "TRI", "SQUARE", "SAW" }; return n; }
 inline const char* const* offOn() { static const char* n[] = { "OFF", "ON" }; return n; }
@@ -384,7 +391,9 @@ inline const std::vector<Desc>& descs()
         { iKRumbleLp, "RUMBLE", "LP FREQ", 40, 2000, 250, 250, uHz, 120, 500, nullptr, 0, "Rumblen alipäästö." },
         { iKRumbleDuck, "RUMBLE", "DUCK", 0, 1, 0.8f, 0, uPct, 0.5f, 1, nullptr, 0, "Kuinka paljon kick painaa rumblea alas." },
     };
-    return d;
+    // SAMPLER-MODUULI: SAMPLE-generaattorin rivit perään
+    static const std::vector<Desc> all = [] { auto v = d; for (auto& x : sampleDescs()) v.push_back (x); return v; }();
+    return all;
 }
 inline const Desc* descFor (int idx)
 {

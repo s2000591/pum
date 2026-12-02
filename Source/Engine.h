@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <vector>
 #include "Layout.h"
+#include "SampleGen.h"   // SAMPLER-MODUULI
 #include "Classics.h"
 #include "Fx.h"
 
@@ -661,7 +662,8 @@ private:
 class Engine
 {
 public:
-    explicit Engine (int numVoices = 24, int numHats = 12, int numKicks = 8, int numSnares = 8) : voices ((size_t) numVoices), hats ((size_t) numHats), kicks ((size_t) numKicks), snares ((size_t) numSnares) {}
+    explicit Engine (int numVoices = 24, int numHats = 12, int numKicks = 8, int numSnares = 8, int numSamples = 16) : voices ((size_t) numVoices), hats ((size_t) numHats), kicks ((size_t) numKicks), snares ((size_t) numSnares), samples ((size_t) numSamples) {}
+    void setSampleBank (const SampleBank* b) { sampleBank = b; }   // SAMPLER-MODUULI
     void setTempo (double b) { bpm = b; }
     // reaaliaikamoottori: valmiit ROMit viestisäikeeltä (offline-moottori rakentaa itse)
     void setRomBank (HatRomBank* b) { bank = b; }
@@ -673,6 +675,7 @@ public:
         for (auto& h : hats) h.prepare (fs);
         for (auto& k : kicks) k.prepare (fs);
         for (auto& sv : snares) sv.prepare (fs);
+        for (auto& sm : samples) sm.prepare (fs);   // SAMPLER-MODUULI
         kdrum::ensureMetalNoise();   // 909 METAL -kohinan taulukko (kerran, ei äänisäikeessä)
         // transienttiseuraajien kertoimet näytetaajuudesta
         for (auto& v : voices)
@@ -691,6 +694,7 @@ public:
             for (auto& h : hats) if (h.active && h.choke == choke && h.pad != pad) h.release();
             for (auto& k : kicks) if (k.active && k.choke == choke && k.pad != pad) k.release();
             for (auto& sv : snares) if (sv.active && sv.choke == choke && sv.pad != pad) sv.release();
+            for (auto& sm : samples) if (sm.active && sm.choke == choke && sm.pad != pad) sm.release();   // SAMPLER-MODUULI
         }
         for (int l = 0; l < kLayers; ++l)
         {
@@ -713,6 +717,18 @@ public:
                 auto& kv = freeKick();
                 kv.start (s, pad, l, choke, padGainDb, padPan, vel, hitSeed, bpm);
                 kv.age = ++counter;
+                continue;
+            }
+            if ((int) s[iGen] == gSample)   // SAMPLER-MODUULI
+            {
+                const auto* d = sampleBank ? sampleBank->get ((int) std::lround (s[iSmId])) : nullptr;
+                if (d == nullptr || ! sampleParamsValid (s)) continue;
+                for (auto& sm : samples) if (sm.active && sm.pad == pad && sm.layer == l) sm.release();
+                SampleVoice* f = nullptr;
+                for (auto& sm : samples) if (! sm.active) { f = &sm; break; }
+                if (! f) { f = &samples[0]; for (auto& sm : samples) if (sm.age < f->age) f = &sm; }
+                f->start (s, d, pad, l, choke, padGainDb, padPan, vel);
+                f->age = ++counter;
                 continue;
             }
             if ((int) s[iGen] == gSnare)
@@ -753,6 +769,7 @@ public:
         for (auto& h : hats) if (h.active) h.render (L, R, n);
         for (auto& k : kicks) if (k.active) k.render (L, R, n);
         for (auto& sv : snares) if (sv.active) sv.render (L, R, n);
+        for (auto& sm : samples) if (sm.active) sm.render (L, R, n);   // SAMPLER-MODUULI
     }
     bool anyActive() const
     {
@@ -760,9 +777,10 @@ public:
         for (auto& h : hats) if (h.active) return true;
         for (auto& k : kicks) if (k.active) return true;
         for (auto& sv : snares) if (sv.active) return true;
+        for (auto& sm : samples) if (sm.active) return true;
         return false;
     }
-    void allOff() { for (auto& v : voices) v.active = false; for (auto& h : hats) h.active = false; for (auto& k : kicks) k.active = false; for (auto& sv : snares) sv.active = false; }
+    void allOff() { for (auto& v : voices) v.active = false; for (auto& h : hats) h.active = false; for (auto& k : kicks) k.active = false; for (auto& sv : snares) sv.active = false; for (auto& sm : samples) sm.active = false; }
 
 private:
     float coef (double sec) const { return 1.0f - (float) std::exp (-1.0 / (sec * fs)); }
@@ -784,6 +802,8 @@ private:
     std::vector<HatVoice> hats;
     std::vector<KickVoice> kicks;
     std::vector<SnareVoice> snares;
+    std::vector<SampleVoice> samples;   // SAMPLER-MODUULI
+    const SampleBank* sampleBank = nullptr;
     double bpm = 120.0;
     KickVoice& freeKick()
     {

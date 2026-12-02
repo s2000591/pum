@@ -60,6 +60,12 @@ public:
     std::atomic<int> seqStepUi { -1 };
     // LOGIC-MODUULI: logiikkasekvensserin asetukset ja soittokohta (askel alusta, -1 = pysähdyksissä)
     pum::logic::Data logic;
+    // SAMPLER-MODUULI: samplet tunnisteella (kerros tallentaa tunnisteen iSmId). loadSample lukee tiedoston, analysoi
+    // sen ja kytkee kerrokseen (generaattoriksi SAMPLE, jos ei jo ollut). Palauttaa virheen tai tyhjän.
+    pum::SampleBank sampleBank;
+    juce::String loadSample (int pad, int layer, const juce::File& f);
+    std::unique_ptr<ksamp::SampleData> readSampleFile (const juce::File& f, juce::String& err);
+    juce::AudioFormatManager formats;
     std::atomic<long> logicStepUi { -1 };
     std::atomic<int> dataVersion { 0 };                          // kasvaa, kun tila ladataan (editori päivittää)
 
@@ -90,7 +96,7 @@ private:
     void trigger (int pad, float vel);
     uint32_t newSeed() { hitCounter = hitCounter * 1664525u + 1013904223u; return hitCounter >> 4; }
 
-    void timerCallback() override { refreshRoms(); }
+    void timerCallback() override { refreshRoms(); sampleBank.collect (juce::Time::getMillisecondCounterHiRes() * 0.001); }
     pum::logic::Player logicPlayer;   // LOGIC-MODUULI
     pum::HatRomBank romBank;
     pum::Engine engine { 24 };

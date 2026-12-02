@@ -1,0 +1,73 @@
+// SAMPLER-MODUULI: SAMPLE-generaattorin parametrit (kerroksen liukulukutaulukon indeksit 384..)
+// Layout.h ottaa tämän mukaan Desc-määrittelyn jälkeen. Katso docs/SAMPLERI.md (Toteutettu) ja SampleGen.h.
+#pragma once
+#include <vector>
+
+namespace pum
+{
+enum SampleIdx
+{
+    iSmId = 384,                                                           // samplen tunniste (SampleBank), 0 = ei samplea
+    iSmStart, iSmEnd, iSmFadeIn, iSmFadeOut, iSmReverse, iSmNorm,
+    iSmTune, iSmFine, iSmPEnv, iSmPEnvT,
+    iSmAttack, iSmHold, iSmDecay, iSmCurve, iSmVelLevel,
+    iSmSplit, iSmSplitMs, iSmXfade, iSmHitDb, iSmBodyDb, iSmHitTune, iSmHitOff, iSmListen,
+    iSmFilter, iSmCutoff, iSmReso, iSmFEnv, iSmFEnvT, iSmVelCut,
+    iSmDrive, iSmDriveAmt, iSmBits, iSmRate,
+    iSmFirst = iSmId, iSmLast = iSmRate,
+};
+
+inline bool isSampleIdx (int idx) { return idx >= iSmFirst && idx <= iSmLast; }
+
+inline const char* const* smFilterNames() { static const char* n[] = { "OFF", "LOW PASS", "HIGH PASS", "BAND PASS" }; return n; }
+inline const char* const* smDriveNames() { static const char* n[] = { "OFF", "SOFT", "HARD CLIP", "FOLD" }; return n; }
+inline const char* const* smListenNames() { static const char* n[] = { "BOTH", "HIT ONLY", "BODY ONLY" }; return n; }
+inline const char* const* smOffOn() { static const char* n[] = { "OFF", "ON" }; return n; }
+
+// SAMPLE-generaattorin rivit (descs() liittää nämä listansa loppuun)
+inline const std::vector<Desc>& sampleDescs()
+{
+    static const std::vector<Desc> d {
+        // SAMPLE
+        { iSmStart, "SAMPLE", "START", 0, 1, 0, 0, uPct, 0, 0.2f, nullptr, 0, "Alkukohta (osuus samplesta). Vedä myös kuvasta." },
+        { iSmEnd, "SAMPLE", "END", 0, 1, 1, 0, uPct, 0.5f, 1, nullptr, 0, "Loppukohta (osuus samplesta)." },
+        { iSmFadeIn, "SAMPLE", "FADE IN", 0, 100, 0, 10, uMs, 0, 2, nullptr, 0, "Alun häivytys (napsun poisto, kun alkua siirretään)." },
+        { iSmFadeOut, "SAMPLE", "FADE OUT", 0, 500, 2, 40, uMs, 1, 30, nullptr, 0, "Lopun häivytys ennen loppukohtaa." },
+        { iSmReverse, "SAMPLE", "REVERSE", 0, 1, 0, 0, uChoice, 0, 0, smOffOn(), 2, "Takaperin (alue luetaan lopusta alkuun)." },
+        { iSmNorm, "SAMPLE", "NORMALIZE", 0, 1, 0, 0, uChoice, 0, 0, smOffOn(), 2, "Huippu 0 dB:iin (samplen analyysistä)." },
+        // PITCH
+        { iSmTune, "PITCH", "TUNE", -48, 48, 0, 0, uSemi, -12, 12, nullptr, 0, "Sävel puolisävelinä (pituus muuttuu kuten levyllä). Perussävel näkyy samplepaneelissa." },
+        { iSmFine, "PITCH", "FINE", -100, 100, 0, 0, uPlain, -50, 50, nullptr, 0, "Hienoviritys sentteinä." },
+        { iSmPEnv, "PITCH", "P.ENV", -48, 48, 0, 0, uSemi, 0, 24, nullptr, 0, "Sävelverho: isku alkaa näin monta puolisäveltä ylempää (tai alempaa) ja liukuu sävelelle." },
+        { iSmPEnvT, "PITCH", "P.ENV TIME", 1, 1000, 40, 60, uMs, 10, 150, nullptr, 0, "Sävelverhon pituus." },
+        // AMP
+        { iSmAttack, "AMP", "ATTACK", 0, 200, 0, 20, uMs, 0, 5, nullptr, 0, "Nousuaika." },
+        { iSmHold, "AMP", "HOLD", 0, 2000, 0, 150, uMs, 0, 200, nullptr, 0, "Pito ennen decayta." },
+        { iSmDecay, "AMP", "DECAY", 0, 10000, 0, 500, uMs, 0, 1500, nullptr, 0, "Decay nollaan. 0 = ei decayta: sample soi loppuun." },
+        { iSmCurve, "AMP", "CURVE", -1, 1, 0, 0, uPlain, -0.6f, 0.6f, nullptr, 0, "Decayn muoto: - = putoaa heti, + = pysyy pitkään ja putoaa lopussa." },
+        { iSmVelLevel, "AMP", "VEL > LEVEL", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Velocityn vaikutus tasoon." },
+        // SPLIT
+        { iSmSplit, "SPLIT", "HIT / BODY", 0, 1, 0, 0, uChoice, 0, 0, smOffOn(), 2, "Iskun ja rungon jako: isku jakokohtaan asti, runko siitä eteenpäin. Kummallakin oma taso, iskulla oma sävel ja ajoitus." },
+        { iSmSplitMs, "SPLIT", "SPLIT AT", 0.5f, 300, 10, 30, uMs, 2, 40, nullptr, 0, "Jakokohta alueen alusta. AUTO-nappi ehdottaa transientin loppua. Vedä myös kuvasta." },
+        { iSmXfade, "SPLIT", "CROSSFADE", 0.1f, 50, 2, 8, uMs, 0.5f, 6, nullptr, 0, "Ristihäivytyksen pituus jakokohdassa." },
+        { iSmHitDb, "SPLIT", "HIT LEVEL", -60, 12, 0, 0, uDb, -12, 6, nullptr, 0, "Iskun taso." },
+        { iSmBodyDb, "SPLIT", "BODY LEVEL", -60, 12, 0, 0, uDb, -12, 6, nullptr, 0, "Rungon taso." },
+        { iSmHitTune, "SPLIT", "HIT TUNE", -24, 24, 0, 0, uSemi, -7, 7, nullptr, 0, "Iskun sävel rungosta riippumatta (klikin viritys)." },
+        { iSmHitOff, "SPLIT", "HIT OFFSET", -20, 20, 0, 0, uMs, -3, 3, nullptr, 0, "Iskun ajoitus: + = isku myöhemmin, - = runko myöhemmin." },
+        { iSmListen, "SPLIT", "LISTEN", 0, 2, 0, 0, uChoice, 0, 0, smListenNames(), 3, "Kuuntele vain iskua tai vain runkoa." },
+        // FILTER
+        { iSmFilter, "FILTER", "TYPE", 0, 3, 0, 0, uChoice, 0, 0, smFilterNames(), 4, "Suotimen tyyppi." },
+        { iSmCutoff, "FILTER", "CUTOFF", 20, 20000, 8000, 1000, uHz, 300, 12000, nullptr, 0, "Rajataajuus." },
+        { iSmReso, "FILTER", "RESONANCE", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "Resonanssi." },
+        { iSmFEnv, "FILTER", "F.ENV", -6, 6, 0, 0, uOct, 0, 3, nullptr, 0, "Suodinverho oktaaveina: isku alkaa näin paljon ylempää (tai alempaa)." },
+        { iSmFEnvT, "FILTER", "F.ENV TIME", 1, 2000, 80, 100, uMs, 20, 300, nullptr, 0, "Suodinverhon pituus." },
+        { iSmVelCut, "FILTER", "VEL > CUTOFF", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Hiljaisempi isku = tummempi (enintään 3 oktaavia)." },
+        // DRIVE, LO-FI
+        { iSmDrive, "DRIVE", "TYPE", 0, 3, 0, 0, uChoice, 0, 0, smDriveNames(), 4, "Särö: SOFT (tanh), HARD CLIP (psy- ja techno-kickit), FOLD (metallinen)." },
+        { iSmDriveAmt, "DRIVE", "AMOUNT", 0, 1, 0.3f, 0, uPct, 0.1f, 0.7f, nullptr, 0, "Särön määrä." },
+        { iSmBits, "LO-FI", "BITS", 2, 16, 16, 0, uInt, 8, 16, nullptr, 0, "Bittisyys (16 = pois)." },
+        { iSmRate, "LO-FI", "RATE", 1000, 48000, 48000, 16000, uHz, 12000, 48000, nullptr, 0, "Näytetaajuus ilman suodinta (48 kHz = pois)." },
+    };
+    return d;
+}
+} // namespace pum
