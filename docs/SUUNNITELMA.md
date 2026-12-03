@@ -129,6 +129,19 @@ Lähtö kulkee aina kirjaston `kh::SafetyChain`in läpi (NaN-vahti, DC-esto, lim
 ## Kirjasto
 Yleiskäyttöiset rumpupalikat ovat kirjastossa (`Drums.h`, nimiavaruus `kdrum`): kohinalähteet, piirrettävä verho, murska, pieni huone, viivelinja. Pumin oma: taputusgeneraattori, purskeiden aikataulu, kerrosrakenne ja käyttöliittymä.
 
+## Efektit ja mikseri (käyttäjä ja Claude, 3.12.2026)
+
+Kolme tasoa:
+1. **Kerros:** samplerin iskun ja rungon ketjut (v0.10.0).
+2. **Padi:** insert-ketju padin kerrosten summan jälkeen: parametrinen EQ (2–3 kaistaa, käyrä näkyy), kompressori
+   (luonnetilat FET, OPTO, VCA BUS, VARI-MU), clipperi. Send-tasot väylille.
+3. **Mikseri:** send-väylät (kaiku ja viive kirjaston algoritmeista) ja master (kompressori, tarkempi multiband noin
+   viidellä nupilla, limitteri). Pieni näkymä, ei konsolia.
+
+Perustelu mikserille Pumin sisällä: yhden klikkauksen WAV-vienti sisältää silloin kaiut ja väyläefektit. Renoisessa
+padit voi silti viedä multi-outeilla omille raidoilleen (myöhemmin). Kompressorimallit, multiband ja EQ tehdään
+kirjastoon, jotta muut pluginit voivat käyttää niitä.
+
 ## Avoimet asiat ja ideat (2.12.2026)
 
 - **Symbaalien viritys**: käyttäjän korvaan synteettiset symbaalit kuulostavat noin askeleen matalammilta kuin oikeat.

@@ -116,6 +116,13 @@ Omaksi pluginikseen siirrettäessä soitto korvataan MIDI-nuoteilla (`Player::st
 
 ## Ideoita jatkoon (harkittavaksi)
 
+- **Logiikkakonfiguraatiot MIDI-nuotilla** (käyttäjä, 3.12.2026, ei tehdä vielä): tallennettuja logiikka-asetuksia
+  (matriisi, jakajat, laskuri, kaistat) voi aktivoida isännän MIDI-nuotilla, esimerkiksi erikoisempaa rumpusooloa
+  varten kesken kappaleen, vaikka nuotit tulevat pääosin Renoiselta. **Isännän nuotit ja sekvensserin (STEP ja
+  LOGIC) nuotit soivat samaan aikaan**, eli aktivointi lisää logiikan kuvion soittoon eikä hiljennä muuta.
+  Avoimia kysymyksiä: varattu nuottialue (esim. padien alapuolinen oktaavi), soiko konfiguraatio niin kauan kuin
+  nuotti on pohjassa vai vaihtuuko se pysyvästi, ja alkaako kuvio alusta vai jatkaako tahtiin lukittuna.
+
 - kaistan lähdöksi MIDI-nuotti (Renoise, muut rumpukoneet)
 - portitettu nollaus: lähde, joka nollaa laskurin tai jakajat (Cerebellumin sarakekohtaiset resetit)
 - Geran tapaan maskibittejä ohjaava lähde (bitti päällä vain, kun sarake on päällä)
