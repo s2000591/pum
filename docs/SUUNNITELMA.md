@@ -138,8 +138,8 @@ Kolme tasoa:
 3. **Mikseri:** send-väylät (kaiku ja viive kirjaston algoritmeista) ja master (kompressori, tarkempi multiband noin
    viidellä nupilla, limitteri). Pieni näkymä, ei konsolia.
 
-**Toteutettu v0.11.0:ssa** (F12 MIX, `Source/Mixer.h`, `Source/MixView.*`, MIXER-MODUULI). Ei vielä: multi-outit,
-padien mute/solo, sendien pre/post-valinta, padikohtainen transienttimuokkain.
+**Toteutettu v0.11.0:ssa** (F12 MIX, `Source/Mixer.h`, `Source/MixView.*`, MIXER-MODUULI), multi-outit v0.12.0:ssa.
+Ei vielä: padien mute/solo, sendien pre/post-valinta, padikohtainen transienttimuokkain.
 
 Perustelu mikserille Pumin sisällä: yhden klikkauksen WAV-vienti sisältää silloin kaiut ja väyläefektit. Renoisessa
 padit voi silti viedä multi-outeilla omille raidoilleen (myöhemmin). Kompressorimallit, multiband ja EQ tehdään
@@ -165,3 +165,25 @@ kirjastoon, jotta muut pluginit voivat käyttää niitä.
   kerrostetut äänet kelpaavat. Mp3:ssa yläpää on leikattu, joten yläpää säädetään korvalla.
   Ensimmäinen paketti (Obscure Drum Machines) on mitattu: [SAMPLEPAKETIT.md](SAMPLEPAKETIT.md).
 - Kickin muut ideat (kalibroitu 808 näytteistä, kun niitä löytyy).
+
+## Tiekartta (3.12.2026, ehdotus; käyttäjä päättää järjestyksen)
+
+Linja (käyttäjä 3.12.2026): **täysversiossa saa olla paljon "kelloja ja pillejä"**, ja **kevyt sampleriversio** on
+erikseen silloin, kun halutaan jotain yksinkertaisempaa (ks. SAMPLERI.md, kitit yhteensopivia).
+
+Ehdotettu järjestys:
+1. **Samplet kitin sisään (upotus)** ja **kevyt sampleriversio** (`PumSampler`, sama koodi ja tilamuoto). Upotus on
+   kevyen version edellytys: kitti ei saa hiljentyä, kun tiedosto siirtyy. Testi: kevyen kitti avautuu täydessä.
+2. **Sekvensserin kellot ja pillit** (SAMPLERI.md: Sekvensseri): askelkohtaiset parametrilukot, ehdot (1:2, fill,
+   ensimmäinen kerta) ja todennäköisyys askeleille, rullat ja ratchetit, mikroajoitus, raitakohtainen pituus
+   (polymetria), kuvion vienti MIDInä. Logiikan kuvio askelsekvensseriin (LOGIIKKA.md).
+3. **Uudelleensamplaus** padin tai kerroksen lopputuloksesta uudeksi sampleksi ja **WAVin veto DAWiin**.
+4. **Mikserin viimeistely**: mute / solo, sendien pre / post, choke häivytysajalla, padikohtainen velocity-käyrä,
+   ketjupresetit ja padin snapshotit, gated reverb väylään, GR- ja tasomittarit.
+5. **Kitin makrot** (kaikki decayt, kirkkaus, viritys) ja **vertailunäyte + EQ-sovitus** referenssiin.
+6. **Logiikan jatko**: kaistan lähtö MIDI-nuottina, portitettu nollaus, siirtorekisteri (Turing Machine), maskibitit
+   lähteestä, kaistan sävelkorkeus sanasta.
+7. **Genrekohtainen satunnaistus** (F2), kun tyylipaketteja on mitattu lisää.
+
+Odottaa käyttäjän kuuntelua: symbaalien viritys, samplerin HQ-tila, kompressorimallien luonne, logiikan MUTATE.
+

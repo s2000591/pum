@@ -114,9 +114,28 @@ Muualla moduuliin viitataan vain kohdissa, jotka on merkitty kommentilla `LOGIC-
 
 Omaksi pluginikseen siirrettäessä soitto korvataan MIDI-nuoteilla (`Player::stepAt` antaa padin ja voiman).
 
+## Satunnaisuus ja MIDI-paikat (v0.12.0)
+
+- **PROB** (kaistakohtainen): iskun todennäköisyys. Arvotaan joka kerta, joten kuvio ei toistu täsmälleen.
+- **VEL+-** (kaistakohtainen): velocityn satunnaisvaihtelu.
+- **MUT** (OFF, 1B, 2B, 4B, 8B): näin usein yksi asetus muuttuu soiton aikana (solmu, OP, jakaja, NOT, ADD, ROTATE tai
+  INVERT-bitti). **DEPTH** 1–8: voimassa olevien muutosten enimmäismäärä; kun raja täyttyy, vanhin palautuu, joten
+  kuvio vaeltaa mutta pysyy lähellä alkuperäistä. Muutokset koskevat vain soivaa työkopiota, ja editorissa tehty
+  muutos nollaa ne.
+- **MIDI SLOTS**: kahdeksan paikkaa. Shift- tai oikea klikkaus tallentaa nykyisen logiikan, klikkaus lataa paikan
+  editoriin (paikkojen asetukset ja LOGIC päälle/pois säilyvät), ctrl-klikkaus tyhjentää. Soiva paikka näkyy kirkkaana.
+  - **SLOT NOTE**: ensimmäinen nuotti (oletus C1 = 24; padit alkavat C2 = 36). Paikkojen nuotit eivät soita padeja.
+  - **SLOT MODE**: HOLD (soi nuotin ollessa pohjassa) tai LATCH (sama nuotti pysäyttää, toinen vaihtaa).
+  - **SLOT START**: RESTART (kuvio alkaa alusta seuraavalla askeleella) tai SYNC (tahdissa kappaleen kanssa).
+  - Paikka soi isännän nuottien, STEP-sekvensserin ja pää-LOGICin rinnalla omalla soittimellaan. Kello on isännän
+    transportti, sen puuttuessa sekvensseri (F9) ja muuten oma vapaa kello.
+  - Toteutus: `LogicSeq.h` (`Player`: PROB, VEL+-, MUTATE; `SlotPlayer`), `PluginProcessor` (MIDI ja tila
+    `LOGICSLOTS`), `LogicView` (paikat ja asetukset).
+
 ## Ideoita jatkoon (harkittavaksi)
 
-- **Logiikkakonfiguraatiot MIDI-nuotilla** (käyttäjä, 3.12.2026, ei tehdä vielä): tallennettuja logiikka-asetuksia
+- **Toteutettu v0.12.0:ssa:** MIDI-paikat (alla) ja kaistakohtainen todennäköisyys.
+- **Logiikkakonfiguraatiot MIDI-nuotilla** (käyttäjä, 3.12.2026): tallennettuja logiikka-asetuksia
   (matriisi, jakajat, laskuri, kaistat) voi aktivoida isännän MIDI-nuotilla, esimerkiksi erikoisempaa rumpusooloa
   varten kesken kappaleen, vaikka nuotit tulevat pääosin Renoiselta. **Isännän nuotit ja sekvensserin (STEP ja
   LOGIC) nuotit soivat samaan aikaan**, eli aktivointi lisää logiikan kuvion soittoon eikä hiljennä muuta.

@@ -172,6 +172,8 @@ Jokainen padi kulkee oman ketjunsa läpi, ja padit summautuvat väylien kautta m
   1/32–1/2 (myös tripletit ja pisteelliset), feedback, sävy, STEREO / PING-PONG / CROSS.
 - **Master:** monikaista (LOW, MID, HIGH, SPEED, MIX sekä jakotaajuudet ja malli) → kompressori → limitteri
   (DRIVE, katto -0,3 dBFS).
+- **Multi-outit:** padin OUTPUT = MAIN tai OUT 2–8. Väylät otetaan käyttöön isännässä (Renoisessa instrumentin
+  lähdöt). Multi-outin padi ohittaa masterin; sendit soivat pääväylällä.
 
 Neutraaleilla asetuksilla padi summautuu suoraan ilman laskentaa, ja vanhat kitit soivat kuten ennen.
 
@@ -195,6 +197,14 @@ Leibniz-järjestelmän hengessä. Kahdeksanbittinen laskuri (lisäys, kierto, bi
 -matriisi (rivit kuuntelevat sarakkeita, AND / XOR / OR, jakajat BIN / DIV / LATCH, NOT) ja kahdeksan kaistaa, jotka
 soittavat padeja. Kuvio näkyy 64 askelta eteenpäin ja päivittyy heti. Kahdeksan esimerkkiä (EXAMPLES), RANDOM ja
 UNDO. Oletuksena pois päältä. Tarkka kuvaus ja moduulin rajat: [docs/LOGIIKKA.md](docs/LOGIIKKA.md).
+
+**Satunnaisuus:** kaistakohtainen PROB (iskun todennäköisyys) ja VEL+- (velocityn vaihtelu), sekä MUT ja DEPTH:
+1–8 tahdin välein yksi logiikan asetus muuttuu satunnaisesti, ja DEPTH rajaa voimassa olevat muutokset (vanhin
+palautuu). Tallennettu asetus ei muutu.
+
+**MIDI-paikat** (MIDI SLOTS): kahdeksan tallennettua logiikka-asetusta, joita isännän nuotti soittaa (oletus C1–G1,
+padit alkavat C2:sta). Paikka soi isännän nuottien, STEP-sekvensserin ja pää-LOGICin rinnalla, myös ilman
+transporttia. HOLD tai LATCH, RESTART tai SYNC. Shift- tai oikea klikkaus tallentaa, klikkaus lataa, ctrl tyhjentää.
 
 ## Kompressori ketjun lopussa
 
@@ -226,6 +236,12 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 - **EXPERIMENTAL**: [PHASER](samples/36_phaser.mp3) · [VOWEL](samples/37_vowel.mp3) · [METAL BELL](samples/38_metal_bell.mp3) · [RADIO](samples/39_radio.mp3) · [SERGE PING](samples/40_serge_ping.mp3) · [RUST](samples/41_rust.mp3)
 
 ## Muutokset
+
+- **3.12.2026, v0.12.0:** logiikan MIDI-paikat ja satunnaisuus, multi-outit.
+  - LOGIC: 8 MIDI-paikkaa (HOLD / LATCH, RESTART / SYNC), kaistakohtainen PROB ja VEL+-, MUTATE ja DEPTH.
+  - Multi-outit: pääväylä + OUT 2–8 (oletuksena pois), padin OUTPUT mikserissä. Multi-outin padi ohittaa masterin,
+    sendit soivat pääväylällä, puuttuva väylä palaa pääväylälle.
+  - RenderTest: 12 uutta testiä.
 
 - **3.12.2026, v0.11.0:** mikseri (F12 MIX).
   - Padikohtainen ketju: 3-kaistainen parametrinen EQ vedettävällä käyrällä, kompressori kuudella mallilla,

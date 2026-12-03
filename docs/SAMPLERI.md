@@ -303,4 +303,4 @@ kattavat sen yhdessä.
 - Montako padia oikeasti tarvitaan (16 / 32 / 64)?
 - Kiinteä ketjujärjestys vai vapaa järjestys? (vapaa on joustavampi, kiinteä nopeampi käyttää)
 - Upotetaanko samplet kittiin oletuksena?
-- Tarvitaanko multi-outeja, vai riittääkö pluginin oma mikseri?
+- Tarvitaanko multi-outeja, vai riittääkö pluginin oma mikseri? (Molemmat tehty: mikseri v0.11.0, multi-outit v0.12.0.)
