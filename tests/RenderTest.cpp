@@ -118,6 +118,35 @@ int main (int argc, char** argv)
         }
         check (onsets >= 2, "sekvensseri: iskuja " + String (onsets));
     }
+    { // generaattorien jatko (v0.22): WIRE DAMP, HOLD, hatin DECAY CURVE ja WIDTH, taputuksen SMEAR; 0 = ennallaan
+        auto hitOf = [] (const char* name, std::initializer_list<std::pair<int, float>> ov, std::vector<float>& L, std::vector<float>& R)
+        {
+            pum::Engine eng (8); eng.prepare (SR);
+            int si = 0; for (int i = 0; i < (int) pum::starts().size(); ++i) if (String (pum::starts()[(size_t) i].name) == name) si = i;
+            auto lay = pum::makeStart (si);
+            for (auto& o : ov) lay[0][(size_t) o.first] = o.second;
+            pum::renderHit (eng, lay, 0.0f, 0.0f, 1.0f, 1000u, L, R);
+        };
+        auto zcRate = [] (const std::vector<float>& x, double a, double b) { int z = 0; for (size_t i = (size_t) (a * SR) + 1; i < (size_t) (b * SR) && i < x.size(); ++i) if (x[i - 1] < 0 && x[i] >= 0) ++z; return z / (b - a); };
+        auto share = [] (const std::vector<float>& x) { double a = 0, b = 0; for (size_t i = 0; i < x.size(); ++i) { b += x[i] * x[i]; if (i < (size_t) (0.005 * SR)) a += x[i] * x[i]; } return a / std::max (1e-12, b); };
+        auto side = [] (const std::vector<float>& L, const std::vector<float>& R) { double m = 0, s = 0; for (size_t i = 0; i < L.size(); ++i) { m += std::pow (0.5 * (L[i] + R[i]), 2.0); s += std::pow (0.5 * (L[i] - R[i]), 2.0); } return 10.0 * std::log10 ((s + 1e-20) / (m + 1e-20)); };
+        std::vector<float> L0, R0, L1, R1;
+        hitOf ("SNARE", { { pum::iSnWireDamp, 0.0f }, { pum::iSnHold, 0.0f } }, L0, R0); hitOf ("SNARE", { { pum::iSnWireDamp, 0.8f } }, L1, R1);
+        check (zcRate (L1, 0.08, 0.14) < 0.75 * zcRate (L0, 0.08, 0.14), String::formatted ("virveli: WIRE DAMP tummentaa hännän (nollanylitykset %.0f -> %.0f / s)", zcRate (L0, 0.08, 0.14), zcRate (L1, 0.08, 0.14)));
+        hitOf ("SNARE", { { pum::iSnHold, 25.0f } }, L1, R1);
+        check (share (L1) < 0.7 * share (L0), String::formatted ("virveli: HOLD pienentää iskun osuutta (%.1f %% -> %.1f %%)", 100 * share (L0), 100 * share (L1)));
+        hitOf ("909 CLOSED", {}, L0, R0); hitOf ("909 CLOSED", { { pum::iHatWidth, 0.5f } }, L1, R1);
+        double monoDiff = 0; for (size_t i = 0; i < std::min (L0.size(), L1.size()); ++i) monoDiff = std::max (monoDiff, (double) std::abs ((L1[i] + R1[i]) - (L0[i] + R0[i])));
+        check (side (L0, R0) < -80 && side (L1, R1) > -20 && side (L1, R1) < -8 && monoDiff < 1e-4, String::formatted ("hatti: WIDTH 50 %% = sivu / keski %.1f dB, monosumma ennallaan (%.1e)", side (L1, R1), monoDiff));
+        auto tDb = [] (const std::vector<float>& x, double db) { float pk = 0; for (auto v : x) pk = std::max (pk, std::abs (v)); const float th = pk * (float) std::pow (10.0, -db / 20.0); size_t last = 0; for (size_t i = 0; i < x.size(); ++i) if (std::abs (x[i]) > th) last = i; return last * 1000.0 / SR; };
+        hitOf ("909 CLOSED", { { pum::iHatCurve, 1.0f } }, L1, R1);
+        check (tDb (L1, 40) / tDb (L1, 20) < 0.85 * tDb (L0, 40) / tDb (L0, 20), String::formatted ("hatti: DECAY CURVE kupera (t40 / t20 %.2f -> %.2f)", tDb (L0, 40) / tDb (L0, 20), tDb (L1, 40) / tDb (L1, 20)));
+        hitOf ("909", {}, L0, R0); hitOf ("909", { { pum::iSmear, 0.7f } }, L1, R1);
+        // purskeiden väli: hiljaisin 2 ms:n ikkuna 3-25 ms:n välillä suhteessa huippuun
+        auto gap = [] (const std::vector<float>& x) { float pk = 0; for (auto v : x) pk = std::max (pk, std::abs (v)); double mn = 1e9; const int w = (int) (0.002 * SR);
+            for (int a = (int) (0.003 * SR); a + w < (int) (0.025 * SR) && a + w < (int) x.size(); a += w / 2) { double e = 0; for (int i = a; i < a + w; ++i) e += x[(size_t) i] * x[(size_t) i]; mn = std::min (mn, std::sqrt (e / w)); } return 20 * std::log10 (mn / pk + 1e-9); };
+        check (gap (L1) > gap (L0) + 6.0, String::formatted ("taputus: SMEAR täyttää purskeiden välit (hiljaisin väli %.1f -> %.1f dB)", gap (L0), gap (L1)));
+    }
     { // sekvensseri: haamu, rulla, 32 askelta, groove, VARY ja tila
         auto setup = [] (PumProcessor& pr)
         {

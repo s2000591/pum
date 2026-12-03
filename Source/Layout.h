@@ -75,6 +75,9 @@ enum Idx
     iSnBursts, iSnBurstMs, iSnBits, iSnRate,
     iSnSnap, iSnDrive, iSnHp, iSnLp, iSnWidth, iSnVelLevel, iSnVelWire,
     iSnFirst = iSnTune, iSnLast = iSnVelWire,
+    // generaattorien jatko (3.12.2026, samplepakettien mittauksista): 0 = pois, joten vanhat tilat soivat ennallaan.
+    // Samplerin jatko päättyy 478:aan.
+    iSnWireDamp = 480, iSnHold, iHatCurve, iHatWidth, iSmear,
 };
 enum EnvId { eBurst = 0, eTail = 1, eFilter = 2 };
 constexpr int envIdx (int e) { return iEnvBase + e * kEnvStride; }
@@ -172,9 +175,9 @@ inline const char* const* decayUnitNames() { static const char* n[] = { "MS", "1
 inline const char* const* cymbalNames() { static const char* n[] = { "909 CLOSED", "909 OPEN", "909 CRASH", "909 RIDE" }; return n; }
 inline const char* const* expLin() { static const char* n[] = { "EXP", "LINEAR" }; return n; }
 // kuuluuko parametri generaattorille (editorin rivit, satunnaistus, variaatiot)
-inline bool isHatIdx (int idx) { return (idx >= iHatFirst && idx <= iHatLast) || (idx >= iHatWave && idx <= iHat2Last); }
+inline bool isHatIdx (int idx) { return (idx >= iHatFirst && idx <= iHatLast) || (idx >= iHatWave && idx <= iHat2Last) || idx == iHatCurve || idx == iHatWidth; }
 inline bool isKickIdx (int idx) { return (idx >= iKModel && idx <= iKKnockHz) || (idx >= iKKnockDecay && idx <= iKLast); }
-inline bool isSnareIdx (int idx) { return idx >= iSnFirst && idx <= iSnLast; }
+inline bool isSnareIdx (int idx) { return (idx >= iSnFirst && idx <= iSnLast) || idx == iSnWireDamp || idx == iSnHold; }
 // generaattorit, joilla ei ole taputuksen purskeverhoja (oma näkymä editorissa)
 inline bool isSynthGen (int gen) { return gen == gHat || gen == gKick || gen == gSnare || gen == gSample || gen == gPerc; }
 inline bool descForGen (int idx, int gen)
@@ -269,6 +272,7 @@ inline const std::vector<Desc>& descs()
         { iExciter, "COLOUR", "EXCITER", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Korg-henkinen exciter: kiiltoa yläpäähän." },
         { iHaas, "COLOUR", "HAAS", 0, 25, 0, 6, uMs, 0, 12, nullptr, 0, "Oikean kanavan pieni viive: leveys." },
         { iWidth, "COLOUR", "WIDTH", 0, 2, 1, 0, uPct, 0.6f, 1.5f, nullptr, 0, "Stereoleveys (0 = mono)." },
+        { iSmear, "COLOUR", "SMEAR", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "Purskeiden välit täyttyvät (lyhyt diffuusio): tiheämpi, märempi taputus ilman huonetta. Oikeissa taputussampleissa välit eivät tyhjene." },
         { iCombMs, "COLOUR", "COMB TIME", 0.5f, 20, 5, 4, uMs, 1, 10, nullptr, 0, "Lyhyen kampasuotimen viive (tuplaus, metallisuus)." },
         { iCombFb, "COLOUR", "COMB FB", 0, 0.9f, 0.3f, 0, uPct, 0, 0.6f, nullptr, 0, "Kampasuotimen takaisinkytkentä." },
         { iCombMix, "COLOUR", "COMB MIX", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Kampasuotimen osuus (0 = pois)." },
@@ -318,6 +322,7 @@ inline const std::vector<Desc>& descs()
         { iSnRim, "SNARE", "RIM", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "Kanttilyönti: metallinen napsahdus ja korkeat osasävelet (rimshot)." },
         { iSnBody, "BODY", "BODY", 0, 1, 0.8f, 0, uPct, 0.4f, 1, nullptr, 0, "Rungon taso. Ehdollinen matto seuraa kalvoa, vaikka runko olisi hiljennetty." },
         { iSnBodyDecay, "BODY", "BODY DECAY", 20, 1500, 130, 200, uMs, 70, 300, nullptr, 0, "Rungon vaimeneminen. Ehdollisella matolla tämä määrää myös räminän pituuden." },
+        { iSnHold, "BODY", "HOLD", 0, 80, 0, 20, uMs, 0, 40, nullptr, 0, "Runko ja matto pysyvät täydellä tasolla tämän ajan ennen vaimenemista: tiivis, kompressoidun kuuloinen virveli (iskun kärki ei hallitse)." },
         { iSnOvertones, "BODY", "OVERTONES", 0, 1, 0.5f, 0, uPct, 0.2f, 0.8f, nullptr, 0, "Ylempien kalvomoodien määrä." },
         { iSnSnap, "BODY", "SNAP", 0, 1, 0.3f, 0, uPct, 0.1f, 0.6f, nullptr, 0, "Kapulan napsahdus." },
         { iSnWire, "WIRES", "WIRES", 0, 1, 0.8f, 0, uPct, 0.4f, 1, nullptr, 0, "Virvelimaton taso." },
@@ -325,6 +330,7 @@ inline const std::vector<Desc>& descs()
         { iSnWireHz, "WIRES", "WIRE FREQ", 500, 12000, 4200, 3500, uHz, 2500, 7000, nullptr, 0, "Maton suotimen taajuus." },
         { iSnWireTone, "WIRES", "WIRE TONE", 0, 1, 0.5f, 0, uPct, 0.2f, 0.9f, nullptr, 0, "0 % = kapea kaista (nenäinen), 100 % = ylipäästö (sihisevä)." },
         { iSnRattle, "WIRES", "RATTLE", 0, 1, 0, 0, uPct, 0, 1, nullptr, 0, "Ehdollinen matto: 0 % = matolla oma verho, 100 % = matto rämisee vain, kun kalvon liike ylittää kynnyksen. Kova isku rämisee pitkään, hiljainen tuskin lainkaan." },
+        { iSnWireDamp, "WIRES", "WIRE DAMP", 0, 1, 0, 0, uPct, 0, 0.7f, nullptr, 0, "Maton häntä tummenee vaimetessaan (alipäästö laskee verhon mukana). Oikeissa virveleissä häntä tummenee; 0 % = häntä pysyy kirkkaana." },
         { iSnThresh, "WIRES", "THRESHOLD", 0, 0.9f, 0.12f, 0, uPct, 0.05f, 0.4f, nullptr, 0, "Kynnys, jonka yli kalvon liike saa maton rämisemään." },
         { iSnBuzz, "WIRES", "BUZZ", 0, 1, 0, 0, uPct, 0, 0.7f, nullptr, 0, "Räminä sykkii kalvon värähtelyn tahdissa (matto lyö kalvoon kerran jaksossa): pörisevä, sävelinen matto." },
         { iSnBursts, "BURSTS", "BURSTS", 1, 4, 1, 0, uInt, 1, 3, nullptr, 0, "Taputusvirveli: maton kohina tulee 1-4 nopeana purskeena." },
@@ -371,8 +377,10 @@ inline const std::vector<Desc>& descs()
         // AMP
         { iHatDecay, "AMP", "DECAY", 10, 10000, 2250, 400, uMs, 60, 3000, nullptr, 0, "VCA:n decay (EXP: aika -60 dB:iin, LINEAR: aika nollaan). 909:n decay-nuppi 0 / 2 / 4 / 6 / 8 / 10 = suljettu 80 / 160 / 250 / 350 / 400 / 400 ms, avoin 0,8 / 1,3 / 2 / 2,5 / 6 / 10 s." },
         { iHatLinear, "AMP", "DECAY SHAPE", 0, 1, 0, 0, uChoice, 0, 1, expLin(), 2, "EXP = hatit, LINEAR = 909:n crash ja ride (hidas alku, kiihtyvä loppu)." },
+        { iHatCurve, "AMP", "DECAY CURVE", -1, 1, 0, 0, uPct, -0.3f, 0.7f, nullptr, 0, "Verhon muoto: + = kupera (pysyy ja sammuu lopussa nopeasti, kuten useimmat sample-hatit; lyhentää hieman), - = kovera (nopea pudotus ja pitkä hiljainen häntä), 0 = ennallaan." },
         { iHatHp, "AMP", "HP FREQ", 20, 4000, 300, 400, uHz, 150, 1000, nullptr, 0, "Ylipäästö lähdössä." },
         { iHatLp, "AMP", "LP FREQ", 1000, 20000, 20000, 8000, uHz, 8000, 20000, nullptr, 0, "Alipäästö lähdössä (20 kHz = pois)." },
+        { iHatWidth, "AMP", "WIDTH", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "Stereoleveys: häntä levenee, isku pysyy keskellä. Monona summa ei muutu." },
         { iHatVelLevel, "AMP", "VEL > LEVEL", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Velocityn vaikutus tasoon." },
         { iHatVelDecay, "AMP", "VEL > DECAY", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Hiljaisempi isku = lyhyempi decay." },
         { iHatJitter, "AMP", "LEVEL JITTER", 0, 6, 0, 0, uDb, 0, 1.5f, nullptr, 0, "Joka iskussa pieni tasoero." },
@@ -659,6 +667,7 @@ inline kdrum::Snare::Params snareParams (const LayerSnap& s, float vel)
     p.bursts = std::clamp ((int) std::lround (s[iSnBursts]), 1, 4); p.burstMs = s[iSnBurstMs];
     p.bits = s[iSnBits]; p.romRate = s[iSnRate];
     p.drive = s[iSnDrive]; p.hp = s[iSnHp]; p.lp = s[iSnLp]; p.width = s[iSnWidth]; p.velWire = s[iSnVelWire];
+    p.wireDamp = s[iSnWireDamp]; p.holdMs = s[iSnHold];
     p.vel = vel;
     return p;
 }

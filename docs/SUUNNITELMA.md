@@ -284,3 +284,18 @@ Muuta:
     jotta sovituksen kuulee eikä vain mittaa.
 12. **Ghost-automaatti virvelille:** haamuiskun voimakkuus vaikuttaa myös SNAPiin ja maton pituuteen (hiljainen
     haamu on myös lyhyempi ja pehmeämpi), nyt vain taso ja VEL > WIRES.
+
+
+## Pumin tarkoitus (käyttäjä 3.12.2026)
+
+- **Pum (täysversio) on ennen kaikkea kokeilualusta.** Sen on tarkoitus mahdollistaa kaikenlainen kokeilu, eikä
+  suunnittelu ole tuottavuuslähtöistä. Siksi esim. helppo vienti sampleksi (F10, F3) on ollut mukana alusta asti:
+  kokeilun tulos otetaan talteen ja käytetään muualla. Ominaisuuksia saa olla paljon, ja täysi käyttöliittymä on
+  hyväksytty hinta. Uusien ominaisuuksien hamstraamista kuitenkin vältetään generaattorimuutosten (v0.22) jälkeen.
+- **Pum Lite / Pum Sampler: tuottavuus ensin.** Kevyessä versiossa jokaisen lisättävän ominaisuuden kohdalla
+  harkitaan, käyttääkö käyttäjä sitä oikeasti. Ei lisätä mitään vain siksi, että se on täysversiossa.
+
+**Tehty v0.22.0 (ideat 1–5 yllä):** virvelin WIRE DAMP ja HOLD (kirjaston `Snares.h`), hatin DECAY CURVE ja WIDTH,
+taputuksen SMEAR. Kaikki oletuksena 0 = ennallaan. Sovitetut lähtöpisteet käyttävät niitä: virvelin iskun osuus
+energiasta DNB 9 % (mitattu 8), TECHNO 18 % (23), TRANCE 15 % (20); hattien verhot osuvat mitattuihin
+(-20 / -40 / -60 dB) muutaman prosentin tarkkuudella.

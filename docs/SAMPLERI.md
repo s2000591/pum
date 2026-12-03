@@ -311,3 +311,9 @@ kattavat sen yhdessä.
 - Kiinteä ketjujärjestys vai vapaa järjestys? (vapaa on joustavampi, kiinteä nopeampi käyttää)
 - Upotetaanko samplet kittiin oletuksena?
 - Tarvitaanko multi-outeja, vai riittääkö pluginin oma mikseri? (Molemmat tehty: mikseri v0.11.0, multi-outit v0.12.0.)
+
+
+## Kevyen version linja (käyttäjä 3.12.2026)
+
+Pum Sampler / Lite tehdään **tuottavuus edellä**, toisin kuin täysversio (joka on kokeilualusta). Ennen kuin siihen
+lisätään ominaisuus, harkitaan, käyttääkö käyttäjä sitä oikeasti työssään. Täysversion ominaisuus ei ole peruste.

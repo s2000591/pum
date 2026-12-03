@@ -796,7 +796,7 @@ inline Pads trKickLong() { return one (kick (KM::m909, { { iKTune, 52 }, { iKPit
 inline Pads trKickShort() { return one (kick (KM::m909, { { iKTune, 58 }, { iKPitch, 21 }, { iKPitchT, 18 }, { iKDecay, 110 }, { iKCurve, 0.65f },
                                                             { iKClickType, KM::cImpulse }, { iKClick, 0.35f } })); }
 // (3.12.2026 tarkennus, analyze_deep.py: matto tummempi ja kapeampi, napsahdus pienempi; trance-paketin virveli on runkovoittoinen)
-inline Pads trSnare() { return one (snare ({ { iSnTune, 176 }, { iSnBodyDecay, 160 }, { iSnWireDecay, 160 }, { iSnWireHz, 1500 }, { iSnWireTone, 0.3f }, { iSnSnap, 0.1f } })); }
+inline Pads trSnare() { return one (snare ({ { iSnTune, 176 }, { iSnBodyDecay, 160 }, { iSnWireDecay, 160 }, { iSnWireHz, 1500 }, { iSnWireTone, 0.3f }, { iSnSnap, 0.6f }, { iSnHold, 25 } })); }
 inline Pads trClap()   // kerrostettu: epätasaiset välit, kirkas runko, lyhyt häntä
 {
     auto s = tr808()[0];
@@ -826,8 +826,8 @@ inline Pads psyKickHead() { return one (kick (KM::mSine, { { iKTune, 47 }, { iKP
 // tasaisesti ~4,5 ms välein ja häntä on pitkä (~300 ms); virveli kirkas (~3,2 kHz), ~178 ms.
 inline Pads tkKick() { return one (kick (KM::m909, { { iKTune, 53 }, { iKPitch, 14 }, { iKPitchT, 9 }, { iKPitch2, 7 }, { iKPitch2T, 40 }, { iKDecay, 160 },
                                                        { iKClick, 0.35f }, { iKDriveType, KM::dSoft }, { iKOutDrive, 0.2f } })); }
-inline Pads tkSnare() { return one (snare ({ { iSnTune, 200 }, { iSnBody, 0.5f }, { iSnBodyDecay, 180 }, { iSnWire, 1.0f }, { iSnWireDecay, 210 }, { iSnWireHz, 2600 }, { iSnWireTone, 0.15f },
-                                                { iSnSnap, 0.45f }, { iSnLp, 10000 } })); }
+inline Pads tkSnare() { return one (snare ({ { iSnTune, 200 }, { iSnBody, 0.5f }, { iSnBodyDecay, 180 }, { iSnWire, 1.0f }, { iSnWireDecay, 165 }, { iSnWireHz, 4000 }, { iSnWireTone, 0.15f },
+                                                { iSnBodyDecay, 185 }, { iSnSnap, 0.6f }, { iSnHold, 15 } })); }
 inline Pads tkClap()
 {
     auto s = tr808()[0];
@@ -835,8 +835,8 @@ inline Pads tkClap()
     s[iTailLen] = 230; s[iTailLevel] = 0.45f; s[iRoomMix] = 0.1f;
     return one (s);
 }
-inline Pads tkClosedHat() { return one (hatv (0, { { iHatDecay, 85 }, { iHatTune, 2 }, { iHatHp, 1500 } })); }   // HP: pakettien hatit alkavat 2,5-4 kHz:stä
-inline Pads tkOpenHat() { return one (hatv (1, { { iHatDecay, 330 }, { iHatTune, 1 }, { iHatHp, 4000 } })); }
+inline Pads tkClosedHat() { return one (hatv (0, { { iHatDecay, 85 }, { iHatCurve, 1.0f }, { iHatTune, 2 }, { iHatHp, 1500 } })); }   // HP: pakettien hatit alkavat 2,5-4 kHz:stä
+inline Pads tkOpenHat() { return one (hatv (1, { { iHatDecay, 330 }, { iHatCurve, 1.0f }, { iHatTune, 1 }, { iHatHp, 4000 } })); }
 inline Pads trOpenHat() { return one (hatv (1, { { iHatDecay, 462 }, { iHatLinear, 1 }, { iHatTune, 1 }, { iHatHp, 4000 } })); }     // välikahdeksasosien tiukka avoin
 inline Pads trClosedHat() { return one (hatv (0, { { iHatDecay, 260 }, { iHatTune, 1 }, { iHatHp, 800 } })); }
 inline Pads kickGb() { return one (kick (KM::mGb)); }
@@ -853,15 +853,15 @@ inline Pads jumpUpKick() { return one (kick (KM::m909, { { iKTune, 66 }, { iKPit
                                                            { iKClickType, KM::cImpulse }, { iKClick, 0.45f }, { iKDriveType, KM::dHard }, { iKOutDrive, 0.3f } })); }
 inline Pads subKick() { return one (kick (KM::m808, { { iKTune, 45 }, { iKPitch, 14 }, { iKPitchT, 25 }, { iKDecay, 820 }, { iKCurve, 0.1f },
                                                         { iKClick, 0.15f } })); }
-inline Pads dnbSnare() { return one (snare ({ { iSnTune, 214 }, { iSnBody, 0.5f }, { iSnBodyDecay, 160 }, { iSnWire, 1.0f }, { iSnWireDecay, 160 }, { iSnWireHz, 5000 }, { iSnWireTone, 0.15f }, { iSnSnap, 0.12f },
+inline Pads dnbSnare() { return one (snare ({ { iSnTune, 214 }, { iSnBody, 0.5f }, { iSnBodyDecay, 135 }, { iSnWire, 1.0f }, { iSnWireDecay, 130 }, { iSnWireHz, 4000 }, { iSnWireTone, 0.15f }, { iSnSnap, 0.05f }, { iSnHold, 40 },
                                                  { iSnVelLevel, 1.0f }, { iSnVelWire, 0.6f } })); }
-inline Pads jungleSnare() { return one (snare ({ { iSnTune, 218 }, { iSnBody, 0.5f }, { iSnBodyDecay, 200 }, { iSnWire, 1.0f }, { iSnWireDecay, 185 }, { iSnWireHz, 1500 }, { iSnWireTone, 0.7f }, { iSnSnap, 0.1f },
-                                                    { iSnBits, 12 }, { iSnRate, 26000 }, { iSnLp, 13000 }, { iSnDrive, 0.2f },
+inline Pads jungleSnare() { return one (snare ({ { iSnTune, 218 }, { iSnBody, 0.5f }, { iSnBodyDecay, 150 }, { iSnWire, 1.0f }, { iSnWireDecay, 125 }, { iSnWireHz, 5000 }, { iSnWireTone, 0.7f }, { iSnSnap, 0.05f }, { iSnHold, 40 },
+                                                    { iSnBits, 12 }, { iSnRate, 26000 }, { iSnLp, 10000 }, { iSnDrive, 0.2f },
                                                     { iSnVelLevel, 1.0f }, { iSnVelWire, 0.6f } })); }
 inline Pads ghostSnare() { return one (snare ({ { iSnTune, 220 }, { iSnBodyDecay, 60 }, { iSnWireDecay, 90 }, { iSnWireHz, 5000 }, { iSnSnap, 0.3f },
                                                    { iSnVelLevel, 1.0f }, { iSnVelWire, 0.7f } })); }
-inline Pads dnbHat() { return one (hatv (0, { { iHatDecay, 160 }, { iHatTune, 2 }, { iHatHp, 1500 }, { iHatVelDecay, 0.4f } })); }
-inline Pads jungleHat() { return one (hatv (0, { { iHatDecay, 90 }, { iHatTune, 3 }, { iHatBits, 12 }, { iHatRomRate, 26000 }, { iHatVelDecay, 0.4f } })); }
+inline Pads dnbHat() { return one (hatv (0, { { iHatDecay, 160 }, { iHatCurve, 0.6f }, { iHatTune, 2 }, { iHatHp, 1500 }, { iHatVelDecay, 0.4f } })); }
+inline Pads jungleHat() { return one (hatv (0, { { iHatDecay, 135 }, { iHatCurve, 1.0f }, { iHatTune, 3 }, { iHatBits, 12 }, { iHatRomRate, 26000 }, { iHatVelDecay, 0.4f } })); }
 // aikavenytetty virveli: mitattu ~1 s, painopiste ~1 kHz (Time Stretch Snare); runko + venytys padin ketjussa
 inline Pads stretchSnare() { return one (snare ({ { iSnTune, 225 }, { iSnBodyDecay, 160 }, { iSnWireDecay, 200 }, { iSnWireHz, 2600 }, { iSnSnap, 0.4f },
                                                      { iSnBits, 12 }, { iSnRate, 22000 }, { iSnLp, 8000 }, { iSnVelLevel, 1.0f } })); }

@@ -23,6 +23,25 @@ namespace pum
 using kdrum::kPi; using kdrum::Rng; using kdrum::EnvTable; using kdrum::NoiseGen; using kdrum::Crush;
 using Room = kdrum::SmallRoom; using Delay = kdrum::DelayLine;
 
+// Lyhyt Schroederin all-pass-ketju (diffuusio): taputuksen SMEAR ja symbaalin WIDTH. Viiveet millisekunteina.
+struct Diffuser
+{
+    static constexpr int kN = 3;
+    Delay d[kN]; int len[kN] = { 1, 1, 1 }; float g = 0.6f;
+    void allocate (double fs, double maxMs = 12.0) { for (auto& x : d) x.allocate ((int) (fs * maxMs * 0.001) + 4); }
+    void set (double fs, double a, double b, double c, float gain) { const double ms[kN] = { a, b, c }; for (int i = 0; i < kN; ++i) len[i] = std::max (1, (int) std::lround (ms[i] * 0.001 * fs)); g = gain; }
+    void clear() { for (auto& x : d) x.clear(); }
+    float tick (float x)
+    {
+        for (int i = 0; i < kN; ++i)
+        {
+            const float z = d[i].read (len[i]), v = x + g * z;
+            d[i].push (v); x = z - g * v;
+        }
+        return x;
+    }
+};
+
 // ---------------------------------------------------------------------------
 // Purskeiden aikataulu (yhteinen äänelle ja editorin aikajanalle)
 struct Schedule
@@ -97,6 +116,7 @@ public:
             dry[c].allocate (64);
         }
         haas.allocate ((int) (fs * 0.027) + 4);
+        for (auto& d : smearD) d.allocate (fs);
         room.allocate (fs);
         exciter.prepare (fs);
         active = false;
@@ -227,6 +247,8 @@ public:
         if (exc > 0.001f) { exciter.prepare (fs); exciter.set (exc, 3500.0); }
         haasD = (int) std::lround (P (iHaas) * 0.001 * fs); haas.clear();
         width = P (iWidth);
+        smear = std::clamp (P (iSmear), 0.0f, 1.0f);
+        if (smear > 0.001f) { smearD[0].set (fs, 3.1, 4.7, 7.3, 0.62f); smearD[1].set (fs, 3.3, 5.1, 6.9, 0.62f); for (auto& d : smearD) d.clear(); }
         combMix = P (iCombMix); combFb = P (iCombFb);
         combD = std::max (1, (int) std::lround (P (iCombMs) * 0.001 * fs));
         for (auto& c : comb) c.clear();
@@ -256,6 +278,7 @@ public:
         double end = std::max (clapEnd, hasTail ? tS0 + tLen : 0.0);
         if (roomMix > 0.001f) end += gateEnd > 0 ? 0.03 * fs : (0.1 + 0.9 * P (iRoomSize)) * fs;
         if (combMix > 0.001f) end += combD * 30.0 * (combFb + 0.05);
+        if (smear > 0.001f) end += 0.06 * fs;
         if (chordMix > 0.001f && chordN > 0) end += chordRing * fs;
         endS = end + 0.05 * fs;
         t = 0; fade = 1.0f; fadeStep = 0.0f; ctl = 0; quiet = 0;
@@ -303,6 +326,11 @@ public:
                 double bp, hpv;
                 tailBp.tick (x, bp, hpv);
                 tailSig = (float) (bp * tailBp.k);
+            }
+            if (smear > 0.001f)   // purskeiden välit täyteen ennen suotimia
+            {
+                mL = mL * (1.0f - 0.35f * smear) + smear * smearD[0].tick (mL);
+                mR = mR * (1.0f - 0.35f * smear) + smear * smearD[1].tick (mR);
             }
             float ch[2] = { mL, mR };
             for (int c = 0; c < 2; ++c)
@@ -446,6 +474,7 @@ private:
     kfx::Dist dist[2]; int driveType = 0;
     kfx::Exciter exciter; float exc = 0;
     Delay haas; int haasD = 0; float width = 1;
+    Diffuser smearD[2]; float smear = 0;
     Delay comb[2]; int combD = 100; float combMix = 0, combFb = 0;
     kfx::Svf chord[2][4]; int chordN = 0; float chordMix = 0, chordGain = 1; double chordRing = 0;
     float gL = 1, gR = 1, fade = 1, fadeStep = 0;
@@ -511,6 +540,7 @@ public:
         fs = sampleRate;
         rc.prepare (fs);
         rc.reserveRom (kRomMax);
+        wide.allocate (fs);
         built = false; active = false;
     }
 
@@ -539,6 +569,9 @@ public:
         const double dec = 0.001 * std::max (10.0f, P (iHatDecay)) * (1.0 - 0.7 * P (iHatVelDecay) * (1.0 - vel)) / (lin ? speed : 1.0);
         rc.setDecay (dec, lin);
         rc.setHighpass (std::clamp (P (iHatHp), 20.0f, 4000.0f));
+        curve = std::clamp (P (iHatCurve), -1.0f, 1.0f); curveLin = lin; curveT = std::max (1.0, (lin ? 1.0 : 0.7) * dec * fs); tS = 0; cg = 1.0f;
+        widthAmt = std::clamp (P (iHatWidth), 0.0f, 1.0f);
+        if (widthAmt > 0.001f) { wide.set (fs, 2.9, 4.3, 6.1, 0.55f); wide.clear(); }
         lpOn = P (iHatLp) < 19500.0f;
         if (lpOn) { lp.set (P (iHatLp), 0.707, fs); }
         lp.reset();
@@ -555,7 +588,26 @@ public:
             if (wait > 0) { --wait; continue; }
             double x = rc.tick();
             if (lpOn) { double bp, hp; x = lp.tick (x, bp, hp); }
-            outL[i] += (float) x * gL; outR[i] += (float) x * gR;
+            if (curve != 0.0f)
+            {
+                // + kupera (ks. alla); - kovera: nopea alkupudotus (enintään -14 dB), häntä ennallaan
+                if ((tS & 7) == 0)
+                {
+                    const double u = (double) tS / curveT;
+                    // kupera: eksponentti (mitattu: -60 dB noin 0,7 x DECAY) kumotaan osittain ja tilalle (1 - u)^3:
+                    // 100 %:lla verho on puhdas (1 - u)^3, jolloin t40 / t20 on noin 1,5 (sample-hattien mitattu 1,3-1,7)
+                    cg = curve > 0.0f ? (float) ((curveLin ? 1.0 : std::pow (10.0, 3.0 * curve * std::min (1.0, u))) * std::pow (std::max (0.0, 1.0 - u), 3.0 * curve))
+                                      : (float) (1.0 + 0.8 * curve + (-0.8 * curve) * std::exp (-u * 14.0));
+                }
+                x *= cg; ++tS;
+                if (curve > 0.0f && tS > curveT) { active = false; return; }
+            }
+            if (widthAmt > 0.001f)
+            {
+                const float sd = widthAmt * 0.4f * wide.tick ((float) x);
+                outL[i] += ((float) x + sd) * gL; outR[i] += ((float) x - sd) * gR;
+            }
+            else { outL[i] += (float) x * gL; outR[i] += (float) x * gR; }
             if (! rc.active()) { active = false; return; }
         }
     }
@@ -565,6 +617,7 @@ private:
     double fs = 48000;
     kdrum::RomCymbal rc;
     kfx::Svf lp; bool lpOn = false;
+    Diffuser wide; float widthAmt = 0, curve = 0, cg = 1; double curveT = 1; long tS = 0; bool curveLin = false;
     uint64_t key = 0; bool built = false;
     float gL = 1, gR = 1;
     int wait = 0;

@@ -276,6 +276,11 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **3.12.2026, v0.22.0:** generaattorien muutokset samplepakettien mittauksista (kaikki oletuksena pois, vanhat
+  äänet ennallaan). Virveli: **WIRE DAMP** (häntä tummenee) ja **HOLD** (tiivis runko, iskun kärki ei hallitse).
+  Hatti ja symbaali: **DECAY CURVE** (kupera kuten sample-hateissa, tai kovera) ja **WIDTH** (häntä levenee,
+  monosumma ei muutu). Taputus: **SMEAR** (purskeiden välit täyttyvät). DNB-, JUNGLE-, TECHNO- ja TRANCE-virvelit
+  sekä TECHNO-, DNB- ja JUNGLE-hatit sovitettu uudelleen näillä.
 - **3.12.2026, v0.21.0:** seitsemän uutta teemaa (HOT DOG, CGA, SPECTRUM, TR-808, LCD, SOLAR, NORD; yhteensä 17).
   Samplepakettien syvempi mittaus ja vertailu Pumin omiin ääniin (docs/SAMPLEPAKETIT.md): sen perusteella
   tarkennettu lähtöpisteet DNB / JUNGLE / TECHNO / TRANCE SNARE (tummempi, kapeampi matto, pienempi napsahdus),
