@@ -185,5 +185,13 @@ Ehdotettu järjestys:
    lähteestä, kaistan sävelkorkeus sanasta.
 7. **Genrekohtainen satunnaistus** (F2), kun tyylipaketteja on mitattu lisää.
 
+**Seuraavaan erään (käyttäjä 3.12.2026): käyttöliittymän värit ja selkeys.**
+- Näkymä alkaa olla täysi (17" läppärillä ahdas; tulossa ultrawide). Ei karsita ominaisuuksia, mutta selkeytetään.
+- Pois puhtaasta amber-tilasta: paneeleille (tai ainakin niiden reunaviivoille) eri värejä, jotka hehkuvat mustalla
+  pohjalla, jotta osiot erottuvat toisistaan (esim. kerroksen ääni, sampleri, mikseri, sekvensseri omilla väreillään).
+- Teemoja lisää nykyisten (AMBER, GREEN, WHITE, C64) rinnalle: 80-luvun neon (pinkki, syaani, violetti) ja muita
+  tuttuja 80- ja 90-lukujen väriteemoja (esim. vektorinäyttö, VGA- / DOS-paletit, Amiga Workbench, pelikonsolit).
+- Harkittavaksi: skaalautuva tai venyvä asettelu leveälle näytölle (enemmän sarakkeita rinnakkain).
+
 Odottaa käyttäjän kuuntelua: symbaalien viritys, samplerin HQ-tila, kompressorimallien luonne, logiikan MUTATE.
 
