@@ -201,3 +201,41 @@ HR-16B:n kaksi kickiä luettiin selvästi liian matalalle (30 / 33 Hz, oikea noi
 **Luupit (217):** iskujen tunnistus sekasoinnista oli liian epäluotettava groove- ja swing-mittaukseen, ja
 rumpukoneiden luupit ovat kvantisoituja; kaikki hyödyllinen saatiin yksittäisistä iskuista. Luupit poistettiin.
 Jatkossa paketeista kannattaa käyttää vain yksittäisiä iskuja (one-shots).
+
+## Trance Basics (SampleRadar, mitattu 3.12.2026)
+
+193 WAVia, joista **75 yksittäistä iskua** (DrumHits, mono 44,1 kHz); luupit, rullat ja efektit jätettiin pois.
+Luvut: `docs/mittaukset/trance_basics.json`. Kaista loppuu noin 16 kHz:iin (todennäköisesti mp3- tai muu käsittely).
+
+| Kategoria | n | -20 dB (ms) | -60 dB (ms) | Painopiste (Hz) | Hardware-paketti, -60 dB / painopiste |
+|---|---|---|---|---|---|
+| kick | 19 | 77 (32–156) | 228 (85–318) | 78 (57–93) | 352 ms / 72 Hz |
+| snare | 16 | 49 (30–68) | 148 (130–175) | 1152 (442–2869) | 289 ms / 2556 Hz |
+| cymbal (crash) | 11 | 655 (421–759) | 1025 (737–2009) | 6259 (4604–9721) | 1128 ms / 7554 Hz |
+| open hat | 10 | 250 (164–311) | 378 (203–560) | 8345 (7608–8992) | 642 ms / 7742 Hz |
+| clap | 8 | 86 (7–124) | 208 (130–800) | 2629 (2238–3383) | 276 ms / 2218 Hz |
+| closed hat | 5 | 67 (28–89) | 121 (36–163) | 8370 (6914–9728) | 144 ms / 8228 Hz |
+| tom | 5 | 47 (34–80) | 309 (303–382) | 100 (75–133) | 337 ms / 220 Hz |
+
+**Havainnot:**
+- **Kickit on viritetty:** loppusävel 50–61 Hz (mediaani 54, A1:n tienoilla). Sävel **pysyy korkealla noin 10 ms**
+  (2 / 10 / 30 / 80 / 150 ms: 193 / 170 / 106 / 54 / 51 Hz) ja putoaa sitten nopeasti.
+- **Punch-muoto:** -20 dB vasta 77 ms:n kohdalla mutta -60 dB jo 228 ms:ssa (rumpukoneilla 46 / 352 ms). Täysi isku ja
+  nopea katkaisu jättävät tilaa bassolle.
+- **Avoimet hatit ovat tiukkoja** (378 vs 642 ms): välikahdeksasosien hatti. Suljetut 121 ms.
+- **Virvelit ovat hyvin yhdenmukaisia** (130–175 ms) ja tummia (1,2 kHz): runkoa enemmän kuin mattoa.
+- **Clapit ovat kirkkaita ja kerrostettuja:** purskeiden välit epätasaiset (4–11 ms), "purskeita" jopa 80 ms asti.
+- Säveltunnistus: kickien loppusävel 9 / 19, alkusävel 12 / 19 (monessa lyhyessä kickissä ei ehdi syntyä pysyvää
+  loppusäveltä).
+
+### Toteutettu (v0.15.0)
+
+1. **F8-ryhmä TRANCE** (7 lähtöpistettä). RenderTestin tarkistus (-60 dB, suluissa mitattu mediaani): KICK 224 (228),
+   -20 dB 70 (77), sävel 55 Hz (54); KICK LONG 396 (420, pitkät kickit); KICK SHORT 112 (121); SNARE 148 (148);
+   CLAP 232 (208); OPEN HAT 360 (378); CLOSED HAT 112 (121).
+2. **F2-tyyli TRANCE** (Styles.h), alueet 20.–80. persentiileistä.
+3. **Taputuskone:** muutoksia ei tarvittu. Kerrostetun clapin epätasaiset välit syntyvät kahdella taputtajalla
+   (CLAPPERS 2, välit 7 ms, SPACE SKEW +), ja pituus, painopiste ja purskeiden rakenne osuvat paketin clappeihin
+   (mittaus samalla työkalulla: purskeet 1,5 / 9 / 17,5 / 21,5 / 27 / 31 ms ...). Pitkät "kaiulliset" clapit
+   (yksi 1,9 s) saa ROOM- tai kaikuväylällä.
+

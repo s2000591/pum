@@ -245,6 +245,12 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **3.12.2026, v0.15.0:** "Trance Basics" -paketin mittaukset käyttöön.
+  - F8: uusi ryhmä **TRANCE** (7): TRANCE KICK, KICK LONG ja KICK SHORT (viritetty noin 54 Hz, punch-muoto),
+    TRANCE SNARE (lyhyt, runkoa), TRANCE CLAP (kaksi taputtajaa: epätasaiset 4–9 ms välit), TRANCE OPEN HAT
+    (tiukka välikahdeksasosa) ja TRANCE CLOSED HAT. Kaikkien pituudet tarkistettu RenderTestissä mittauksia vasten.
+  - F2-tyyli **TRANCE**.
+
 - **3.12.2026, v0.14.0:** "Hardware Drum Machines" -paketin mittaukset käyttöön.
   - F8: uusi ryhmä **HARDWARE** (13 lähtöpistettä): JOMOX KICK ja KICK LONG, TR-8 KICK, DRUMBRUTE KICK, NORD KICK,
     JOMOX / DRUMBRUTE / TR-8 SNARE, DRUMBRUTE CLAP (tasavälinen 10,5 ms), JOMOX CLAP, JOMOX / TR-8 / NORD TOM.

@@ -4,7 +4,7 @@
 #   python3 -I analyze_hits.py "<paketti>/Hits" tulos.json
 import sys, os, glob, subprocess, json, re
 import numpy as np
-R=sys.argv[1] if len(sys.argv) > 1 else 'Hits'; fs=44100   # hakemisto: <kone>/<ääni>.wav (EI repoon)
+R=sys.argv[1] if len(sys.argv) > 1 else 'Hits'; fs=int(os.environ.get("FS","44100"))   # hakemisto: <kone>/<ääni>.wav (EI repoon)
 def load(p):
     raw=subprocess.run(['ffmpeg','-v','error','-i',p,'-f','f32le','-ac','1','-'],capture_output=True).stdout
     return np.frombuffer(raw,np.float32).astype(float)

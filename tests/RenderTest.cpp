@@ -259,6 +259,40 @@ int main (int argc, char** argv)
         check (all >= 13 && ok == all, String::formatted ("HARDWARE-lähtöpisteet: %d / %d soi", ok, all));
         check (fit == fitAll && fitAll == 4, String::formatted ("HARDWARE-kickit vastaavat mittauksia (%d / %d)", fit, fitAll));
     }
+    { // TRANCE-lähtöpisteet: pituudet ja kickin loppusävel vastaavat Trance Basics -paketin mediaaneja
+        struct Target { const char* name; double t60, t20, hz; };
+        const Target tg[] = { { "TRANCE KICK", 228, 77, 54 }, { "TRANCE KICK LONG", 420, 0, 0 }, { "TRANCE KICK SHORT", 121, 0, 0 },
+                              { "TRANCE SNARE", 148, 0, 0 }, { "TRANCE CLAP", 208, 0, 0 }, { "TRANCE OPEN HAT", 378, 0, 0 }, { "TRANCE CLOSED HAT", 121, 0, 0 } };
+        int fit = 0, n = 0;
+        for (const auto& t : tg)
+            for (int i = 0; i < (int) pum::starts().size(); ++i)
+                if (String (pum::starts()[(size_t) i].name) == t.name)
+                {
+                    ++n;
+                    PumProcessor proc;
+                    if (auto* v = proc.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+                    const auto L = pum::makeStart (i);
+                    for (int l = 0; l < pum::kLayers; ++l) pum::writeLayer (proc.kit.pad[0].layer[(size_t) l], L[(size_t) l]);
+                    auto a = render (proc, { { 0.01, pum::kFirstNote + 0, 127 } }, 1.5);
+                    const int w = (int) (0.002 * SR), s0 = (int) (0.01 * SR);
+                    float emax = 0; std::vector<float> e;
+                    for (int k = s0; k + w < a.getNumSamples(); k += w) { e.push_back (a.getRMSLevel (0, k, w)); emax = jmax (emax, e.back()); }
+                    int ip = 0; for (int k = 0; k < (int) e.size(); ++k) if (e[(size_t) k] == emax) { ip = k; break; }
+                    auto drop = [&] (float r) { for (int k = ip; k < (int) e.size(); ++k) if (e[(size_t) k] < emax * r) return k * 2.0; return e.size() * 2.0; };
+                    const double t60 = drop (0.001f), t20 = drop (0.1f);
+                    double hz = 0;
+                    if (t.hz > 0)
+                    {
+                        std::vector<double> z; const int a0 = s0 + (int) (0.09 * SR), a1 = s0 + (int) (0.16 * SR);
+                        for (int k = a0; k < a1; ++k) if (a.getSample (0, k) < 0 && a.getSample (0, k + 1) >= 0) z.push_back (k - a.getSample (0, k) / (a.getSample (0, k + 1) - a.getSample (0, k)));
+                        hz = z.size() > 1 ? SR * (double) (z.size() - 1) / (z.back() - z.front()) : 0.0;
+                    }
+                    const bool good = std::abs (t60 / t.t60 - 1.0) < 0.3 && (t.t20 <= 0 || std::abs (t20 / t.t20 - 1.0) < 0.35) && (t.hz <= 0 || std::abs (hz / t.hz - 1.0) < 0.1);
+                    if (good) ++fit;
+                    std::printf ("        %-18s -60 dB %4.0f ms (%3.0f)  -20 dB %4.0f (%3.0f)  %5.1f Hz (%2.0f)\n", t.name, t60, t.t60, t20, t.t20, hz, t.hz);
+                }
+        check (n == 7 && fit == n, String::formatted ("TRANCE-lähtöpisteet vastaavat mittauksia (%d / %d)", fit, n));
+    }
     { // SAMPLER-MODUULI: sample tiedostosta, soitto, jako, tallennus ja lataus
         const File wav = dir.getChildFile ("test_kick_in.wav");
         {

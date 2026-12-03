@@ -12,6 +12,10 @@
 // Nord Drum, HR-16B; 277 iskua; 20 % .. 80 %): pidemmät kickit (-60 dB 220-860 ms) ja suurempi sävelpudotus, kirkkaammat
 // virvelit, täysi kaista (ei ROM-bittisyyttä), taputuksen välit 5,5-10,5 ms.
 //
+// TRANCE: alueet SampleRadarin "Trance Basics" -paketin mittauksista (75 iskua; 20 % .. 80 %): viritetty kick
+// 50-61 Hz, iso pudotus ja punch-käyrä, -60 dB 120-290 ms; virveli lyhyt (137-157 ms); avoin hatti tiukka
+// (270-440 ms), suljettu 45-160 ms; taputuksen välit 5-11 ms (kerrostettu), häntä 150-300 ms.
+//
 // Moduulin voi poistaa: Styles.h + editorin randomize()-haara ja F2:n oikea klikkaus / Shift+F2.
 #pragma once
 #include <algorithm>
@@ -21,8 +25,8 @@
 
 namespace pum
 {
-enum RandStyle { rsFree = 0, rsRom80s, rsModern, rsCount };
-inline const char* randStyleName (int s) { static const char* n[] = { "FREE", "80S ROM", "MODERN HW" }; return n[s >= 0 && s < rsCount ? s : 0]; }
+enum RandStyle { rsFree = 0, rsRom80s, rsModern, rsTrance, rsCount };
+inline const char* randStyleName (int s) { static const char* n[] = { "FREE", "80S ROM", "MODERN HW", "TRANCE" }; return n[s >= 0 && s < rsCount ? s : 0]; }
 
 struct StyleRange
 {
@@ -73,7 +77,23 @@ inline const std::vector<StyleRange>& styleRanges (int style)
         // sampleri: ei lo-fiä
         { iSmRate, 44100, 48000 }, { iSmBits, 16, 16 },
     };
-    return style == rsRom80s ? rom : style == rsModern ? modern : none;
+    static const std::vector<StyleRange> trance = {
+        // taputus: kerrostettu, kirkas, lyhyt häntä
+        { iBursts, 4, 6 }, { iSpacing, 5, 11 }, { iSpaceSkew, 0, 0.25f }, { iBodyHz, 2200, 3000 }, { iTailHz, 2000, 2900 },
+        { iTailLen, 120, 260 }, { iTailLevel, 0.35f, 0.55f }, { iBits, 16, 16 }, { iRate, 44100, 48000 }, { iRoomMix, 0.05f, 0.2f },
+        // symbaalit (decay-arvo, ei suoraan -60 dB:n aika: avoin 560 = noin 380 ms)
+        { iHatDecay, 70, 150, StyleRange::hatType, 0 }, { iHatDecay, 420, 680, StyleRange::hatType, 1 },
+        { iHatDecay, 900, 1800, StyleRange::hatType, 2 }, { iHatDecay, 900, 1800, StyleRange::hatType, 3 },
+        { iHatTune, 0, 2 }, { iHatLp, 14000, 16500 },
+        // kick: viritetty, iso pudotus, punch
+        { iKTune, 50, 61 }, { iKPitch, 20, 24 }, { iKPitchT, 18, 32 }, { iKDecay, 120, 300 }, { iKCurve, 0.3f, 0.65f },
+        // virveli: lyhyt, runkoa enemmän kuin mattoa
+        { iSnTune, 150, 205 }, { iSnBodyDecay, 90, 150 }, { iSnWireDecay, 90, 150 }, { iSnWireHz, 2500, 4500 },
+        { iSnBits, 16, 16 }, { iSnRate, 44100, 48000 }, { iSnLp, 14000, 16500 },
+        // sampleri: ei lo-fiä
+        { iSmRate, 44100, 48000 }, { iSmBits, 16, 16 },
+    };
+    return style == rsRom80s ? rom : style == rsModern ? modern : style == rsTrance ? trance : none;
 }
 
 // arpoo tyylin parametrit; get / set / rnd01 / locked annetaan kutsujalta. Palauttaa muutettujen määrän.

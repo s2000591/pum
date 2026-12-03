@@ -785,6 +785,26 @@ inline Pads hwJomoxClap()
 inline Pads hwJomoxTom() { return romTom (95, 600, 9, 90); }
 inline Pads hwTr8Tom() { return romTom (130, 360, 9, 70); }
 inline Pads hwNordTom() { return romTom (140, 310, 1, 50); }
+// --- Trance: sovitettu SampleRadarin "Trance Basics" -paketin mittauksiin (docs/SAMPLEPAKETIT.md). Kick: viritetty
+// ~54 Hz, sävel pysyy korkealla ~10 ms (195 -> 170 Hz) ja putoaa sitten nopeasti (106 Hz 30 ms, 54 Hz 80 ms);
+// -20 dB vasta ~77 ms mutta -60 dB jo ~228 ms (punch: täysi isku ja nopea katkaisu bassolle tilaa).
+inline Pads trKick() { return one (kick (KM::m909, { { iKTune, 54 }, { iKPitch, 22 }, { iKPitchT, 24 }, { iKDecay, 235 }, { iKCurve, 0.2f },
+                                                       { iKClickType, KM::cImpulse }, { iKClick, 0.3f }, { iKClickHz, 3000 } })); }
+inline Pads trKickLong() { return one (kick (KM::m909, { { iKTune, 52 }, { iKPitch, 23 }, { iKPitchT, 30 }, { iKDecay, 460 }, { iKCurve, 0.3f },
+                                                           { iKClickType, KM::cImpulse }, { iKClick, 0.25f } })); }
+inline Pads trKickShort() { return one (kick (KM::m909, { { iKTune, 58 }, { iKPitch, 21 }, { iKPitchT, 18 }, { iKDecay, 110 }, { iKCurve, 0.65f },
+                                                            { iKClickType, KM::cImpulse }, { iKClick, 0.35f } })); }
+inline Pads trSnare() { return one (snare ({ { iSnTune, 176 }, { iSnBodyDecay, 140 }, { iSnWireDecay, 155 }, { iSnWireHz, 3000 }, { iSnSnap, 0.45f } })); }
+inline Pads trClap()   // kerrostettu: epätasaiset välit, kirkas runko, lyhyt häntä
+{
+    auto s = tr808()[0];
+    // kaksi taputtajaa: purskeet limittyvät epätasaisiksi (4-9 ms välit), kuten paketin kerrostetuissa clapeissa
+    s[iClappers] = 2; s[iBursts] = 5; s[iSpacing] = 7.0f; s[iSpaceSkew] = 0.15f; s[iBodyHz] = 2200; s[iTailHz] = 2100; s[iTailLen] = 130; s[iTailLevel] = 0.5f;
+    s[iRoomMix] = 0.05f; s[iLpHz] = 7000;
+    return one (s);
+}
+inline Pads trOpenHat() { return one (hatv (1, { { iHatDecay, 660 }, { iHatTune, 1 } })); }     // välikahdeksasosien tiukka avoin
+inline Pads trClosedHat() { return one (hatv (0, { { iHatDecay, 150 }, { iHatTune, 1 } })); }
 inline Pads kickGb() { return one (kick (KM::mGb)); }
 } // namespace st
 
@@ -854,6 +874,9 @@ inline const std::vector<Start>& starts()
         { "TR-8 KICK", "HARDWARE", hwTr8Kick, catKick, 0 }, { "DRUMBRUTE KICK", "HARDWARE", hwBruteKick, catKick, 0 }, { "NORD KICK", "HARDWARE", hwNordKick, catKick, 0 },
         { "JOMOX SNARE", "HARDWARE", hwJomoxSnare, catSnare, 0 }, { "DRUMBRUTE SNARE", "HARDWARE", hwBruteSnare, catSnare, 0 }, { "TR-8 SNARE", "HARDWARE", hwTr8Snare, catSnare, 0 },
         { "DRUMBRUTE CLAP", "HARDWARE", hwBruteClap }, { "JOMOX CLAP", "HARDWARE", hwJomoxClap },
+        { "TRANCE KICK", "TRANCE", trKick, catKick, 0 }, { "TRANCE KICK LONG", "TRANCE", trKickLong, catKick, 0 }, { "TRANCE KICK SHORT", "TRANCE", trKickShort, catKick, 0 },
+        { "TRANCE SNARE", "TRANCE", trSnare, catSnare, 0 }, { "TRANCE CLAP", "TRANCE", trClap }, { "TRANCE OPEN HAT", "TRANCE", trOpenHat, catHat, 1 },
+        { "TRANCE CLOSED HAT", "TRANCE", trClosedHat, catHat, 1 },
         { "JOMOX TOM", "HARDWARE", hwJomoxTom, catTom, 0 }, { "TR-8 TOM", "HARDWARE", hwTr8Tom, catTom, 0 }, { "NORD TOM", "HARDWARE", hwNordTom, catTom, 0 },
     };
     return s;
