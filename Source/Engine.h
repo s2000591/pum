@@ -14,6 +14,7 @@
 #include <vector>
 #include "Layout.h"
 #include "SampleGen.h"   // SAMPLER-MODUULI
+#include "Mixer.h"       // MIXER-MODUULI
 #include "Classics.h"
 #include "Fx.h"
 
@@ -706,7 +707,11 @@ class Engine
 public:
     explicit Engine (int numVoices = 24, int numHats = 12, int numKicks = 8, int numSnares = 8, int numSamples = 16, int numPercs = 16) : voices ((size_t) numVoices), hats ((size_t) numHats), kicks ((size_t) numKicks), snares ((size_t) numSnares), samples ((size_t) numSamples), percs ((size_t) numPercs) {}
     void setSampleBank (const SampleBank* b) { sampleBank = b; }   // SAMPLER-MODUULI
-    void setTempo (double b) { bpm = b; }
+    void setTempo (double b) { bpm = b; mixer.setTempo (b); }
+    // MIXER-MODUULI: padien ketjut, väylät ja master (tilannekuva viestisäikeeltä tai lohkon alussa)
+    void setMix (const MixSnap& m) { mixer.set (m, bpm); }
+    void resetFx() { mixer.silence(); }   // ei äänisäikeessä (kaikujen puskurit)
+    Mixer mixer;
     // reaaliaikamoottori: valmiit ROMit viestisäikeeltä (offline-moottori rakentaa itse)
     void setRomBank (HatRomBank* b) { bank = b; }
 
@@ -719,6 +724,7 @@ public:
         for (auto& sv : snares) sv.prepare (fs);
         for (auto& sm : samples) sm.prepare (fs);   // SAMPLER-MODUULI
         for (auto& pv : percs) pv.prepare (fs);
+        mixer.prepare (fs);   // MIXER-MODUULI
         kdrum::ensureMetalNoise();   // 909 METAL -kohinan taulukko (kerran, ei äänisäikeessä)
         // transienttiseuraajien kertoimet näytetaajuudesta
         for (auto& v : voices)
@@ -821,14 +827,31 @@ public:
         triggerPad (pad, L, (int) p.p[pChoke].load(), p.p[pLevel].load(), p.p[pPan].load(), vel, hitSeed);
     }
 
+    // MIXER-MODUULI: äänet renderöidään padikohtaisiin puskureihin, sitten padin ketju, väylät ja master
     void render (float* L, float* R, int n)
     {
-        for (auto& v : voices) if (v.active) v.render (L, R, n);
-        for (auto& h : hats) if (h.active) h.render (L, R, n);
-        for (auto& k : kicks) if (k.active) k.render (L, R, n);
-        for (auto& sv : snares) if (sv.active) sv.render (L, R, n);
-        for (auto& sm : samples) if (sm.active) sm.render (L, R, n);   // SAMPLER-MODUULI
-        for (auto& pv : percs) if (pv.active) pv.render (L, R, n);
+        for (int off = 0; off < n; off += Mixer::kBlk)
+        {
+            const int m = std::min (Mixer::kBlk, n - off);
+            for (int p = 0; p < kPads; ++p) used[(size_t) p] = false;
+            auto into = [&] (auto& v) {
+                const int p = std::clamp (v.pad, 0, kPads - 1);
+                if (! used[(size_t) p]) { used[(size_t) p] = true; std::fill_n (pL[(size_t) p].data(), m, 0.0f); std::fill_n (pR[(size_t) p].data(), m, 0.0f); }
+                v.render (pL[(size_t) p].data(), pR[(size_t) p].data(), m); };
+            for (auto& v : voices) if (v.active) into (v);
+            for (auto& h : hats) if (h.active) into (h);
+            for (auto& k : kicks) if (k.active) into (k);
+            for (auto& sv : snares) if (sv.active) into (sv);
+            for (auto& sm : samples) if (sm.active) into (sm);   // SAMPLER-MODUULI
+            for (auto& pv : percs) if (pv.active) into (pv);
+            mixer.beginBlock (m);
+            for (int p = 0; p < kPads; ++p)
+            {
+                if (! used[(size_t) p]) { std::fill_n (pL[(size_t) p].data(), m, 0.0f); std::fill_n (pR[(size_t) p].data(), m, 0.0f); }
+                mixer.mixPad (p, pL[(size_t) p].data(), pR[(size_t) p].data(), L + off, R + off, m, used[(size_t) p]);
+            }
+            mixer.endBlock (L + off, R + off, m);
+        }
     }
     bool anyActive() const
     {
@@ -838,7 +861,7 @@ public:
         for (auto& sv : snares) if (sv.active) return true;
         for (auto& sm : samples) if (sm.active) return true;
         for (auto& pv : percs) if (pv.active) return true;
-        return false;
+        return mixer.tailActive();   // MIXER-MODUULI: kaikujen ja viiveen häntä
     }
     void allOff() { for (auto& v : voices) v.active = false; for (auto& h : hats) h.active = false; for (auto& k : kicks) k.active = false; for (auto& sv : snares) sv.active = false; for (auto& sm : samples) sm.active = false; for (auto& pv : percs) pv.active = false; }
 
@@ -864,6 +887,8 @@ private:
     std::vector<SnareVoice> snares;
     std::vector<SampleVoice> samples;   // SAMPLER-MODUULI
     std::vector<PercVoice> percs;
+    std::array<std::array<float, Mixer::kBlk>, kPads> pL {}, pR {};   // MIXER-MODUULI
+    std::array<bool, kPads> used {};
     const SampleBank* sampleBank = nullptr;
     double bpm = 120.0;
     KickVoice& freeKick()
@@ -888,11 +913,13 @@ inline std::array<LayerSnap, kLayers> padSnap (const Kit& kit, int pad)
 }
 
 // Renderöi yhden iskun loppuun asti (WAV-tallennus, esikatselu, testit). Palauttaa näytteiden määrän.
+// pad = padin numero (sen ketju ja sendit); kutsuja asettaa mikserin (setMix) ensin, muuten ketjut ovat neutraalit.
 inline int renderHit (Engine& eng, const std::array<LayerSnap, kLayers>& layers, float padGainDb, float padPan, float vel, uint32_t seed,
-                      std::vector<float>& L, std::vector<float>& R, double maxSec = 6.0)
+                      std::vector<float>& L, std::vector<float>& R, double maxSec = 6.0, int pad = 0)
 {
     eng.allOff();
-    eng.triggerPad (0, layers, 0, padGainDb, padPan, vel, seed);
+    eng.resetFx();   // MIXER-MODUULI: edellisen iskun kaiut pois
+    eng.triggerPad (std::clamp (pad, 0, kPads - 1), layers, 0, padGainDb, padPan, vel, seed);
     const int maxN = (int) (maxSec * eng.sampleRate());
     L.assign ((size_t) maxN, 0.0f); R.assign ((size_t) maxN, 0.0f);
     int n = 0;

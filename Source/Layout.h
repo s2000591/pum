@@ -20,7 +20,7 @@
 
 namespace pum
 {
-constexpr int kPads = 16, kLayers = 4, kLayerFloats = 512, kPadFloats = 16, kSteps = 16;
+constexpr int kPads = 16, kLayers = 4, kLayerFloats = 512, kPadFloats = 32, kSteps = 16;
 constexpr int kMaxClappers = 8, kMaxBursts = 8, kEnvPoints = kdrum::kBpMax, kNumEnvs = 3;
 constexpr int kFirstNote = 36; // C1 = pad 1
 
@@ -482,7 +482,9 @@ struct PadData
 };
 struct Kit
 {
+    Kit();   // MIXER-MODUULI: padien efektien ja mikserin oletukset (Mixer.h)
     std::array<PadData, kPads> pad;
+    std::array<std::atomic<float>, 32> mix {};   // MIXER-MODUULI: väylät ja master (Mixer.h, kMixFloats)
     // sekvensseri: 0 = tyhjä, 1 = isku, 2 = aksentti
     std::array<std::array<std::atomic<uint8_t>, kSteps>, kPads> seq {};
     std::atomic<float> bpm { 120.0f }, swing { 0.0f };
@@ -696,4 +698,21 @@ inline LayerSnap defaultLayer (int gen = gClap)
     return s;
 }
 inline LayerSnap emptyLayer() { auto s = defaultLayer (gClap); s[iGen] = gOff; return s; }
+} // namespace pum
+
+// MIXER-MODUULI: padin efektien ja mikserin indeksit ja oletukset
+#include "Mixer.h"
+namespace pum
+{
+static_assert (kPadFloats == 32 && pFxLast < kPadFloats, "padin efektit eivät mahdu");
+inline Kit::Kit()
+{
+    for (auto& pd : pad)
+    {
+        float p[kPadFloats] {}; padFxDefaults (p);
+        for (int i = pFxFirst; i <= pFxLast; ++i) pd.p[(size_t) i].store (p[i]);
+    }
+    float m[kMixFloats]; mixDefaults (m);
+    for (int i = 0; i < kMixFloats; ++i) mix[(size_t) i].store (m[i]);
+}
 } // namespace pum

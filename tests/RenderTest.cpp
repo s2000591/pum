@@ -277,6 +277,75 @@ int main (int argc, char** argv)
         }
         writeWav (dir.getChildFile ("sample_body.wav"), b);
     }
+    { // MIXER-MODUULI: padin ketju, sendit, väylät, master, WAV ja tila
+        auto tailMs = [] (const AudioBuffer<float>& x) { int last = 0; for (int i = 0; i < x.getNumSamples(); ++i) if (std::abs (x.getSample (0, i)) > 1e-4f) last = i; return last * 1000.0 / SR; };
+        auto finitePk = [] (const AudioBuffer<float>& x) { float pk = 0; for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < x.getNumSamples(); ++i) { const float v = x.getSample (ch, i); if (! std::isfinite (v)) return 99.0f; pk = jmax (pk, std::abs (v)); } return pk; };
+        PumProcessor proc;
+        if (auto* v = proc.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+        const int pad = 8;   // 909 KICK
+        auto dry = render (proc, { { 0.05, pum::kFirstNote + pad, 127 } }, 3.0);
+        auto& P = proc.kit.pad[(size_t) pad].p;
+        P[pum::pSendRev].store (0.5f); proc.kit.mix[pum::mRevType].store (2.0f); proc.kit.mix[pum::mRevDecay].store (2.0f);
+        auto wet = render (proc, { { 0.05, pum::kFirstNote + pad, 127 } }, 3.0);
+        check (tailMs (wet) > tailMs (dry) + 400.0 && finitePk (wet) < 1.5f, String::formatted ("mikseri: HALL-send pidentää häntää (%.0f -> %.0f ms)", tailMs (dry), tailMs (wet)));
+        // EQ: low shelf -18 dB 300 Hz:ssä vaimentaa kickin
+        P[pum::pSendRev].store (0.0f);
+        P[pum::pEq (0, pum::eqF)].store (300.0f); P[pum::pEq (0, pum::eqG)].store (-18.0f);
+        auto eq = render (proc, { { 0.05, pum::kFirstNote + pad, 127 } }, 1.0);
+        check (eq.getRMSLevel (0, 0, eq.getNumSamples()) < 0.4f * dry.getRMSLevel (0, 0, (int) (1.0 * SR)), String::formatted ("mikseri: padin EQ vaimentaa (rms %.3f -> %.3f)", dry.getRMSLevel (0, 0, (int) SR), eq.getRMSLevel (0, 0, eq.getNumSamples())));
+        P[pum::pEq (0, pum::eqG)].store (0.0f);
+        // kompressorimallit: kaikki soivat äärellisinä ja vaimentavat
+        bool allOk = true; float worstGr = 99;
+        for (int m = 0; m < kfx::cmCount; ++m)
+        {
+            P[pum::pCompModel].store ((float) m); P[pum::pCompThr].store (-30.0f); P[pum::pCompRatio].store (8.0f);
+            auto c = render (proc, { { 0.05, pum::kFirstNote + pad, 127 } }, 1.0);
+            allOk &= finitePk (c) < 1.5f && c.getMagnitude (0, c.getNumSamples()) < dry.getMagnitude (0, dry.getNumSamples());
+            worstGr = jmin (worstGr, proc.grPad[(size_t) pad].load());
+        }
+        check (allOk, "mikseri: padin kompressori, kaikki mallit vaimentavat ja ovat äärellisiä");
+        P[pum::pCompRatio].store (1.0f);
+        // master: monikaista + limitteri, huippu katon alla
+        proc.kit.mix[pum::mMbLow].store (0.8f); proc.kit.mix[pum::mMbHigh].store (0.6f); proc.kit.mix[pum::mLimit].store (12.0f);
+        auto ms = render (proc, { { 0.05, pum::kFirstNote + pad, 127 }, { 0.3, pum::kFirstNote + 1, 127 } }, 1.0);
+        check (finitePk (ms) <= 0.97f && ms.getRMSLevel (0, 0, ms.getNumSamples()) > 0.01f, String::formatted ("mikseri: master-limitteri katto (huippu %.3f)", finitePk (ms)));
+        proc.kit.mix[pum::mMbLow].store (0.0f); proc.kit.mix[pum::mMbHigh].store (0.0f); proc.kit.mix[pum::mLimit].store (0.0f);
+        // viive: tahdistettu toisto 1/8 @ 120 BPM = 250 ms
+        proc.kit.mix[pum::mDlyFb].store (0.0f); proc.kit.mix[pum::mDlyMode].store (0.0f); proc.kit.bpm.store (120.0f);
+        proc.kit.pad[1].p[pum::pSendDly].store (1.0f);
+        auto d1 = render (proc, { { 0.05, pum::kFirstNote + 1, 127 } }, 1.0);
+        proc.kit.pad[1].p[pum::pSendDly].store (0.0f);
+        auto d0 = render (proc, { { 0.05, pum::kFirstNote + 1, 127 } }, 1.0);
+        const int at = (int) ((0.05 + 0.25) * SR);
+        check (d1.getRMSLevel (0, at, (int) (0.02 * SR)) > 3.0f * d0.getRMSLevel (0, at, (int) (0.02 * SR)) + 1e-4f, "mikseri: viive 1/8 toistaa 250 ms:n kohdalla");
+        // WAV sisältää kaiun hännän
+        P[pum::pSendRev].store (0.5f);
+        render (proc, { { 0.01, pum::kFirstNote + pad, 127 } }, 0.2);
+        proc.setSetting ("outputFolder", dir.getChildFile ("mix_out").getFullPathName());
+        dir.getChildFile ("mix_out").deleteRecursively(); dir.getChildFile ("mix_out").createDirectory();
+        const auto f = proc.saveWav (pad);
+        double wavMs = 0;
+        AudioFormatManager fm; fm.registerBasicFormats();
+        if (std::unique_ptr<AudioFormatReader> r { fm.createReaderFor (f) }) wavMs = r->lengthInSamples * 1000.0 / r->sampleRate;
+        check (wavMs > tailMs (dry) + 400.0, String::formatted ("mikseri: WAV sisältää kaiun hännän (%.0f ms)", wavMs));
+        // tila: tallennus ja lataus, vanha tila saa oletukset
+        P[pum::pCompModel].store (3.0f); proc.kit.mix[pum::mRevType].store (1.0f);
+        MemoryBlock mb; proc.getStateInformation (mb);
+        PumProcessor p2; p2.setStateInformation (mb.getData(), (int) mb.getSize());
+        check (p2.kit.pad[(size_t) pad].p[pum::pSendRev].load() == 0.5f && p2.kit.pad[(size_t) pad].p[pum::pCompModel].load() == 3.0f
+               && p2.kit.mix[pum::mRevType].load() == 1.0f, "mikseri: padin ketju ja mikseri tallentuvat");
+        auto x = AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+        if (auto* me = x->getChildByName ("MIX")) x->removeChildElement (me, true);
+        for (auto* pe : x->getChildWithTagNameIterator ("PAD"))
+        {
+            auto t = StringArray::fromTokens (pe->getStringAttribute ("p"), ",", ""); t.removeRange (16, t.size()); pe->setAttribute ("p", t.joinIntoString (","));
+        }
+        MemoryBlock m3; AudioProcessor::copyXmlToBinary (*x, m3);
+        PumProcessor p3; p3.setStateInformation (m3.getData(), (int) m3.getSize());
+        check (p3.kit.pad[(size_t) pad].p[pum::pSendRev].load() == 0.0f && p3.kit.pad[(size_t) pad].p[pum::pCompRatio].load() == 1.0f
+               && p3.kit.pad[(size_t) pad].p[pum::pEq (1, pum::eqF)].load() == 1000.0f && p3.kit.mix[pum::mRevType].load() == 0.0f && p3.kit.mix[pum::mMbXHi].load() == 2500.0f,
+               "mikseri: vanha kitti saa neutraalit oletukset");
+    }
     { // editori
         PumProcessor proc;
         render (proc, { { 0.01, 36 + 4, 127 } }, 0.2);
@@ -330,6 +399,16 @@ int main (int argc, char** argv)
         shot ("editor_help.png");
         if (pe) pe->testMode (3);
         shot ("editor_setup.png");
+        // MIXER-MODUULI: F12-näkymä, padin EQ ja kompressori
+        {
+            auto& P = proc.kit.pad[1].p;
+            P[pum::pEq (0, pum::eqG)].store (4.0f); P[pum::pEq (1, pum::eqF)].store (2500.0f); P[pum::pEq (1, pum::eqG)].store (-6.0f); P[pum::pEq (1, pum::eqQ)].store (2.5f);
+            P[pum::pEq (2, pum::eqT)].store ((float) kfx::eqHighCut); P[pum::pEq (2, pum::eqF)].store (12000.0f);
+            P[pum::pCompModel].store ((float) kfx::cmFet); P[pum::pCompThr].store (-24.0f); P[pum::pCompRatio].store (4.0f); P[pum::pSendRev].store (0.3f);
+            render (proc, { { 0.01, 36 + 1, 127 } }, 0.3);
+            if (pe) { pe->testSelect (1, 0); pe->testMode (6); }
+            shot ("editor_mix.png");
+        }
     }
     std::printf (failures == 0 ? "KAIKKI OK\n" : "%d VIRHETTÄ\n", failures);
     return failures == 0 ? 0 : 1;

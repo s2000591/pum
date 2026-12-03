@@ -138,6 +138,9 @@ Kolme tasoa:
 3. **Mikseri:** send-väylät (kaiku ja viive kirjaston algoritmeista) ja master (kompressori, tarkempi multiband noin
    viidellä nupilla, limitteri). Pieni näkymä, ei konsolia.
 
+**Toteutettu v0.11.0:ssa** (F12 MIX, `Source/Mixer.h`, `Source/MixView.*`, MIXER-MODUULI). Ei vielä: multi-outit,
+padien mute/solo, sendien pre/post-valinta, padikohtainen transienttimuokkain.
+
 Perustelu mikserille Pumin sisällä: yhden klikkauksen WAV-vienti sisältää silloin kaiut ja väyläefektit. Renoisessa
 padit voi silti viedä multi-outeilla omille raidoilleen (myöhemmin). Kompressorimallit, multiband ja EQ tehdään
 kirjastoon, jotta muut pluginit voivat käyttää niitä.

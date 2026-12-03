@@ -154,6 +154,27 @@ mitatun 80-luvun koneen kaistasta (R-50E, HR-16B, P20, XE8, 505, RX11, RY8) tai 
 
 ![Selain](samples/selain.png)
 
+## Mikseri (F12 MIX)
+
+![Mikseri](samples/mikseri.png)
+
+Jokainen padi kulkee oman ketjunsa läpi, ja padit summautuvat väylien kautta masteriin. Kaikki on mukana
+**WAV-tallennuksessa** (F10 ja F3), joten kaiun häntä ja masterin käsittely tallentuvat samplen mukana.
+
+- **Padin ketju** (valitun padin): parametrinen **EQ** kolmella kaistalla (LOW CUT, LOW SHELF, PEAK, HIGH SHELF,
+  HIGH CUT). Käyrää muokataan vetämällä pisteitä: vaaka = taajuus, pysty = vahvistus, rulla = Q, tuplaklikkaus =
+  0 dB, oikea klikkaus = tyyppi. Käyrä lasketaan samoista kertoimista kuin ääni. Sen jälkeen **kompressori** ja
+  **clipperi**, ja lopuksi **sendit** kaiku- ja viiveväylälle.
+- **Kompressorin mallit:** CLEAN, FET (1176-henkinen), FET ALL (1176:n kaikki napit), OPTO (LA-2A-henkinen,
+  kaksivaiheinen palautuminen ja muisti), VCA BUS (SSL-väylä-henkinen, auto-release) ja VARI-MU (Fairchild-henkinen,
+  suhde kasvaa tason mukana). Samat nupit kaikissa; vaimennus näkyy otsikon GR-lukemana.
+- **Kaikuväylä:** ROOM, PLATE tai HALL kirjastosta (koko, decay, sävy, taso). **Viiveväylä:** tempoon tahdistettu
+  1/32–1/2 (myös tripletit ja pisteelliset), feedback, sävy, STEREO / PING-PONG / CROSS.
+- **Master:** monikaista (LOW, MID, HIGH, SPEED, MIX sekä jakotaajuudet ja malli) → kompressori → limitteri
+  (DRIVE, katto -0,3 dBFS).
+
+Neutraaleilla asetuksilla padi summautuu suoraan ilman laskentaa, ja vanhat kitit soivat kuten ennen.
+
 ## Oheisrummut (PERC)
 
 ![Oheisrummut](samples/oheisrummut.png)
@@ -205,6 +226,16 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 - **EXPERIMENTAL**: [PHASER](samples/36_phaser.mp3) · [VOWEL](samples/37_vowel.mp3) · [METAL BELL](samples/38_metal_bell.mp3) · [RADIO](samples/39_radio.mp3) · [SERGE PING](samples/40_serge_ping.mp3) · [RUST](samples/41_rust.mp3)
 
 ## Muutokset
+
+- **3.12.2026, v0.11.0:** mikseri (F12 MIX).
+  - Padikohtainen ketju: 3-kaistainen parametrinen EQ vedettävällä käyrällä, kompressori kuudella mallilla,
+    clipperi, sendit. Äänet renderöidään padikohtaisiin puskureihin.
+  - Väylät: kaiku (ROOM, PLATE, HALL) ja tempoon tahdistettu viive. Master: monikaista, kompressori, limitteri.
+  - WAV-tallennus ja esikatselu sisältävät padin ketjun, väylät ja masterin.
+  - Padin taulukko 16 -> 32 arvoa, uusi `MIX`-osio tilassa. Vanhat kitit saavat neutraalit oletukset.
+  - Kirjastoon: `Comps.h` (kompressorimallit, monikaista) ja `ParamEq.h`.
+  - RenderTest: 8 uutta mikseritestiä (kaiun häntä, EQ, kaikki kompressorimallit, limitterin katto, viiveen
+    ajoitus, WAV:n häntä, tallennus, vanha kitti).
 
 - **3.12.2026, v0.10.0:** samplerin iskun ja rungon ketjut ja laatukytkin.
   - **HIT CHAIN ja BODY CHAIN:** kummallekin osalle oma EQ (low shelf, peak Q:lla, high shelf), kompressori

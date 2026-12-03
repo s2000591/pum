@@ -117,6 +117,7 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
         }
     engine.setTempo (juce::jlimit (30.0, 300.0, bpm));
     tempoNow.store (juce::jlimit (30.0, 300.0, bpm));
+    readMix (mixRt); engine.setMix (mixRt);   // MIXER-MODUULI
     if (seqPlaying.load())
     {
         bpm = juce::jlimit (30.0, 300.0, bpm);
@@ -173,6 +174,11 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
         trigger (evs[(size_t) e].pad, evs[(size_t) e].vel);
     }
     if (cursor < total) engine.render (L + cursor, R + cursor, total - cursor);
+
+    // MIXER-MODUULI: mittarit
+    for (int p = 0; p < kPads; ++p) grPad[(size_t) p].store (engine.mixer.grPad[(size_t) p]);
+    grMaster.store (engine.mixer.grMaster);
+    for (int b = 0; b < 3; ++b) grMb[(size_t) b].store (engine.mixer.grMb[b]);
 
     // pieni kompressori (testausta varten; 0 = ohi)
     {
@@ -254,6 +260,10 @@ void PumProcessor::getStateInformation (juce::MemoryBlock& destData)
         for (int id = 1; id <= pum::SampleBank::kSlots; ++id)
             if (sampleBank.used (id)) { auto* e = se->createNewChildElement ("S"); e->setAttribute ("id", id); e->setAttribute ("path", juce::String (sampleBank.path (id))); }
     }
+    {   // MIXER-MODUULI
+        float m[kMixFloats]; for (int i = 0; i < kMixFloats; ++i) m[i] = kit.mix[(size_t) i].load();
+        root.createNewChildElement ("MIX")->setAttribute ("v", floatsToString (m, kMixFloats));
+    }
     {   // LOGIC-MODUULI
         const auto ls = logic.snap();
         root.createNewChildElement ("LOGIC")->setAttribute ("v", floatsToString (ls.data(), pum::logic::kLogicFloats));
@@ -274,7 +284,13 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
         const int p = pe->getIntAttribute ("i", -1);
         if (! juce::isPositiveAndBelow (p, kPads)) continue;
         padNames.set (p, pe->getStringAttribute ("name", "PAD"));
-        float pf[kPadFloats] {}; stringToFloats (pe->getStringAttribute ("p"), pf, kPadFloats);
+        float pf[kPadFloats] {}; padFxDefaults (pf);   // MIXER-MODUULI: vanhoissa tiloissa ei padin efektejä
+        {
+            // vanha tila (16 arvoa): indeksit 4..15 olivat käyttämättömiä nollia, joten vain padin perusarvot luetaan
+            juce::StringArray t; t.addTokens (pe->getStringAttribute ("p"), ",", "");
+            const int n = t.size() <= 16 ? juce::jmin (t.size(), (int) pFxFirst) : juce::jmin (t.size(), kPadFloats);
+            for (int i = 0; i < n; ++i) pf[i] = t[i].getFloatValue();
+        }
         for (int i = 0; i < kPadFloats; ++i) kit.pad[(size_t) p].p[(size_t) i].store (pf[i]);
         const auto sq = pe->getStringAttribute ("seq");
         for (int s = 0; s < kSteps; ++s) kit.seq[(size_t) p][(size_t) s].store ((uint8_t) juce::jlimit (0, 2, s < sq.length() ? (int) sq[s] - (int) '0' : 0));
@@ -301,6 +317,11 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
                 if (! d) { d = std::make_unique<ksamp::SampleData>(); d->length = 0; }   // muistetaan polku, vaikka tiedosto puuttuu
                 sampleBank.put (id, std::move (d), path.toStdString(), now);
             }
+    }
+    {   // MIXER-MODUULI: puuttuu vanhoista tiloista -> oletukset (väylät ja master neutraalit)
+        float m[kMixFloats]; mixDefaults (m);
+        if (auto* me = xml->getChildByName ("MIX")) stringToFloats (me->getStringAttribute ("v"), m, kMixFloats);
+        for (int i = 0; i < kMixFloats; ++i) kit.mix[(size_t) i].store (m[i]);
     }
     {   // LOGIC-MODUULI: puuttuu vanhoista tiloista -> oletukset (pois päältä)
         auto ls = pum::logic::defaults();
@@ -372,7 +393,8 @@ void PumProcessor::renderLayersToWav (int pad, const std::array<LayerSnap, kLaye
     std::vector<float> L, R;
     const auto& pd = kit.pad[(size_t) pad];
     offline.setTempo (tempoNow.load());
-    const int n = renderHit (offline, layers, pd.p[pLevel].load(), pd.p[pPan].load(), vel, seed, L, R);
+    readMix (mixOff); offline.setMix (mixOff);   // MIXER-MODUULI: WAV sisältää padin ketjun, väylät ja masterin
+    const int n = renderHit (offline, layers, pd.p[pLevel].load(), pd.p[pPan].load(), vel, seed, L, R, 6.0, pad);
     writeWavFile (f, L, R, n);
 }
 
@@ -414,8 +436,9 @@ int PumProcessor::renderPreview (int pad, std::vector<float>& L, std::vector<flo
     if (offlineRate != currentSampleRate()) { offline.prepare (currentSampleRate()); offlineRate = currentSampleRate(); }
     const auto& pd = kit.pad[(size_t) pad];
     offline.setTempo (tempoNow.load());
+    readMix (mixOff); offline.setMix (mixOff);   // MIXER-MODUULI
     return renderHit (offline, padSnap (kit, pad), pd.p[pLevel].load(), pd.p[pPan].load(),
-                      lastVel[(size_t) pad].load(), lastSeed[(size_t) pad].load(), L, R, 3.0);
+                      lastVel[(size_t) pad].load(), lastSeed[(size_t) pad].load(), L, R, 3.0, pad);
 }
 
 #ifndef PUM_NO_PLUGIN_ENTRY

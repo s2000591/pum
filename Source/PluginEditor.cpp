@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "LogicView.h"   // LOGIC-MODUULI
 #include "SampleView.h"  // SAMPLER-MODUULI
+#include "MixView.h"     // MIXER-MODUULI
 #include "Styles.h"      // TYYLI-MODUULI
 #include "BinaryData.h"
 #include "ui/Tooltip.h"
@@ -949,12 +950,12 @@ void SetupPanel::mouseDown (const juce::MouseEvent& e)
 }
 
 // ---------------------------------------------------------------------------
-static const char* kFNames[] = { "", "HELP", "RAND", "VAR x8", "LOCK", "SEQ", "COPY", "PASTE", "INIT", "PLAY", "SAVE WAV", "SETUP" };
-juce::Rectangle<int> FKeyBar::key (int k) const { const int w = getWidth() / 11; return { (k - 1) * w, 0, w - 4, getHeight() }; }
+static const char* kFNames[] = { "", "HELP", "RAND", "VAR x8", "LOCK", "SEQ", "COPY", "PASTE", "INIT", "PLAY", "SAVE WAV", "SETUP", "MIX" };
+juce::Rectangle<int> FKeyBar::key (int k) const { const int w = getWidth() / 12; return { (k - 1) * w, 0, w - 4, getHeight() }; }
 void FKeyBar::paint (juce::Graphics& g)
 {
     const auto& c = pal();
-    for (int k = 1; k <= 11; ++k)
+    for (int k = 1; k <= 12; ++k)
     {
         auto r = key (k);
         const bool hot = r.contains (getMouseXYRelative()) && isMouseOver();
@@ -968,7 +969,7 @@ void FKeyBar::paint (juce::Graphics& g)
 }
 void FKeyBar::mouseDown (const juce::MouseEvent& e)
 {
-    for (int k = 1; k <= 11; ++k)
+    for (int k = 1; k <= 12; ++k)
         if (key (k).contains (e.getPosition()))
         {
             if (e.mods.isPopupMenu() && onAltKey) onAltKey (k);
@@ -1097,10 +1098,12 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
         juce::String::fromUTF8 ("F8 INIT     lähtöpisteet genreittäin (158): classic, acoustic, 80s, chip, techno, house, goa/psy, trap, experimental, cymbal, hat, kick, snare, perc, rom 80s"),
         juce::String::fromUTF8 ("F10 SAVE    tallentaa juuri kuullun iskun: <kansio>/<kategoria><nnn>.wav, ei dialogeja"),
         juce::String::fromUTF8 ("F11 SETUP   tallennuskansio, normalisointi, teema"),
+        juce::String::fromUTF8 ("F12 MIX     padin EQ (vedä pisteitä), kompressori, clip ja sendit; kaiku, viive ja master. Mukana WAV-tallennuksessa"),
         juce::String::fromUTF8 ("SPACE       soita valittu padi"),
     };
 
     buildRows();
+    buildMixRows();   // MIXER-MODUULI
     showMode (0);
     setWantsKeyboardFocus (true);
     setSize (1240, 806);
@@ -1163,6 +1166,100 @@ void PumEditor::setLayerValue (int idx, float v)
     if (viewGen() != before || idx == iHatType || idx == iKModel || idx == iPcModel) { refreshAll(); envEd.repaint(); }
     if (viewGen() == gKick || viewGen() == gSnare || viewGen() == gPerc) envEd.repaint();
     updateGenPanels();
+}
+
+// MIXER-MODUULI: F12-näkymän rivit. Padin rivit lukevat valittua padia (ctx.pad), väylät ja master kitin mikseriä.
+void PumEditor::buildMixRows()
+{
+    using namespace pum;
+    eqGraph = std::make_unique<ui::EqGraph> (ctx);
+    eqGraph->changed = [this] { dirty = true; lastChange = juce::Time::getMillisecondCounter(); for (auto& r : mixRows) r->repaint(); };
+    addChildComponent (*eqGraph);
+    const int x0 = 264, y0 = 314, colW = 186, gap = 8, rowH = 19, hdrH = 22;
+    eqGraph->setBounds (x0, y0, 2 * colW + gap, 170);
+    static std::vector<Desc> padD, mixD;
+    static const char* bandSec[3] = { "EQ 1", "EQ 2", "EQ 3" };
+    if (padD.empty())
+    {
+        for (int b = 0; b < 3; ++b)
+        {
+            padD.push_back ({ pEq (b, eqT), bandSec[b], "TYPE", 0, (float) kfx::eqCount - 1, 0, 0, uChoice, 0, 0, eqTypeNames(), kfx::eqCount, "Kaistan tyyppi (myös oikea klikkaus käyrän pisteeseen)." });
+            padD.push_back ({ pEq (b, eqF), bandSec[b], "FREQ", 20, 20000, 1000, 1000, uHz, 60, 10000, nullptr, 0, "Kaistan taajuus (vedä pistettä vaakasuunnassa)." });
+            padD.push_back ({ pEq (b, eqG), bandSec[b], "GAIN", -18, 18, 0, 0, uDb, -6, 6, nullptr, 0, "Vahvistus (vedä pistettä pystysuunnassa). Cut-tyypeillä ei käytössä." });
+            padD.push_back ({ pEq (b, eqQ), bandSec[b], "Q", 0.1f, 10, 0.707f, 1.5f, uPlain, 0.5f, 3, nullptr, 0, "Leveys: pieni = leveä. Cut-tyypeillä jyrkkyyden kohouma. Rulla käyrän pisteen päällä." });
+        }
+        padD.push_back ({ pSendRev, "SENDS", "REVERB", 0, 1, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Lähetys kaikuväylälle (ketjun jälkeen)." });
+        padD.push_back ({ pSendDly, "SENDS", "DELAY", 0, 1, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Lähetys viiveväylälle (ketjun jälkeen)." });
+        auto comp = [] (std::vector<Desc>& d, const char* sec, int model, int thr, int ratio, int atk, int rel, int mk, int mix, float defModel, float defAtk, float defRel)
+        {
+            d.push_back ({ model, sec, "MODEL", 0, (float) kfx::cmCount - 1, defModel, 0, uChoice, 0, 0, compModelNames(), kfx::cmCount,
+                "Luonne: CLEAN (puhdas), FET (1176, nopea), FET ALL (1176 kaikki napit: rajua), OPTO (LA-2A, pehmeä, muistava), VCA BUS (SSL-väylä, auto-release), VARI-MU (Fairchild, suhde kasvaa tason mukana)." });
+            d.push_back ({ thr, sec, "THRESHOLD", -48, 0, -18, -12, uDb, -30, -6, nullptr, 0, "Kynnys." });
+            d.push_back ({ ratio, sec, "RATIO", 1, 20, 1, 4, uPlain, 1, 8, nullptr, 0, "Suhde (1 = pois). VARI-MU: suurin suhde. FET ALL: lähes ääretön." });
+            d.push_back ({ atk, sec, "ATTACK", 0.05f, 200, defAtk, 10, uMs, 0.5f, 30, nullptr, 0, "Isku. FET: skaalautuu 20-800 mikrosekuntiin. OPTO: noin 10 ms." });
+            d.push_back ({ rel, sec, "RELEASE", 5, 3000, defRel, 200, uMs, 50, 600, nullptr, 0, "Palautuminen. OPTO ja VARI-MU pidentävät sitä pitkässä kompressiossa, VCA BUS lyhentää piikeillä." });
+            d.push_back ({ mk, sec, "MAKEUP", -12, 24, 0, 0, uDb, 0, 6, nullptr, 0, "Tasonkorjaus." });
+            d.push_back ({ mix, sec, "MIX", 0, 1, 1, 0, uPct, 0.5f, 1, nullptr, 0, "Rinnakkaiskompressio (0 = kuiva)." });
+        };
+        comp (padD, "COMP", pCompModel, pCompThr, pCompRatio, pCompAtk, pCompRel, pCompMakeup, pCompMix, 0, 5, 150);
+        padD.push_back ({ pClip, "CLIP", "DRIVE", 0, 24, 0, 0, uDb, 0, 6, nullptr, 0, "Clipperin ajo (0 = pois). Katto 0 dBFS." });
+        // kitin mikseri
+        mixD.push_back ({ mRevType, "REVERB", "TYPE", 0, 2, 0, 0, uChoice, 0, 0, revTypeNames(), 3, "ROOM (kuvalähdehuone), PLATE (Dattorro), HALL (FDN)." });
+        mixD.push_back ({ mRevSize, "REVERB", "SIZE", 0, 1, 0.5f, 0, uPct, 0.2f, 0.8f, nullptr, 0, "Tilan koko." });
+        mixD.push_back ({ mRevDecay, "REVERB", "DECAY", 0.1f, 10, 1.2f, 1.5f, uSec, 0.4f, 3, nullptr, 0, "Jälkikaiunta-aika (ROOM enintään 3 s)." });
+        mixD.push_back ({ mRevTone, "REVERB", "TONE", 0, 1, 0.5f, 0, uPct, 0.3f, 0.8f, nullptr, 0, "Tumma - kirkas." });
+        mixD.push_back ({ mRevLevel, "REVERB", "LEVEL", -60, 6, 0, -12, uDb, -12, 0, nullptr, 0, "Kaikuväylän paluutaso (-60 = pois)." });
+        mixD.push_back ({ mDlyTime, "DELAY", "TIME", 0, (float) kDlyTimes - 1, 5, 0, uChoice, 0, 0, dlyTimeNames(), kDlyTimes, "Viive nuottiarvona (tempo: isäntä tai SEQ BPM)." });
+        mixD.push_back ({ mDlyFb, "DELAY", "FEEDBACK", 0, 1, 0.35f, 0, uPct, 0.1f, 0.6f, nullptr, 0, "Toistojen määrä." });
+        mixD.push_back ({ mDlyTone, "DELAY", "TONE", 0, 1, 0.5f, 0, uPct, 0.3f, 0.8f, nullptr, 0, "Toistojen suodatus: tumma (nauhamainen) - kirkas." });
+        mixD.push_back ({ mDlyMode, "DELAY", "MODE", 0, 2, 1, 0, uChoice, 0, 0, dlyModeNames(), 3, "STEREO, PING-PONG tai CROSS." });
+        mixD.push_back ({ mDlyLevel, "DELAY", "LEVEL", -60, 6, 0, -12, uDb, -12, 0, nullptr, 0, "Viiveväylän paluutaso (-60 = pois)." });
+        comp (mixD, "MASTER COMP", mCompModel, mCompThr, mCompRatio, mCompAtk, mCompRel, mCompMakeup, mCompMix, (float) kfx::cmVcaBus, 10, 300);
+        mixD.push_back ({ mMbLow, "MULTIBAND", "LOW", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "Matalan kaistan kompressio (0 = pois). Tasonkorjaus automaattinen." });
+        mixD.push_back ({ mMbMid, "MULTIBAND", "MID", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "Keskikaistan kompressio." });
+        mixD.push_back ({ mMbHigh, "MULTIBAND", "HIGH", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "Korkean kaistan kompressio." });
+        mixD.push_back ({ mMbSpeed, "MULTIBAND", "SPEED", 0, 1, 0.5f, 0, uPct, 0.3f, 0.8f, nullptr, 0, "Hidas (iskut läpi) - nopea (tasoittaa)." });
+        mixD.push_back ({ mMbMix, "MULTIBAND", "MIX", 0, 1, 1, 0, uPct, 0.5f, 1, nullptr, 0, "Rinnakkainen sekoitus." });
+        mixD.push_back ({ mMbXLo, "MULTIBAND", "X LOW", 40, 1000, 150, 200, uHz, 80, 300, nullptr, 0, "Matalan ja keskikaistan raja." });
+        mixD.push_back ({ mMbXHi, "MULTIBAND", "X HIGH", 500, 12000, 2500, 2500, uHz, 1500, 6000, nullptr, 0, "Keski- ja korkean kaistan raja." });
+        mixD.push_back ({ mMbModel, "MULTIBAND", "MODEL", 0, (float) kfx::cmCount - 1, 0, 0, uChoice, 0, 0, compModelNames(), kfx::cmCount, "Kaistojen kompressorien luonne." });
+        mixD.push_back ({ mLimit, "LIMITER", "DRIVE", 0, 18, 0, 0, uDb, 0, 6, nullptr, 0, "Limitteri: tulon vahvistus kattoon -0,3 dBFS (0 = pois)." });
+    }
+    // sarakkeet: { osiot }, alku-y
+    struct Col { std::vector<const char*> secs; int y; bool pad; };
+    const std::vector<Col> cols = {
+        { { "EQ 1", "EQ 2" }, y0 + 180, true }, { { "EQ 3", "SENDS" }, y0 + 180, true }, { { "COMP", "CLIP" }, y0, true },
+        { { "REVERB", "DELAY" }, y0, false }, { { "MASTER COMP", "MULTIBAND", "LIMITER" }, y0, false } };
+    for (int ci = 0; ci < (int) cols.size(); ++ci)
+    {
+        int y = cols[(size_t) ci].y;
+        const int x = x0 + ci * (colW + gap);
+        const bool isPad = cols[(size_t) ci].pad;
+        for (auto* sec : cols[(size_t) ci].secs)
+        {
+            const juce::String name (sec);
+            const int gr = name == "COMP" ? 0 : name == "MASTER COMP" ? 16 : name == "MULTIBAND" ? 17 : -1;
+            mixSections.push_back ({ name, { x, y, colW, hdrH - 2 }, isPad, gr });
+            y += hdrH;
+            for (const auto& d : isPad ? padD : mixD)
+            {
+                if (name != d.section) continue;
+                const int idx = d.idx;
+                std::unique_ptr<ui::BarRow> r;
+                if (isPad)
+                    r = std::make_unique<ui::BarRow> (ctx, d, [this, idx] { return proc.kit.pad[(size_t) ctx.pad].p[(size_t) idx].load(); },
+                                                      [this, idx] (float v) { proc.kit.pad[(size_t) ctx.pad].p[(size_t) idx].store (v); dirty = true; lastChange = juce::Time::getMillisecondCounter(); eqGraph->repaint(); });
+                else
+                    r = std::make_unique<ui::BarRow> (ctx, d, [this, idx] { return proc.kit.mix[(size_t) idx].load(); },
+                                                      [this, idx] (float v) { proc.kit.mix[(size_t) idx].store (v); dirty = true; lastChange = juce::Time::getMillisecondCounter(); });
+                r->setBounds (x, y, colW, rowH - 1);
+                addChildComponent (*r);
+                mixRows.push_back (std::move (r));
+                y += rowH;
+            }
+            y += 6;
+        }
+    }
 }
 
 void PumEditor::buildRows()
@@ -1329,6 +1426,22 @@ void PumEditor::paint (juce::Graphics& g)
             g.drawHorizontalLine (s.second.getBottom(), (float) s.second.getX() + 80, (float) s.second.getRight());
         }
     if (mode == 5) ui::header (g, { paramArea.getX(), paramArea.getY(), 300, 18 }, "SAMPLE BROWSER");   // SAMPLER-MODUULI
+    if (mode == 6)   // MIXER-MODUULI: osioiden otsikot ja vaimennusmittarit
+        for (const auto& s : mixSections)
+        {
+            ui::header (g, s.r, s.pad ? "PAD " + juce::String (ctx.pad + 1).paddedLeft ('0', 2) + " " + s.name : s.name);
+            g.setColour (c.dim.withAlpha (0.6f));
+            g.drawHorizontalLine (s.r.getBottom(), (float) s.r.getX() + 120, (float) s.r.getRight());
+            juce::String gr;
+            if (s.gr >= 0 && s.gr < 16) { const float v = proc.grPad[(size_t) ctx.pad].load(); if (v > 0.05f) gr = "GR -" + juce::String (v, 1); }
+            else if (s.gr == 16) { const float v = proc.grMaster.load(); if (v > 0.05f) gr = "GR -" + juce::String (v, 1); }
+            else if (s.gr == 17)
+            {
+                const float a = proc.grMb[0].load(), b = proc.grMb[1].load(), d = proc.grMb[2].load();
+                if (a + b + d > 0.05f) gr = juce::String (a, 1) + " " + juce::String (b, 1) + " " + juce::String (d, 1);
+            }
+            if (gr.isNotEmpty()) { g.setColour (c.bright); g.setFont (ui::mono (12.0f)); g.drawText (gr, s.r.withTrimmedLeft (80), juce::Justification::bottomRight); }
+        }
     if (mode == 1 || mode == 4)
     {
         ui::header (g, { paramArea.getX(), paramArea.getY(), 140, 18 }, "SEQUENCER");
@@ -1352,8 +1465,10 @@ void PumEditor::showMode (int m)
     seqTabs->page = m == 4 ? 1 : 0; seqTabs->repaint();
     help.setVisible (m == 2);
     setup.setVisible (m == 3);
+    for (auto& r : mixRows) r->setVisible (m == 6);   // MIXER-MODUULI
+    eqGraph->setVisible (m == 6);
     fbar.lit.fill (false);
-    fbar.lit[1] = m == 2; fbar.lit[5] = m == 1 || m == 4; fbar.lit[11] = m == 3; fbar.lit[9] = proc.seqPlaying.load();
+    fbar.lit[1] = m == 2; fbar.lit[5] = m == 1 || m == 4; fbar.lit[11] = m == 3; fbar.lit[9] = proc.seqPlaying.load(); fbar.lit[12] = m == 6;
     fbar.repaint();
     repaint();
 }
@@ -1365,6 +1480,8 @@ void PumEditor::refreshAll()
     if (mode == 0) for (size_t i = 0; i < rows.size(); ++i) rows[i]->setVisible (rowGen[i] == viewGen());
     for (auto& r : rows) r->repaint();
     for (auto& r : padRows) r->repaint();
+    for (auto& r : mixRows) r->repaint();   // MIXER-MODUULI
+    if (eqGraph) eqGraph->repaint();
     repaint (paramArea);
     pads.repaint(); layers.repaint(); envEd.repaint(); seq.repaint(); setup.repaint();
     updateGenPanels();
@@ -1502,15 +1619,16 @@ void PumEditor::fkey (int k)
             break;
         }
         case 11: showMode (mode == 3 ? 0 : 3); break;
+        case 12: showMode (mode == 6 ? 0 : 6); break;   // MIXER-MODUULI
         default: break;
     }
 }
 
 bool PumEditor::keyPressed (const juce::KeyPress& k)
 {
-    if (padName.hasKeyboardFocus (true) && ! (k.getKeyCode() >= juce::KeyPress::F1Key && k.getKeyCode() <= juce::KeyPress::F11Key)) return false;
+    if (padName.hasKeyboardFocus (true) && ! (k.getKeyCode() >= juce::KeyPress::F1Key && k.getKeyCode() <= juce::KeyPress::F12Key)) return false;
     if (k.getKeyCode() == juce::KeyPress::F2Key && k.getModifiers().isShiftDown()) { chooseRandStyle(); return true; }   // TYYLI-MODUULI
-    for (int i = 1; i <= 11; ++i)
+    for (int i = 1; i <= 12; ++i)
         if (k.getKeyCode() == juce::KeyPress::F1Key + (i - 1)) { fkey (i); return true; }
     if (k == juce::KeyPress::spaceKey) { proc.hitFromUi (ctx.pad, 1.0f); return true; }
     // SAMPLER-MODUULI: Ctrl+B = selain, [ ja ] = saman kansion edellinen / seuraava sample
@@ -1534,6 +1652,7 @@ void PumEditor::timerCallback()
     const int st = proc.seqStepUi.load();
     if (st != seq.step) { seq.step = st; if (mode == 1) seq.repaint(); }
     if (mode == 4) logicView->poll();   // LOGIC-MODUULI
+    if (mode == 6) { for (const auto& s : mixSections) if (s.gr >= 0) repaint (s.r); }   // MIXER-MODUULI: mittarit
     // uusi isku valitulle padille tai muutos -> esikatselu (sama siemen kuin kuultu)
     const uint32_t seed = proc.lastSeed[(size_t) ctx.pad].load();
     const bool settled = juce::Time::getMillisecondCounter() - lastChange > 60;

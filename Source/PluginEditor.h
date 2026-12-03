@@ -4,6 +4,7 @@
 #include "PluginProcessor.h"
 namespace ui { class LogicView; class PageTabs; }   // LOGIC-MODUULI
 namespace ui { class SamplePanel; class SampleBrowser; }   // SAMPLER-MODUULI
+namespace ui { class EqGraph; }   // MIXER-MODUULI
 
 // 80-luvun pääte: musta pohja, yksi fosforiväri kolmena kirkkautena.
 namespace ui
@@ -167,10 +168,10 @@ class FKeyBar : public juce::Component
 public:
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
-    std::function<void (int)> onKey;   // 1..11
+    std::function<void (int)> onKey;   // 1..12
     std::function<void (int)> onAltKey;   // oikea klikkaus
-    std::array<bool, 12> lit {};
-    std::array<juce::String, 12> sub;   // lisäteksti nimen perään (F2: satunnaistuksen tyyli)
+    std::array<bool, 13> lit {};
+    std::array<juce::String, 13> sub;   // lisäteksti nimen perään (F2: satunnaistuksen tyyli)
 private:
     juce::Rectangle<int> key (int k) const;
 };
@@ -208,7 +209,7 @@ private:
     void timerCallback() override;
     void buildRows();
     void fkey (int k);
-    void showMode (int m);   // 0 = parametrit, 1 = sekvensseri, 2 = ohje, 3 = asetukset, 4 = logiikkasekvensseri, 5 = samplejen selain
+    void showMode (int m);   // 0 = parametrit, 1 = sekvensseri, 2 = ohje, 3 = asetukset, 4 = logiikkasekvensseri, 5 = samplejen selain, 6 = mikseri
     void randomize();
     void chooseRandStyle();   // TYYLI-MODUULI
     void applyStart();
@@ -232,6 +233,12 @@ private:
     int seqPage = 1;
     std::unique_ptr<ui::SamplePanel> samplePanel;   // SAMPLER-MODUULI
     std::unique_ptr<ui::SampleBrowser> browser;      // tila 5
+    // MIXER-MODUULI: tila 6 (F12): padin ketju, väylät ja master
+    std::unique_ptr<ui::EqGraph> eqGraph;
+    std::vector<std::unique_ptr<ui::BarRow>> mixRows;
+    struct MixSec { juce::String name; juce::Rectangle<int> r; bool pad; int gr; };   // gr: -1 = ei mittaria, 0..15 = padi, 16 = master, 17 = monikaista
+    std::vector<MixSec> mixSections;
+    void buildMixRows();
     void updateGenPanels();   // F5 avaa viimeksi käytetyn: 1 = STEP, 4 = LOGIC
     ui::TextPanel help;
     ui::SetupPanel setup { ctx };

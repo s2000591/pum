@@ -91,6 +91,10 @@ public:
     // symbaalien ROMit valmiiksi (viestisäie): kutsutaan ajastimesta ja kun kitti vaihtuu
     void refreshRoms();
     std::atomic<float> compGrDb { 0.0f };
+    // MIXER-MODUULI: mittarit käyttöliittymälle
+    std::array<std::atomic<float>, pum::kPads> grPad {};
+    std::atomic<float> grMaster { 0.0f };
+    std::array<std::atomic<float>, 3> grMb {};
     std::atomic<double> tempoNow { 120.0 };                      // isännän tai sekvensserin tempo (kickin 1/16-decay)                        // lopun kompressorin vaimennus (näyttö)
 
 private:
@@ -118,6 +122,12 @@ private:
     std::atomic<float>* compSpeed = nullptr;
     kfx::Kompressori comp;
     float volSmooth = 0.5f;
+    pum::MixSnap mixRt, mixOff;   // MIXER-MODUULI: äänisäikeen ja offline-renderöinnin tilannekuvat
+    void readMix (pum::MixSnap& m) const
+    {
+        for (int p = 0; p < pum::kPads; ++p) for (int i = 0; i < pum::kPadFloats; ++i) m.pad[(size_t) p][(size_t) i] = kit.pad[(size_t) p].p[(size_t) i].load (std::memory_order_relaxed);
+        for (int i = 0; i < pum::kMixFloats; ++i) m.mix[(size_t) i] = kit.mix[(size_t) i].load (std::memory_order_relaxed);
+    }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PumProcessor)
 };

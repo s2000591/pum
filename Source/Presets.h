@@ -846,6 +846,7 @@ inline void initKit (Kit& kit)
     {
         auto& pd = kit.pad[(size_t) p];
         for (auto& x : pd.p) x.store (0.0f);
+        { float fx[kPadFloats] {}; padFxDefaults (fx); for (int i = pFxFirst; i <= pFxLast; ++i) pd.p[(size_t) i].store (fx[i]); }   // MIXER-MODUULI
         const int si = kitStart (p);
         pd.p[pCategory].store ((float) s[(size_t) si].category);
         if (s[(size_t) si].choke > 0) pd.p[pChoke].store ((float) s[(size_t) si].choke);
@@ -858,6 +859,7 @@ inline void initKit (Kit& kit)
     for (int st = 0; st < kSteps; st += 4) kit.seq[8][(size_t) st].store (2);
     for (int st = 2; st < kSteps; st += 4) kit.seq[12][(size_t) st].store (1);
     kit.bpm.store (120.0f); kit.swing.store (0.0f);
+    { float m[kMixFloats]; mixDefaults (m); for (int i = 0; i < kMixFloats; ++i) kit.mix[(size_t) i].store (m[i]); }   // MIXER-MODUULI
 }
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
