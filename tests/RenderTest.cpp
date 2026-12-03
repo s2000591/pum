@@ -403,6 +403,18 @@ int main (int argc, char** argv)
             auto fallback = render (mo, { { 0.05, pum::kFirstNote + pad, 127 } }, 0.5);   // 2 kanavaa: väylät pois -> pääväylä
             check (fallback.getMagnitude (0, fallback.getNumSamples()) > 0.1f, "mikseri: ilman multi-out-väylää padi soi pääväylällä");
         }
+        // ohitus: padin ja kaikkien efektien BYPASS palauttaa kuivan äänen (kaiun häntä pois)
+        {
+            render (proc, {}, 0.1);
+            P[pum::pFxBypass].store (1.0f);
+            auto byp = render (proc, { { 0.05, pum::kFirstNote + pad, 127 } }, 3.0);
+            P[pum::pFxBypass].store (0.0f); proc.kit.mix[pum::mBypass].store (1.0f);
+            auto all = render (proc, { { 0.05, pum::kFirstNote + pad, 127 } }, 3.0);
+            proc.kit.mix[pum::mBypass].store (0.0f);
+            auto on = render (proc, { { 0.05, pum::kFirstNote + pad, 127 } }, 3.0);
+            check (tailMs (byp) < tailMs (dry) + 50.0 && tailMs (all) < tailMs (dry) + 50.0 && tailMs (on) > tailMs (dry) + 400.0,
+                   String::formatted ("mikseri: FX CHAIN ja ALL FX -ohitus (%.0f / %.0f ms, päällä %.0f ms)", tailMs (byp), tailMs (all), tailMs (on)));
+        }
         // tila: tallennus ja lataus, vanha tila saa oletukset
         P[pum::pCompModel].store (3.0f); proc.kit.mix[pum::mRevType].store (1.0f);
         MemoryBlock mb; proc.getStateInformation (mb);

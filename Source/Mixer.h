@@ -22,7 +22,8 @@ enum PadFxIdx
     pCompModel = 16, pCompThr, pCompRatio, pCompAtk, pCompRel, pCompMakeup, pCompMix,
     pClip = 23, pSendRev = 24, pSendDly = 25,
     pOut = 26,                       // lähtö: 0 = MAIN, 1..7 = OUT 2..8 (multi-out)
-    pFxFirst = pEqBase, pFxLast = pOut,
+    pFxBypass = 27,                  // 1 = padin ketju ja sendit ohi (äänen suunnittelu kuivana)
+    pFxFirst = pEqBase, pFxLast = pFxBypass,
 };
 constexpr int kAuxOuts = 7;
 inline const char* const* outNames() { static const char* n[] = { "MAIN", "OUT 2", "OUT 3", "OUT 4", "OUT 5", "OUT 6", "OUT 7", "OUT 8" }; return n; }
@@ -37,11 +38,13 @@ enum MixIdx
     mCompModel, mCompThr, mCompRatio, mCompAtk, mCompRel, mCompMakeup, mCompMix,
     mMbLow, mMbMid, mMbHigh, mMbSpeed, mMbMix, mMbXLo, mMbXHi, mMbModel,
     mLimit,
+    mBypass,                         // 1 = kaikki efektit ohi (padien ketjut, väylät, master)
     kMixUsed,
 };
 constexpr int kMixFloats = 32;
 static_assert (kMixUsed <= kMixFloats, "mikseri ei mahdu");
 
+inline const char* const* fxOnNames() { static const char* n[] = { "ON", "BYPASS" }; return n; }
 inline const char* const* revTypeNames() { static const char* n[] = { "ROOM", "PLATE", "HALL" }; return n; }
 inline const char* const* dlyModeNames() { static const char* n[] = { "STEREO", "PING-PONG", "CROSS" }; return n; }
 inline const char* const* dlyTimeNames()
@@ -75,7 +78,7 @@ inline void padFxDefaults (float* p)
     const float f[3] = { 100.0f, 1000.0f, 6000.0f }, q[3] = { 0.707f, 1.0f, 0.707f };
     for (int b = 0; b < 3; ++b) { p[pEq (b, eqT)] = t[b]; p[pEq (b, eqF)] = f[b]; p[pEq (b, eqG)] = 0.0f; p[pEq (b, eqQ)] = q[b]; }
     p[pCompModel] = 0; p[pCompThr] = -18; p[pCompRatio] = 1; p[pCompAtk] = 5; p[pCompRel] = 150; p[pCompMakeup] = 0; p[pCompMix] = 1;
-    p[pClip] = 0; p[pSendRev] = 0; p[pSendDly] = 0; p[pOut] = 0;
+    p[pClip] = 0; p[pSendRev] = 0; p[pSendDly] = 0; p[pOut] = 0; p[pFxBypass] = 0;
 }
 inline void mixDefaults (float* m)
 {
@@ -126,6 +129,7 @@ public:
     void set (const MixSnap& s, double tempo)
     {
         setTempo (tempo);
+        if (! first && s.mix[mBypass] != last.mix[mBypass]) for (auto& pa : last.pad) pa[pFxBypass] = -1.0f;   // ohituksen muutos: padit uudelleen
         for (int p = 0; p < kPadsN; ++p)
         {
             const auto& a = s.pad[(size_t) p];
@@ -141,8 +145,10 @@ public:
             c.sRev = std::max (0.0f, a[pSendRev]); c.sDly = std::max (0.0f, a[pSendDly]);
             c.out = std::clamp ((int) std::lround (a[pOut]), 0, kAuxOuts);
             c.fx = c.eq.active() || c.comp.active() || c.clipOn;
+            if (a[pFxBypass] > 0.5f || s.mix[mBypass] > 0.5f) { c.fx = false; c.sRev = c.sDly = 0.0f; }   // ohitus
         }
         const auto& m = s.mix;
+        bypassAll = m[mBypass] > 0.5f;
         if (first || ! std::equal (m.begin(), m.end(), last.mix.begin()) || dirtyDly)
         {
             revType = std::clamp ((int) std::lround (m[mRevType]), 0, 2);
@@ -247,6 +253,7 @@ public:
         else dlyTail = 0;
         // master: monikaista -> kompressori -> limitteri
         const bool mbOn = cur.mix[mMbLow] > 0.0005f || cur.mix[mMbMid] > 0.0005f || cur.mix[mMbHigh] > 0.0005f;
+        if (bypassAll) { grMaster = 0; grMb[0] = grMb[1] = grMb[2] = 0; return; }
         if (mbOn || mComp.active() || limOn)
         {
             float gm = 0, gb[3] = {};
@@ -290,7 +297,7 @@ private:
     double fs = 48000, bpm = 120;
     std::array<PadChain, kPadsN> pads;
     std::array<float, kBlk> revL {}, revR {}, dlyL {}, dlyR {};
-    bool revUsed = false, dlyUsed = false, first = true, dirtyDly = true, limOn = false;
+    bool revUsed = false, dlyUsed = false, first = true, dirtyDly = true, limOn = false, bypassAll = false;
     int revType = 0, revTail = 0, dlyTail = 0;
     float revG = 1, dlyG = 1, limIn = 1;
     kfx::Huone room; kfx::Levy plate; kfx::Sali hall;

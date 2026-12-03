@@ -241,7 +241,9 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
   - LOGIC: 8 MIDI-paikkaa (HOLD / LATCH, RESTART / SYNC), kaistakohtainen PROB ja VEL+-, MUTATE ja DEPTH.
   - Multi-outit: pääväylä + OUT 2–8 (oletuksena pois), padin OUTPUT mikserissä. Multi-outin padi ohittaa masterin,
     sendit soivat pääväylällä, puuttuva väylä palaa pääväylälle.
-  - RenderTest: 12 uutta testiä.
+  - Efektien ohitus: padin FX CHAIN (ON / BYPASS) vasemmassa PAD-osiossa ja ALL FX MASTER-osiossa. Ohitus koskee
+    myös WAV-tallennusta (ääni voidaan suunnitella ja tallentaa kuivana).
+  - RenderTest: 13 uutta testiä.
 
 - **3.12.2026, v0.11.0:** mikseri (F12 MIX).
   - Padikohtainen ketju: 3-kaistainen parametrinen EQ vedettävällä käyrällä, kompressori kuudella mallilla,

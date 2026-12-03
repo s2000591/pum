@@ -1318,6 +1318,8 @@ void PumEditor::buildRows()
         { pLevel, "PAD", "LEVEL", -36, 6, 0, 0, uDb, -12, 0, nullptr, 0, "Padin taso." },
         { pPan, "PAD", "PAN", -1, 1, 0, 0, uPlain, -0.5f, 0.5f, nullptr, 0, "Padin panorointi." },
         { pChoke, "PAD", "CHOKE", 0, 4, 0, 0, uChoice, 0, 4, chokeNames, 5, "Choke-ryhmä: saman ryhmän padit katkaisevat toisensa (avoin / suljettu hatti)." },
+        { pFxBypass, "PAD", "FX CHAIN", 0, 1, 0, 0, uChoice, 0, 0, fxOnNames(), 2,
+          "Padin efektiketju (F12 MIX: EQ, kompressori, clip, sendit): ON tai BYPASS. Ohitus koskee myös WAV-tallennusta: äänen voi suunnitella ja tallentaa kuivana." },   // MIXER-MODUULI
     };
     int y = 332;
     for (auto& d : padDescs)
@@ -1342,6 +1344,16 @@ void PumEditor::buildRows()
     static const Desc compDesc { 0, "MASTER", "COMP", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0,
         "Pieni kompressori ketjun lopussa: kuuntele kittiä valmiimpana ilman erillistä efektiä (0 = pois). Automaattinen tasonkorjaus. Ei vaikuta tallennettuihin WAVeihin." };
     static const Desc compSpDesc { 0, "MASTER", "COMP SPEED", 0, 1, 0.7f, 0, uPct, 0.3f, 0.9f, nullptr, 0, "Kompressorin nopeus: pieni = hidas (isku läpi, pumppaa), suuri = nopea (tasoittaa)." };
+    // MIXER-MODUULI: kaikkien efektien ohitus (padien ketjut, väylät, master)
+    {
+        static const Desc byDesc { mBypass, "MASTER", "ALL FX", 0, 1, 0, 0, uChoice, 0, 0, fxOnNames(), 2,
+            "Kaikki efektit (F12 MIX: padien ketjut, kaiku, viive, master) päälle tai ohi. Ohitus koskee myös WAV-tallennusta." };
+        auto br = std::make_unique<ui::BarRow> (ctx, byDesc, [this] { return proc.kit.mix[mBypass].load(); },
+                                                [this] (float v) { proc.kit.mix[mBypass].store (v); dirty = true; lastChange = juce::Time::getMillisecondCounter(); });
+        br->setBounds (12, 653, 240, 18);
+        addAndMakeVisible (*br);
+        padRows.push_back (std::move (br));
+    }
     for (auto pr : { std::make_pair (&compDesc, "comp"), std::make_pair (&compSpDesc, "compSpeed") })
     {
         auto* cp = proc.apvts.getParameter (pr.second);
@@ -1417,7 +1429,7 @@ void PumEditor::paint (juce::Graphics& g)
         g.drawText ("GR -" + juce::String (proc.compGrDb.load(), 1) + " dB", 12, 576, 236, 18, juce::Justification::right);
     }
     g.setColour (c.dim); g.setFont (ui::mono (12.0f));
-    g.drawText (juce::String::fromUTF8 ("F8 = starting points"), 12, 412, 240, 18, juce::Justification::left);
+    g.drawText (juce::String::fromUTF8 ("F8 = starting points"), 12, 427, 240, 18, juce::Justification::left);
     if (mode == 0)
         for (size_t si = 0; si < sections.size(); ++si)
         {
