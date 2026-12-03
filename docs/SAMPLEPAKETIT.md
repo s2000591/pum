@@ -314,6 +314,52 @@ Vermona 67, Amdek 25). Luupit (174) ja efektit (50) jätettiin pois. Luvut: `doc
 **Toteutettu (v0.17.0):** F8-ryhmä **TECHNO HITS** (RenderTest, -60 dB, suluissa mitattu): KICK 138 (141), -20 dB
 50 (57); SNARE 176 (178); CLAP 272 (302); CLOSED HAT 58 (57); OPEN HAT 210 (196). F2-tyyli **TECHNO** (Styles.h).
 
+## Drum & Bass Essentials (SampleRadar, mitattu 3.12.2026)
+
+489 tiedostoa: 103 rumpuloopia (Beats), 196 iskua (Drum Hits), 52 basso- ja synaloopia, 70 FX:ää, 7 multisamplea.
+44,1 kHz, 24 bit. Iskut ja loopit tallessa `/home/claude/packs/dnb` (ei repoon). Mittaukset
+`docs/mittaukset/dnb_essentials.json`; iskut `analyze_hits.py`, loopit uudella `tools/samplepack/analyze_beats.py`
+(iskut, luokitus kick / snare / hat kaistaenergiasta, 16-osaruudukko, mikroajoitus ja haamuiskut).
+
+### Iskut (mediaani, suluissa 10.–90. persentiili)
+
+| | -60 dB | -20 dB | Painopiste | Huom. |
+|---|---|---|---|---|
+| D&B kick (15) | 140 ms (114–238) | 104 ms | 91 Hz | sävel 195 / 205 / 120 / 70 / 60 Hz (2 / 10 / 30 / 80 / 150 ms) |
+| Jungle kick (17) | 176 ms (155–277) | 61 ms | 129 Hz | kaista ulottuu 8 kHz:iin: breakista leikattu, isku ja huoneen ääni mukana |
+| Jump Up kick (5) | 148 ms | 45 ms | 86 Hz | lyhin ja tiukin |
+| Sub kick (10) | 693 ms (458–998) | 123 ms | 50 Hz | 808-tyyppinen, loppusävel noin 41–52 Hz |
+| D&B snare (17) | 155 ms (67–212) | 82 ms | 3,8 kHz | kirkas, rungon sävel noin 214 Hz |
+| Jungle snare (18) | 170 ms (139–284) | 76 ms | 2,7 kHz | tummempi, rungon sävel noin 218 Hz |
+| Time Stretch snare (6) | 1049 ms (672–1754) | 255 ms | 1,0 kHz | aikavenytetty virveli: rakeinen, metallinen sävyhäntä |
+| Jungle hat (9) | 83 ms | 55 ms | 9,8 kHz | |
+| D&B hat (13) | 97 ms | 47 ms | 7,5 kHz | |
+
+### Loopit (rytmi)
+
+| Ryhmä | BPM | Iskuja / 16-osa | Haamuja | Mikroajoitus (mediaani) | Swing | Virveli 2 ja 4 |
+|---|---|---|---|---|---|---|
+| DnB Beat (21) | 170–180 | 1,03 | 44 % | 2,1 ms | ~0 | 17 / 21 |
+| Jump Up Beat (6) | 180 | 0,98 | 41 % | 2,2 ms | ~0 | 5 / 6 |
+| Jungle Beat (11) | 170–175 | 1,09 | 23 % | 3,2 ms | ~0 | 4 / 11 |
+| Drum Machine Jungle (20) | 165–170 | 0,97 | 38 % | 7,2 ms | ~0 | 8 / 20 |
+| Sped Up Break (13) | 160 | 1,00 | 31 % | 9,0 ms | +9 ms | 7 / 13 |
+
+(Haamu = yli 12 dB loopin kovinta iskua hiljempi. Swing = parittomien 16-osien myöhästys parillisiin nähden.)
+
+Löydökset:
+- **Kaksiaskel (two-step) on DnB:n runko:** kick askeleilla 1 ja 11 (eli "1" ja "3:n jälkeinen 16-osa"), virveli
+  askeleilla 5 ja 13 (2 ja 4). Esim. Beat 06, 09, 11, 14, 20 ja Jump Up 01 lähes sellaisenaan.
+- **Haamuiskut tekevät grooven:** 30–45 % iskuista on hiljaisia virveleitä ja hatteja 16-osien väleissä. Kolme
+  tasoa riittää: haamu (noin -15 dB), normaali, aksentti.
+- **Ohjelmoidut beatit ovat ruudukossa** (mikroajoitus noin 2 ms, ei swingiä). **Nopeutetut breakit** (alkuperäiset
+  funk-breakit) säilyttävät soittajan ajoituksen: noin 9 ms poikkeamat ja selvä swing.
+- **Jungle = pilkottu break uudelleen järjesteltynä:** virvelit siirtyvät pois 2:lta ja 4:ltä, tiheitä virvelisarjoja ja
+  32-osarullia (Roll-loopit: virvelit tasaisesti kiihtyen). Kickit ja virvelit ovat breakin omia, joten niissä
+  kuuluu huone ja yläpää (Jungle kick 8 kHz:iin).
+- **Time Stretch -virveli** on oma äänensä: vanhan samplerin aikavenytys tekee virvelin hännästä rakeisen, sointuvan
+  surinan (painopiste 1 kHz, sekunnin mittainen).
+
 ## Yhteenveto: genreprofiilit (3.12.2026)
 
 | | Kick -60 dB | Kickin loppusävel | Avoin hatti | Clapin purskeväli | Virvelin painopiste |
@@ -323,6 +369,7 @@ Vermona 67, Amdek 25). Luupit (174) ja efektit (50) jätettiin pois. Luvut: `doc
 | TRANCE (Trance Basics, MIDI Klowd) | 228–354 ms | ~54 Hz, sävel pysyy alussa ~10 ms | 378 ms | 5–11 ms epätasainen | 1,2–2,7 kHz |
 | PSY (Ghosthack) | 308 ms | ~38 Hz, pitkä pyyhkäisy | – | – | – |
 | TECHNO (Techno Drum and FX) | 141 ms | ~53 Hz | 196 ms | ~4,5 ms tasainen | 3,2 kHz |
+| DNB / JUNGLE (D&B Essentials) | 140–176 ms | ~60 Hz (sub-kick 41–52 Hz) | – (hatit 83–97 ms) | – | 2,7–3,8 kHz |
 
 Puuttuu vielä: psytrancen muut rummut (hatit, clapit) PSY-tyyliä varten.
 

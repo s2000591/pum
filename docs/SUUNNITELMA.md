@@ -210,3 +210,32 @@ kokeiltavissa:
 - **Idea:** masteriin tai multibandin alakaistalle vaihekierto (koko alapää kerralla).
 - **Idea:** kick-basso-kohdistin: mittaa kickin hännän vaiheen nuotin alussa ja ehdottaa basson ROTATE-kulmaa.
 - **Idea:** kickin sävel nuotista (KEY TRACK): kickin TUNE seuraa MIDI-nuottia, jolloin sävellajiin viritys on helppoa.
+
+
+## Breakbeatit Pumilla (käyttäjä ja Claude, 3.12.2026; pohdinta, ei vielä toteutettu)
+
+Pohjana Drum & Bass Essentials -paketin mittaukset (docs/SAMPLEPAKETIT.md). Lähtökohta: **Renoise pilkkoo
+breakit jo hyvin** (slice-tila, 09xx-alkukohta, retrig), joten Pumiin ei rakenneta toista pilkkojaa. Pumin
+vahvuus on syntetisoitu break, jossa jokainen isku on säädettävissä ja joka kuulostaa breakilta.
+
+1. **BREAK-kitti (lähtöpisteet ja tyyli, halpa):** F8-ryhmä DNB / JUNGLE mittauksista: lyhyt D&B-kick (140 ms,
+   195 → 60 Hz), jungle-kick yläpäällä ja huoneella, sub-kick (700 ms, ~45 Hz), kirkas virveli (3,8 kHz),
+   tumma jungle-virveli (2,7 kHz), haamuvirveli (sama, hiljaisempi ja lyhyempi), hatti 85 ms, ride.
+   F2-tyyli DNB. Breakin "sävy" yhteisestä ketjusta: kevyt huone (ROOM), lo-fi 12 bit / 26 kHz
+   (SP-1200, Akai S950), bussikompressori.
+2. **Kolme voimakkuutta askeleille:** nyt 0 / 1 / 2 (pois / päällä / aksentti). Lisätään haamu (noin -15 dB):
+   ilman sitä ei saa 30–45 %:n haamuiskuja. Pieni muutos sekvensseriin ja tilaan (arvot 0–3).
+3. **32 askelta (2 tahtia):** lähes kaikki loopit ovat 2 tahdin mittaisia (toinen tahti vastaa ensimmäiseen).
+4. **Rullat ja ratchetit askeleelle:** 2 / 3 / 4 iskua askeleen sisällä, voimakkuus nousee tai laskee. Roll-loopit ja
+   jungle-virvelisarjat.
+5. **Breakin ajoitus (groove-malli):** padikohtainen mikroajoitus ja swing mitatuista nopeutetuista breakeistä
+   (noin 9 ms ja +9 ms swing). Ohjelmoitu DnB on ruudukossa, joten oletus pois.
+6. **Aikavenytysvirveli (generaattori tai efekti):** virvelin häntä rakeistetaan kuten vanhan samplerin
+   time-stretch: lyhyet toistuvat jyvät, sävyhäntä ~1 s. Kirjastoon jyväefekti, Pumiin kerroksen tai padin efekti.
+7. **Break-generaattori logiikkaan:** LOGIC-moduuli osaa jo todennäköisyydet ja mutaation. Lisäys: "break-
+   permutaatio": kaksiaskeleen runko pysyy, haamut, virvelisiirrot ja rullat arvotaan tahti kerrallaan.
+   MIDI-slotit (v0.13) voivat vaihtaa runkoa lennossa (two-step, amen-tyyppinen, jump up).
+8. **Vienti Renoiseen:** valmiin breakin renderöinti WAViksi jo onnistuu (F-tallennus); lisäys olisi
+   iskukohtien merkintä (cue-pisteet), jolloin Renoise pilkkoo sen suoraan oikeista kohdista.
+
+Ehdotettu järjestys: 1 ja 2 (heti kuultava hyöty), sitten 3 ja 4, sitten 6, sitten 7, sitten 5 ja 8.
