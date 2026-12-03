@@ -4,7 +4,14 @@ Rumpusyntikka äänisuunnitteluun (VST3 + Standalone, Windows). Ei geneerinen ru
 ja nopea tapa tehdä omia rumpunäytteitä: soita, säädä, paina **F10**, ja WAV on kansiossa nimellä
 `clap001.wav`, `clap002.wav` … ilman yhtään dialogia.
 
-Ulkoasu on 80-luvun pääte: musta pohja, meripihkan värinen fosforiteksti (myös vihreä, valkoinen ja C64-teema).
+Ulkoasu on 80-luvun pääte: musta pohja, meripihkan värinen fosforiteksti (myös vihreä, valkoinen, C64 ja Game Boy).
+Väriteemoissa **NEON**, **MIAMI**, **VECTOR**, **VGA** ja **AMIGA** jokainen paneeli saa oman värinsä (padit kategorian
+mukaan, parametrisarakkeet, näkymät, sekvensserin rivit), ja paneelien reunat hehkuvat, kun CRT GLOW on päällä
+(F11 SETUP > THEME ja CRT GLOW).
+
+![NEON-teema](samples/teema_neon.png)
+
+![MIAMI, VECTOR, VGA ja AMIGA](samples/teemat.png)
 
 ![Käyttöliittymä](samples/kayttoliittyma.png)
 
@@ -265,6 +272,10 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **3.12.2026, v0.20.0:** teemat ja ulkoasu. Uudet teemat NEON, MIAMI, VECTOR, VGA, AMIGA ja GAME BOY (yhteensä 10).
+  Väriteemoissa paneeleilla omat värit ja hehkuvat reunat: padit ja sekvensserin rivit kategorian värillä,
+  parametrisarakkeet ja mikserin osiot kukin omalla värillään. Korjattu: ikkunan koko tallentui avattaessa 50 %:ksi
+  (koon rajat muuttivat kokoa ennen tallennetun koon lukemista), joten Pum saattoi aueta pienenä.
 - **3.12.2026, v0.19.0:** drum & bass ja breakbeatit (SampleRadarin "Drum & Bass Essentials" -mittaukset).
   - F8: ryhmä **DNB / JUNGLE** (11) ja F2-tyyli **DNB / JUNGLE**.
   - Sekvensseri: **haamuiskut**, **rullat** x2–x4 (voimistuva), **32 askelta**, **GROOVE** (mitattu break-ajoitus),

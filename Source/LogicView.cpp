@@ -15,6 +15,7 @@ static void lhead (juce::Graphics& g, juce::Rectangle<int> r, const juce::String
 // ---------------------------------------------------------------------------
 void PageTabs::paint (juce::Graphics& g)
 {
+    PalScope ps (4);
     const auto& c = pal();
     static const char* n[] = { "STEP", "LOGIC" };
     for (int i = 0; i < 2; ++i)
@@ -163,6 +164,7 @@ juce::String LogicView::valueText (int idx) const
 
 void LogicView::paint (juce::Graphics& g)
 {
+    PalScope ps (4);
     const auto& c = pal();
     const bool on = get (lOn) > 0.5f;
     lhead (g, { xA, 0, wA, 16 }, "CLOCK");

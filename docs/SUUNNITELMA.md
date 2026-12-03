@@ -194,6 +194,14 @@ Ehdotettu järjestys:
   tuttuja 80- ja 90-lukujen väriteemoja (esim. vektorinäyttö, VGA- / DOS-paletit, Amiga Workbench, pelikonsolit).
 - Harkittavaksi: skaalautuva tai venyvä asettelu leveälle näytölle (enemmän sarakkeita rinnakkain).
 
+**Tehty v0.20.0:** teemat NEON, MIAMI, VECTOR, VGA, AMIGA ja GAME BOY. Väriteemoissa kuusi korostusväriä alueille
+(`ui::PalScope`: vasen sarake, parametrisarakkeet 1–5, näkymät; padit ja sekvensserin rivit kategorian mukaan) ja
+hehkuvat paneelien reunat (CRT GLOW). Yksiväriteemat ennallaan. Leveä asettelu ultrawidelle odottaa (ei vielä).
+
+**Kellon äänet rumpusyntikkaan (käyttäjä 3.12.2026, harkinnassa):** Kello-syntikan (s2000591/kello) muodot Pumiin
+rumpuääniksi, esim. PERC-malleiksi tai omaksi generaattoriksi, ja tarvittaessa hattien metallikäsittely (909-tyyppinen
+osasävelten sekoitus ja suodatus), jotta sävy liukuu kellosta kohti symbaalia. Kirjattu myös kirjaston IDEAT.md:hen.
+
 Odottaa käyttäjän kuuntelua: symbaalien viritys, samplerin HQ-tila, kompressorimallien luonne, logiikan MUTATE.
 
 

@@ -12,19 +12,68 @@ using namespace pum;
 namespace ui
 {
 // ---------------------------------------------------------------------------
-// Teemat: tumma = rajat ja otsikot, keski = tekstit, kirkas = arvot
+// Teemat: tumma = rajat ja otsikot, keski = tekstit, kirkas = arvot. Väriteemoissa acc = alueiden korostusvärit.
+static juce::Colour C (uint32_t v) { return juce::Colour (v); }
 static const Pal kThemes[] = {
-    { juce::Colour (0xff0b0906), juce::Colour (0xff6e4d1c), juce::Colour (0xffe0a040), juce::Colour (0xffffcf7a), juce::Colour() },  // meripihka (VT220)
-    { juce::Colour (0xff050a06), juce::Colour (0xff22603a), juce::Colour (0xff4fd36a), juce::Colour (0xffb4ffc0), juce::Colour() },  // vihreä fosfori
-    { juce::Colour (0xff0a0a0a), juce::Colour (0xff5a5a5a), juce::Colour (0xffc8c8c8), juce::Colour (0xffffffff), juce::Colour() },  // valkoinen
-    { juce::Colour (0xff2a2170), juce::Colour (0xff5b4fb8), juce::Colour (0xff9d93f0), juce::Colour (0xffd8d2ff), juce::Colour() },  // C64
+    { C (0xff0b0906), C (0xff6e4d1c), C (0xffe0a040), C (0xffffcf7a), juce::Colour() },  // meripihka (VT220)
+    { C (0xff050a06), C (0xff22603a), C (0xff4fd36a), C (0xffb4ffc0), juce::Colour() },  // vihreä fosfori
+    { C (0xff0a0a0a), C (0xff5a5a5a), C (0xffc8c8c8), C (0xffffffff), juce::Colour() },  // valkoinen
+    { C (0xff2a2170), C (0xff5b4fb8), C (0xff9d93f0), C (0xffd8d2ff), juce::Colour() },  // C64
+    // 80-luvun neon: pinkki, syaani, violetti, keltainen, vihreä, oranssi mustanvioletilla
+    { C (0xff0c0614), C (0xff3a2a58), C (0xffd9ccf2), C (0xffffffff), juce::Colour(),
+      { C (0xffff2fa8), C (0xff22e6ff), C (0xffb066ff), C (0xffffe14d), C (0xff3dff9a), C (0xffff8a3d) }, true },
+    // Miami / vaporwave: pastellit tummalla turkoosilla
+    { C (0xff071418), C (0xff1f4650), C (0xffcfeef0), C (0xffffffff), juce::Colour(),
+      { C (0xffff71ce), C (0xff01cdfe), C (0xff05ffa1), C (0xffb967ff), C (0xfffffb96), C (0xffff9e7a) }, true },
+    // vektorinäyttö: kylmä valkosininen, voimakas hehku
+    { C (0xff020308), C (0xff1c2a44), C (0xffc8dcff), C (0xffffffff), juce::Colour(),
+      { C (0xff9fd0ff), C (0xffffffff), C (0xff8cffd8), C (0xffffa0a0), C (0xffffe28a), C (0xffd0a8ff) }, true },
+    // VGA / DOS: sininen pohja, 16-värin paletti
+    { C (0xff0000a8), C (0xff5454fc), C (0xffa8a8a8), C (0xffffffff), juce::Colour(),
+      { C (0xff54fcfc), C (0xfffcfc54), C (0xfffc54fc), C (0xff54fc54), C (0xfffc5454), C (0xffffffff) }, true },
+    // Amiga Workbench 1.3: sininen, valkoinen, oranssi
+    { C (0xff0055aa), C (0xff3a7fc4), C (0xffe8eef6), C (0xffffffff), juce::Colour(),
+      { C (0xffff8800), C (0xffffffff), C (0xffffcc66), C (0xffa8d8ff), C (0xffff8800), C (0xffffffff) }, true },
+    // Game Boy (DMG): neljä vihreää
+    { C (0xff0f380f), C (0xff306230), C (0xff8bac0f), C (0xffc4dc5a), juce::Colour() },
 };
-static const char* kThemeNames[] = { "AMBER", "GREEN", "WHITE", "C64" };
-static int themeIdx = 0;
-const Pal& pal() { return kThemes[themeIdx]; }
-void setTheme (int t) { themeIdx = juce::jlimit (0, numThemes() - 1, t); }
-int numThemes() { return 4; }
-const char* themeName (int t) { return kThemeNames[juce::jlimit (0, 3, t)]; }
+static const char* kThemeNames[] = { "AMBER", "GREEN", "WHITE", "C64", "NEON", "MIAMI", "VECTOR", "VGA", "AMIGA", "GAME BOY" };
+constexpr int kNumThemes = (int) (sizeof (kThemes) / sizeof (kThemes[0]));
+static int themeIdx = 0, curArea = -1;
+static Pal tinted[6];
+static void buildTinted()
+{
+    const auto& b = kThemes[themeIdx];
+    for (int a = 0; a < 6; ++a)
+    {
+        auto& t = tinted[a];
+        t = b;
+        if (! b.colored) continue;
+        const auto ac = b.acc[(size_t) a];
+        t.mid = ac;
+        t.dim = ac.interpolatedWith (b.bg, 0.55f);
+        t.bright = ac.interpolatedWith (juce::Colours::white, 0.55f);
+    }
+}
+const Pal& basePal() { return kThemes[themeIdx]; }
+const Pal& pal() { return curArea >= 0 && kThemes[themeIdx].colored ? tinted[curArea] : kThemes[themeIdx]; }
+PalScope::PalScope (int area) : prev (curArea) { curArea = area < 0 ? -1 : area % 6; }
+PalScope::~PalScope() { curArea = prev; }
+int areaForX (int x) { return x < 258 ? 0 : 1 + juce::jlimit (0, 4, (x - 258) / 194); }
+void glowFrame (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour col, bool glow, float radius)
+{
+    if (glow)
+        for (int i = 3; i >= 1; --i)
+        {
+            g.setColour (col.withAlpha (0.07f * (float) (4 - i)));
+            g.drawRoundedRectangle (r, radius, 1.0f + 2.5f * (float) i);
+        }
+    g.setColour (col);
+    g.drawRoundedRectangle (r, radius, 1.2f);
+}
+void setTheme (int t) { themeIdx = juce::jlimit (0, numThemes() - 1, t); buildTinted(); }
+int numThemes() { return kNumThemes; }
+const char* themeName (int t) { return kThemeNames[juce::jlimit (0, kNumThemes - 1, t)]; }
 
 static juce::Typeface::Ptr tfRegular()
 {
@@ -46,7 +95,7 @@ juce::Font title (float h) { return juce::Font (juce::FontOptions (tfTitle()).wi
 
 static void header (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& t)
 {
-    g.setColour (pal().dim);
+    g.setColour (pal().colored ? pal().mid : pal().dim);
     g.setFont (mono (13.0f, true));
     g.drawText (t, r.removeFromLeft (r.getWidth()), juce::Justification::bottomLeft);
 }
@@ -106,6 +155,7 @@ BarRow::BarRow (Ctx& c, const Desc& d, std::function<float()> get, std::function
 
 void BarRow::paint (juce::Graphics& g)
 {
+    PalScope ps (area >= 0 ? area : areaForX (getX()));
     const auto& p = pal();
     auto r = getLocalBounds().toFloat();
     const float v = getter();
@@ -117,7 +167,7 @@ void BarRow::paint (juce::Graphics& g)
     if (desc.unit != uChoice)
     {
         const float x0 = r.getX() + r.getWidth() * std::min (z, n), x1 = r.getX() + r.getWidth() * std::max (z, n);
-        g.setColour (p.dim.withAlpha (hot ? 0.75f : 0.55f));
+        g.setColour (p.colored ? p.mid.withAlpha (hot ? 0.45f : 0.3f) : p.dim.withAlpha (hot ? 0.75f : 0.55f));
         g.fillRect (juce::Rectangle<float> (x0, r.getY() + 1, std::max (1.0f, x1 - x0), r.getHeight() - 3));
         // tyypillinen alue: ohut viiva alareunassa
         const float a = r.getX() + r.getWidth() * toNorm (desc, desc.typLo), b = r.getX() + r.getWidth() * toNorm (desc, desc.typHi);
@@ -192,9 +242,12 @@ juce::Rectangle<int> PadGrid::cell (int p) const
 }
 void PadGrid::paint (juce::Graphics& g)
 {
+    PalScope ps (0);
     const auto& c = pal();
     for (int p = 0; p < kPads; ++p)
     {
+        PalScope pc ((int) ctx.proc.kit.pad[(size_t) p].p[pCategory].load() % 6);   // väriteemoissa padin väri kategoriasta
+        const auto& c = pal();
         auto r = cell (p);
         const bool sel = p == ctx.pad;
         bool any = false;
@@ -238,6 +291,7 @@ void PadGrid::mouseDown (const juce::MouseEvent& e)
 // ---------------------------------------------------------------------------
 void LayerList::paint (juce::Graphics& g)
 {
+    PalScope ps (0);
     const auto& c = pal();
     const int h = getHeight() / kLayers;
     for (int l = 0; l < kLayers; ++l)
@@ -380,6 +434,7 @@ void HitView::layoutBars (std::vector<Bar>& out, Schedule& sc) const
 }
 void HitView::paint (juce::Graphics& g)
 {
+    PalScope ps (1);
     const auto& c = pal();
     const bool crt = ctx.proc.crtOn();
     auto all = getLocalBounds().toFloat();
@@ -553,6 +608,7 @@ int EnvEditor::hitPoint (juce::Point<float> p, const EnvPts& e) const
 }
 void EnvEditor::paint (juce::Graphics& g)
 {
+    PalScope ps (2);
     const auto& c = pal();
     box (g, getLocalBounds().toFloat());
     if ((int) ctx.get (iGen) == gHat) { paintCymbal (g); return; }
@@ -837,6 +893,7 @@ void EnvEditor::mouseDoubleClick (const juce::MouseEvent& e)
 static int seqLenOf (const Ctx& ctx) { return ctx.proc.kit.seqLen.load() > 16 ? 32 : 16; }
 void SeqView::paint (juce::Graphics& g)
 {
+    PalScope ps (4);
     const auto& c = pal();
     const auto gr = grid();
     const int len = seqLenOf (ctx);
@@ -852,6 +909,8 @@ void SeqView::paint (juce::Graphics& g)
     }
     for (int p = 0; p < kPads; ++p)
     {
+        PalScope pc ((int) ctx.proc.kit.pad[(size_t) p].p[pCategory].load() % 6);
+        const auto& c = pal();
         const float y = gr.getY() + p * ch;
         g.setColour (p == ctx.pad ? c.bright : c.mid);
         g.setFont (mono (13.0f));
@@ -1003,6 +1062,7 @@ static const char* kFNames[] = { "", "HELP", "RAND", "VAR x8", "LOCK", "SEQ", "C
 juce::Rectangle<int> FKeyBar::key (int k) const { const int w = getWidth() / 12; return { (k - 1) * w, 0, w - 4, getHeight() }; }
 void FKeyBar::paint (juce::Graphics& g)
 {
+    PalScope ps (-1);
     const auto& c = pal();
     for (int k = 1; k <= 12; ++k)
     {
@@ -1167,16 +1227,19 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     showMode (0);
     setWantsKeyboardFocus (true);
     // koko: tallennettu UI SIZE tai ensimmäisellä kerralla näyttöön sopiva (esim. 1080p ja Windowsin skaalaus)
+    // tallennettu koko luetaan ennen rajoja: setResizeLimits muuttaa kokoa (resized), mikä ei saa tallentua
+    double sc = proc.uiScale();
+    constructing = true;
     setResizable (true, true);
     setResizeLimits (kW / 2, kH / 2, kW * 2, kH * 2);
     if (auto* cons = getConstrainer()) cons->setFixedAspectRatio ((double) kW / (double) kH);
-    double sc = proc.uiScale();
     if (sc <= 0.0)
     {
         sc = 1.0;
         if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
             sc = juce::jlimit (0.5, 1.0, std::min ((d->userArea.getHeight() - 90.0) / kH, (d->userArea.getWidth() - 40.0) / kW));
     }
+    constructing = false;
     setSize (juce::roundToInt (kW * sc), juce::roundToInt (kH * sc));
     refreshAll();
     startTimerHz (30);
@@ -1495,7 +1558,7 @@ void PumEditor::resized()
     {
         const float s = scale();
         for (auto* ch : getChildren()) if (ch != resizableCorner.get()) ch->setTransform (juce::AffineTransform::scale (s));   // kulmakahva pysyy kulmassa
-        if (isShowing() || s > 0.0f) proc.setSetting ("uiScale", (double) s);
+        if (! constructing && s > 0.0f) proc.setSetting ("uiScale", (double) s);
     }
     leftArea = { 12, 52, 240, 700 };
     pads.setBounds (12, 70, 240, 200);
@@ -1541,11 +1604,43 @@ void PumEditor::paint (juce::Graphics& g)
     g.drawHorizontalLine (44, 12.0f, (float) kW - 12);
     g.drawHorizontalLine (kH - 38, 12.0f, (float) kW - 12);
 
+    // väriteemat: hehkuvat paneelien reunat (vasen sarake, parametrisarakkeet tai koko näkymä)
+    if (c.colored)
+    {
+        const bool glow = proc.crtOn();
+        {
+            ui::PalScope ps (0);
+            for (auto r : { juce::Rectangle<float> (5, 47, 254, 229), { 5, 279, 254, 289 }, { 5, 574, 254, 112 } })
+                ui::glowFrame (g, r, ui::pal().dim, glow);
+        }
+        std::array<bool, 5> cols {};
+        if (mode == 0) { for (size_t si = 0; si < sections.size(); ++si) if (sectionGen[si] == viewGen()) cols[(size_t) (ui::areaForX (sections[si].second.getX()) - 1)] = true; }
+        else if (mode == 6) { for (const auto& ms : mixSections) cols[(size_t) (ui::areaForX (ms.r.getX()) - 1)] = true; }
+        if (mode == 0 || mode == 6)
+        {
+            const bool eqWide = mode == 6;   // mikserin EQ-käyrä kahden sarakkeen levyinen: yksi kehys
+            for (int i = 0; i < 5; ++i)
+            {
+                if (! cols[(size_t) i] || (eqWide && i == 1)) continue;
+                const float w = eqWide && i == 0 ? 384.0f : 190.0f;
+                ui::PalScope ps (i + 1);
+                ui::glowFrame (g, { 259.0f + 194.0f * (float) i, 311.0f, w, (float) (kH - 44 - 311) }, ui::pal().dim, glow);
+            }
+        }
+        else if (mode == 1 || mode == 4 || mode == 5)
+        {
+            ui::PalScope ps (mode == 5 ? 2 : 4);
+            ui::glowFrame (g, paramArea.toFloat().expanded (4.0f, 2.0f).withBottom ((float) kH - 44), ui::pal().dim, glow);
+        }
+    }
     // vasemman sarakkeen otsikot
-    ui::header (g, { 12, 50, 240, 18 }, "PADS");
-    ui::header (g, { 12, 282, 240, 18 }, "PAD");
-    ui::header (g, { 12, 444, 240, 18 }, "LAYERS");
-    ui::header (g, { 12, 576, 240, 18 }, "MASTER");
+    {
+        ui::PalScope ps (0);
+        ui::header (g, { 12, 50, 240, 18 }, "PADS");
+        ui::header (g, { 12, 282, 240, 18 }, "PAD");
+        ui::header (g, { 12, 444, 240, 18 }, "LAYERS");
+        ui::header (g, { 12, 576, 240, 18 }, "MASTER");
+    }
     if (proc.compGrDb.load() > 0.05f)
     {
         g.setColour (c.mid); g.setFont (ui::mono (12.0f));
@@ -1565,16 +1660,18 @@ void PumEditor::paint (juce::Graphics& g)
         {
             const auto& s = sections[si];
             if (sectionGen[si] != viewGen()) continue;
+            ui::PalScope ps (ui::areaForX (s.second.getX()));
             ui::header (g, s.second, s.first);
-            g.setColour (c.dim.withAlpha (0.6f));
+            g.setColour (ui::pal().dim.withAlpha (0.6f));
             g.drawHorizontalLine (s.second.getBottom(), (float) s.second.getX() + 80, (float) s.second.getRight());
         }
     if (mode == 5) ui::header (g, { paramArea.getX(), paramArea.getY(), 300, 18 }, "SAMPLE BROWSER");   // SAMPLER-MODUULI
     if (mode == 6)   // MIXER-MODUULI: osioiden otsikot ja vaimennusmittarit
         for (const auto& s : mixSections)
         {
+            ui::PalScope ps (ui::areaForX (s.r.getX()));
             ui::header (g, s.r, s.pad ? "PAD " + juce::String (ctx.pad + 1).paddedLeft ('0', 2) + " " + s.name : s.name);
-            g.setColour (c.dim.withAlpha (0.6f));
+            g.setColour (ui::pal().dim.withAlpha (0.6f));
             g.drawHorizontalLine (s.r.getBottom(), (float) s.r.getX() + 120, (float) s.r.getRight());
             juce::String gr;
             if (s.gr >= 0 && s.gr < 16) { const float v = proc.grPad[(size_t) ctx.pad].load(); if (v > 0.05f) gr = "GR -" + juce::String (v, 1); }

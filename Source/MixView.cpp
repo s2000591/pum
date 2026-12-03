@@ -42,6 +42,7 @@ int EqGraph::hitBand (juce::Point<float> p) const
 
 void EqGraph::paint (juce::Graphics& g)
 {
+    PalScope ps (areaForX (getX()));
     const auto& c = pal();
     const auto r = plot();
     g.setColour (c.dim.withAlpha (0.5f)); g.drawRect (getLocalBounds().toFloat().reduced (0.5f), 1.0f);

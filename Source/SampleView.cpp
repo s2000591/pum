@@ -103,6 +103,7 @@ float SamplePanel::sampleToX (double s, double a, double b) const { const auto w
 
 void SamplePanel::paint (juce::Graphics& g)
 {
+    PalScope ps (areaForX (getX()));
     const auto& c = pal();
     g.setColour (c.dim); g.drawRect (getLocalBounds().toFloat(), 1.0f);
     const auto* d = data();
@@ -396,6 +397,7 @@ void SampleBrowser::resized()
 
 void SampleBrowser::paint (juce::Graphics& g)
 {
+    PalScope ps (2);
     const auto& c = pal();
     static const char* bn[] = { "UP", "ADD PLACE", "", "CLOSE" };
     for (int b = 0; b < bCount; ++b)

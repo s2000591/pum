@@ -6,11 +6,27 @@ namespace ui { class LogicView; class PageTabs; }   // LOGIC-MODUULI
 namespace ui { class SamplePanel; class SampleBrowser; }   // SAMPLER-MODUULI
 namespace ui { class EqGraph; }   // MIXER-MODUULI
 
-// 80-luvun pääte: musta pohja, yksi fosforiväri kolmena kirkkautena.
+// 80-luvun pääte: musta pohja, yksi fosforiväri kolmena kirkkautena. Väriteemoissa (NEON, MIAMI, VECTOR, VGA, AMIGA)
+// lisäksi kuusi korostusväriä: jokainen alue (padit, osion sarakkeet, näkymät) saa oman värinsä, joka hehkuu tummalla.
 namespace ui
 {
-struct Pal { juce::Colour bg, dim, mid, bright, name; };
-const Pal& pal();
+struct Pal
+{
+    juce::Colour bg, dim, mid, bright, name;
+    std::array<juce::Colour, 6> acc {};   // alueiden korostusvärit (vain väriteemoissa)
+    bool colored = false;
+};
+const Pal& pal();                  // nykyisen alueen paletti (PalScope), muuten perusvärit
+const Pal& basePal();
+// Alue maalauksen ajaksi: 0 = padit ja vasen sarake, 1-5 = sarakkeet ja näkymät. Yksiväriteemoissa ei vaikutusta.
+struct PalScope
+{
+    explicit PalScope (int area);
+    ~PalScope();
+    int prev;
+};
+int areaForX (int designX);        // suunnittelukoordinaatin x -> alue (vasen sarake 0, parametrisarakkeet 1..5)
+void glowFrame (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour col, bool glow, float radius = 4.0f);
 void setTheme (int t);
 int numThemes();
 const char* themeName (int t);
@@ -41,6 +57,7 @@ class BarRow : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     BarRow (Ctx& c, const pum::Desc& d, std::function<float()> get, std::function<void (float)> set, int lockIndex = -1);
+    int area = -1;   // väriteeman alue (-1 = sijainnin mukaan)
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -209,6 +226,7 @@ public:
     float scale() const { return (float) getWidth() / (float) kW; }
     void setScale (double s);
     void repaintD (juce::Rectangle<int> r) { repaint (r.toFloat().transformedBy (juce::AffineTransform::scale (scale())).getSmallestIntegerContainer().expanded (1)); }
+    void testTheme (int t) { proc.setSetting ("theme", t); if (setup.themeChanged) setup.themeChanged(); }
     void testMode (int m) { showMode (m); }
     void testSelect (int pad, int layer) { ctx.pad = pad; ctx.layer = layer; refreshAll(); }
 
@@ -269,6 +287,7 @@ private:
         juce::StringArray names;
     } seqUndo;
     uint32_t breakSeed = 1;
+    bool constructing = false;   // koon tallennus pois rakentamisen aikana
     std::vector<std::pair<juce::String, juce::Rectangle<int>>> sections;
     std::vector<int> rowGen, sectionGen;
     juce::Rectangle<int> paramArea, leftArea;

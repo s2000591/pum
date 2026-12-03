@@ -723,8 +723,10 @@ int main (int argc, char** argv)
     { // editori
         PumProcessor proc;
         render (proc, { { 0.01, 36 + 4, 127 } }, 0.2);
+        proc.setSetting ("uiScale", 1.0);   // kuvat täysikokoisina (edellinen ajo voi jättää pienen koon)
         std::unique_ptr<AudioProcessorEditor> ed (proc.createEditor());
         auto* pe = dynamic_cast<PumEditor*> (ed.get());
+        std::printf ("   editori %d x %d (asetus %.2f)\n", ed->getWidth(), ed->getHeight(), proc.uiScale());
         auto shot = [&] (const String& name)
         {
             if (pe) pe->pollNow();
@@ -802,10 +804,26 @@ int main (int argc, char** argv)
             File f = dir.getChildFile ("editor_lite.png"); f.deleteFile();
             if (auto os = f.createOutputStream()) PNGImageFormat().writeImageToStream (img, *os);
         }
+        // väriteemat: perusnäkymä, mikseri ja sekvensseri (CRT-hehku päällä)
+        if (pe)
+        {
+            const bool crt0 = proc.crtOn(); const int th0 = proc.theme();
+            proc.setSetting ("crt", true);
+            for (int t = 4; t < ui::numThemes(); ++t)
+            {
+                pe->testTheme (t);
+                const auto nm = String (ui::themeName (t)).toLowerCase().replace (" ", "");
+                pe->testSelect (1, 0); pe->testMode (0); shot ("theme_" + nm + ".png");
+                if (t == 4) { pe->testMode (6); shot ("theme_neon_mix.png"); pe->testMode (1); shot ("theme_neon_seq.png"); pe->testMode (0); }
+            }
+            proc.setSetting ("crt", crt0); pe->testTheme (th0);
+            check (ui::numThemes() == 10, String::formatted ("teemat: %d (uusina NEON, MIAMI, VECTOR, VGA, AMIGA, GAME BOY)", ui::numThemes()));
+        }
         // käyttöliittymän skaalaus (esim. 1080p-näyttö): 75 %
         ed->setSize (930, 605);
         shot ("editor_small.png");
         check (ed->getWidth() == 930, "editori: skaalautuu (75 %)");
+        ed->setSize (1240, 806); proc.setSetting ("uiScale", 1.0);
     }
     std::printf (failures == 0 ? "KAIKKI OK\n" : "%d VIRHETTÄ\n", failures);
     return failures == 0 ? 0 : 1;
