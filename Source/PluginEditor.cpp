@@ -1235,6 +1235,10 @@ void PumEditor::buildMixRows()
             d.push_back ({ mix, sec, "MIX", 0, 1, 1, 0, uPct, 0.5f, 1, nullptr, 0, "Rinnakkaiskompressio (0 = kuiva)." });
         };
         comp (padD, "COMP", pCompModel, pCompThr, pCompRatio, pCompAtk, pCompRel, pCompMakeup, pCompMix, 0, 5, 150);
+        padD.push_back ({ pRotate, "PHASE", "ROTATE", 0, 360, 0, 90, uDeg, 0, 360, nullptr, 0, "Vaihekierto kaikilla taajuuksilla (taso ei muutu). Kickin ja basson yhteensovitus: kierrä, kunnes alapää summautuu paksuimmin. Myös epäsymmetristen huippujen tasaus ennen kompressoria." });
+        padD.push_back ({ pDisperse, "PHASE", "DISPERSE", 0, 32, 0, 8, uInt, 0, 16, nullptr, 0, "All-pass-asteet (0 = pois): ryhmäviive kasautuu taajuudelle FREQ, isku venyy chirpiksi (Disperser)." });
+        padD.push_back ({ pDispHz, "PHASE", "FREQ", 20, 5000, 150, 150, uHz, 60, 800, nullptr, 0, "Dispersion keskitaajuus." });
+        padD.push_back ({ pPhaseBand, "PHASE", "BAND", 0, 2000, 0, 250, uHz, 0, 400, nullptr, 0, "Vain tämän alapuoli käsitellään (0 = koko signaali). Esim. 250 Hz: kiertää alapään, isku pysyy." });
         padD.push_back ({ pClip, "CLIP", "DRIVE", 0, 24, 0, 0, uDb, 0, 6, nullptr, 0, "Clipperin ajo (0 = pois). Katto 0 dBFS." });
         // kitin mikseri
         mixD.push_back ({ mRevType, "REVERB", "TYPE", 0, 2, 0, 0, uChoice, 0, 0, revTypeNames(), 3, "ROOM (kuvalähdehuone), PLATE (Dattorro), HALL (FDN)." });
@@ -1261,7 +1265,7 @@ void PumEditor::buildMixRows()
     // sarakkeet: { osiot }, alku-y
     struct Col { std::vector<const char*> secs; int y; bool pad; };
     const std::vector<Col> cols = {
-        { { "EQ 1", "EQ 2" }, y0 + 180, true }, { { "EQ 3", "SENDS" }, y0 + 180, true }, { { "COMP", "CLIP" }, y0, true },
+        { { "EQ 1", "EQ 2" }, y0 + 180, true }, { { "EQ 3", "SENDS" }, y0 + 180, true }, { { "COMP", "CLIP", "PHASE" }, y0, true },
         { { "REVERB", "DELAY" }, y0, false }, { { "MASTER COMP", "MULTIBAND", "LIMITER" }, y0, false } };
     for (int ci = 0; ci < (int) cols.size(); ++ci)
     {

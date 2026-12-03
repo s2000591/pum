@@ -245,6 +245,12 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **3.12.2026, v0.18.0:** psytrance-videon (kick + basso) ideat.
+  - F12 MIX, padin ketju: uusi osio **PHASE** (EQ:n jälkeen, ennen kompressoria). ROTATE 0–360° kiertää vaihetta
+    kaikilla taajuuksilla tasoa muuttamatta (kickin ja basson yhteensovitus), DISPERSE + FREQ venyttää iskun
+    chirpiksi, BAND rajaa käsittelyn alapäähän. Oletuksena pois (ohitetaan kokonaan). Kirjaston `kfx::Vaihekierto`.
+  - F8, PSY (MEASURED): **PSY KICK 47** (videon 45–50 Hz:n "sweet spot", vertailuksi mitatuille 33–45 Hz:n
+    kickeille) ja **PSY KICK HEAD** (sama isku lyhyenä: pää ja häntä erillään, basso hoitaa alapään).
 - **3.12.2026, v0.17.0:** "Techno Drum and FX" -paketin mittaukset käyttöön.
   - F8: uusi ryhmä **TECHNO HITS** (5): TECHNO KICK (lyhyt ja tiukka), SNARE (kirkas), CLAP (tiheä pärinä 4,5 ms
     välein), CLOSED HAT ja OPEN HAT (hyvin lyhyet). Tarkistettu RenderTestissä.

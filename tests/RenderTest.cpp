@@ -264,6 +264,7 @@ int main (int argc, char** argv)
         const Target tg[] = { { "TRANCE KICK", 228, 77, 54 }, { "TRANCE KICK LONG", 420, 0, 0 }, { "TRANCE KICK SHORT", 121, 0, 0 },
                               { "TRANCE SNARE", 148, 0, 0 }, { "TRANCE CLAP", 208, 0, 0 }, { "TRANCE OPEN HAT", 378, 0, 0 }, { "TRANCE CLOSED HAT", 121, 0, 0 },
                               { "PSY KICK DEEP", 308, 69, 38.5 }, { "PSY KICK LOW", 372, 0, 33 }, { "PSY KICK HIGH", 281, 0, 45 },
+                              { "PSY KICK 47", 0, 0, 47 }, { "PSY KICK HEAD", 0, 0, 0 },   // videon sweet spot (ei mitattu): vain sävel
                               { "TECHNO KICK", 141, 57, 0 }, { "TECHNO SNARE", 178, 0, 0 }, { "TECHNO CLAP", 302, 0, 0 },
                               { "TECHNO CLOSED HAT", 57, 0, 0 }, { "TECHNO OPEN HAT", 196, 0, 0 } };
         int fit = 0, n = 0;
@@ -290,11 +291,11 @@ int main (int argc, char** argv)
                         for (int k = a0; k < a1; ++k) if (a.getSample (0, k) < 0 && a.getSample (0, k + 1) >= 0) z.push_back (k - a.getSample (0, k) / (a.getSample (0, k + 1) - a.getSample (0, k)));
                         hz = z.size() > 1 ? SR * (double) (z.size() - 1) / (z.back() - z.front()) : 0.0;
                     }
-                    const bool good = std::abs (t60 / t.t60 - 1.0) < 0.3 && (t.t20 <= 0 || std::abs (t20 / t.t20 - 1.0) < 0.35) && (t.hz <= 0 || std::abs (hz / t.hz - 1.0) < 0.1);
+                    const bool good = (t.t60 <= 0 || std::abs (t60 / t.t60 - 1.0) < 0.3) && (t.t20 <= 0 || std::abs (t20 / t.t20 - 1.0) < 0.35) && (t.hz <= 0 || std::abs (hz / t.hz - 1.0) < 0.1);
                     if (good) ++fit;
                     std::printf ("        %-18s -60 dB %4.0f ms (%3.0f)  -20 dB %4.0f (%3.0f)  %5.1f Hz (%2.0f)\n", t.name, t60, t.t60, t20, t.t20, hz, t.hz);
                 }
-        check (n == 15 && fit == n, String::formatted ("TRANCE-, PSY- ja TECHNO-lähtöpisteet vastaavat mittauksia (%d / %d)", fit, n));
+        check (n == 17 && fit == n, String::formatted ("TRANCE-, PSY- ja TECHNO-lähtöpisteet vastaavat mittauksia (%d / %d)", fit, n));
     }
     { // SAMPLER-MODUULI: sample tiedostosta, soitto, jako, tallennus ja lataus
         const File wav = dir.getChildFile ("test_kick_in.wav");
@@ -463,6 +464,22 @@ int main (int argc, char** argv)
         auto eq = render (proc, { { 0.05, pum::kFirstNote + pad, 127 } }, 1.0);
         check (eq.getRMSLevel (0, 0, eq.getNumSamples()) < 0.4f * dry.getRMSLevel (0, 0, (int) (1.0 * SR)), String::formatted ("mikseri: padin EQ vaimentaa (rms %.3f -> %.3f)", dry.getRMSLevel (0, 0, (int) SR), eq.getRMSLevel (0, 0, eq.getNumSamples())));
         P[pum::pEq (0, pum::eqG)].store (0.0f);
+        // vaiheenkiertäjä: ROTATE 90 muuttaa aaltomuotoa mutta ei energiaa; DISPERSE venyttää; BAND jättää yläpään
+        {
+            const auto dr = render (proc, { { 0.05, pum::kFirstNote + pad, 127 } }, 1.0);
+            P[pum::pRotate].store (90.0f);
+            const auto ro = render (proc, { { 0.05, pum::kFirstNote + pad, 127 } }, 1.0);
+            const float r0 = dr.getRMSLevel (0, 0, dr.getNumSamples()), r1 = ro.getRMSLevel (0, 0, ro.getNumSamples());
+            double diff = 0; for (int i = 0; i < dr.getNumSamples(); ++i) diff += std::abs (dr.getSample (0, i) - ro.getSample (0, i));
+            diff /= dr.getNumSamples();
+            check (std::abs (20 * std::log10 (r1 / r0)) < 0.3 && diff > 0.2 * r0 && finitePk (ro) < 1.5f,
+                   String::formatted ("mikseri: ROTATE 90 säilyttää energian (%.2f dB) ja muuttaa aaltomuotoa (ero %.3f)", 20 * std::log10 (r1 / r0), diff));
+            P[pum::pRotate].store (0.0f); P[pum::pDisperse].store (24.0f); P[pum::pDispHz].store (120.0f);
+            const auto di = render (proc, { { 0.05, pum::kFirstNote + pad, 127 } }, 1.0);
+            const float r2 = di.getRMSLevel (0, 0, di.getNumSamples());
+            check (std::abs (20 * std::log10 (r2 / r0)) < 0.5 && finitePk (di) < 1.5f, String::formatted ("mikseri: DISPERSE 24 säilyttää energian (%.2f dB)", 20 * std::log10 (r2 / r0)));
+            P[pum::pDisperse].store (0.0f);
+        }
         // kompressorimallit: kaikki soivat äärellisinä ja vaimentavat
         bool allOk = true; float worstGr = 99;
         for (int m = 0; m < kfx::cmCount; ++m)

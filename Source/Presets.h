@@ -812,6 +812,12 @@ inline Pads psyKickLow() { return one (kick (KM::mSine, { { iKTune, 31 }, { iKPi
                                                             { iKClickType, KM::cImpulse }, { iKClick, 0.2f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.15f } })); }
 inline Pads psyKickHigh() { return one (kick (KM::mSine, { { iKTune, 45 }, { iKPitch, 27 }, { iKPitchT, 24 }, { iKDecay, 290 }, { iKCurve, 0.3f },
                                                              { iKClickType, KM::cImpulse }, { iKClick, 0.25f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.2f } })); }
+// Videon (psytrance kick + basso) "sweet spot": häntä 45-50 Hz kappaleen sävellajissa (47 Hz ~ F#1 +32 snt).
+// Vertailukohta mitatuille 31-45 Hz:n psy-kickeille. HEAD: sama isku lyhyenä, häntä jätetään bassolle.
+inline Pads psyKick47() { return one (kick (KM::mSine, { { iKTune, 47 }, { iKPitch, 28 }, { iKPitchT, 25 }, { iKDecay, 300 }, { iKCurve, 0.25f },
+                                                            { iKClickType, KM::cImpulse }, { iKClick, 0.25f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.2f } })); }
+inline Pads psyKickHead() { return one (kick (KM::mSine, { { iKTune, 47 }, { iKPitch, 28 }, { iKPitchT, 25 }, { iKDecay, 120 }, { iKCurve, 0.5f },
+                                                              { iKClickType, KM::cImpulse }, { iKClick, 0.3f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.2f } })); }
 // --- Tekno: sovitettu SampleRadarin "Techno Drum and FX" -paketin mittauksiin. Kick lyhyt ja tiukka (-60 dB ~141 ms,
 // -20 dB ~57 ms), 174 -> 109 -> 81 -> 56 Hz, loppusävel ~53 Hz; hatit hyvin lyhyitä (57 / 196 ms); clap pärisee
 // tasaisesti ~4,5 ms välein ja häntä on pitkä (~300 ms); virveli kirkas (~3,2 kHz), ~178 ms.
@@ -900,6 +906,7 @@ inline const std::vector<Start>& starts()
         { "DRUMBRUTE CLAP", "HARDWARE", hwBruteClap }, { "JOMOX CLAP", "HARDWARE", hwJomoxClap },
         { "PSY KICK DEEP", "PSY (MEASURED)", psyKickDeep, catKick, 0 }, { "PSY KICK LOW", "PSY (MEASURED)", psyKickLow, catKick, 0 },
         { "PSY KICK HIGH", "PSY (MEASURED)", psyKickHigh, catKick, 0 },
+        { "PSY KICK 47", "PSY (MEASURED)", psyKick47, catKick, 0 }, { "PSY KICK HEAD", "PSY (MEASURED)", psyKickHead, catKick, 0 },
         { "TECHNO KICK", "TECHNO HITS", tkKick, catKick, 0 }, { "TECHNO SNARE", "TECHNO HITS", tkSnare, catSnare, 0 }, { "TECHNO CLAP", "TECHNO HITS", tkClap },
         { "TECHNO CLOSED HAT", "TECHNO HITS", tkClosedHat, catHat, 1 }, { "TECHNO OPEN HAT", "TECHNO HITS", tkOpenHat, catHat, 1 },
         { "TRANCE KICK", "TRANCE", trKick, catKick, 0 }, { "TRANCE KICK LONG", "TRANCE", trKickLong, catKick, 0 }, { "TRANCE KICK SHORT", "TRANCE", trKickShort, catKick, 0 },

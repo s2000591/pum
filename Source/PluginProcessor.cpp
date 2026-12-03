@@ -383,6 +383,7 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
             juce::StringArray t; t.addTokens (pe->getStringAttribute ("p"), ",", "");
             const int n = t.size() <= 16 ? juce::jmin (t.size(), (int) pFxFirst) : juce::jmin (t.size(), kPadFloats);
             for (int i = 0; i < n; ++i) pf[i] = t[i].getFloatValue();
+            if (pf[pDispHz] < 20.0f) pf[pDispHz] = 150.0f;   // 0.17-tiloissa paikka oli tyhjä
         }
         for (int i = 0; i < kPadFloats; ++i) kit.pad[(size_t) p].p[(size_t) i].store (pf[i]);
         const auto sq = pe->getStringAttribute ("seq");

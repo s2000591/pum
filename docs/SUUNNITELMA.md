@@ -139,6 +139,7 @@ Kolme tasoa:
    viidellä nupilla, limitteri). Pieni näkymä, ei konsolia.
 
 **Toteutettu v0.11.0:ssa** (F12 MIX, `Source/Mixer.h`, `Source/MixView.*`, MIXER-MODUULI), multi-outit v0.12.0:ssa.
+Vaiheenkiertäjä (PHASE: ROTATE, DISPERSE, BAND) padin ketjussa v0.18.0:ssa.
 Ei vielä: padien mute/solo, sendien pre/post-valinta, padikohtainen transienttimuokkain.
 
 Perustelu mikserille Pumin sisällä: yhden klikkauksen WAV-vienti sisältää silloin kaiut ja väyläefektit. Renoisessa
@@ -195,3 +196,17 @@ Ehdotettu järjestys:
 
 Odottaa käyttäjän kuuntelua: symbaalien viritys, samplerin HQ-tila, kompressorimallien luonne, logiikan MUTATE.
 
+
+
+## Psytrance-kick ja basso (YouTube-video, käyttäjä ja Claude, 3.12.2026)
+
+Videon pääkohdat: kick viritetään kappaleen sävellajiin noin 45–50 Hz:iin, kickin häntä ja basso eivät saa riidellä,
+vaihetta kierretään (PEQ979, Disperser), basson oskillaattori alkaa samasta kohdasta joka nuotilla.
+Käyttäjän näkökulma: helpompaa on erottaa kickistä pää ja häntä, jos häntä soisi basson päällä. Molemmat ovat nyt
+kokeiltavissa:
+
+- **Tehty v0.18.0:** PSY KICK 47 ja PSY KICK HEAD (F8), PHASE-osio padin ketjussa (F12).
+- **Tehty bassosyntikoihin:** oskillaattorin aloitusvaihe (ks. Happo ja Juniper).
+- **Idea:** masteriin tai multibandin alakaistalle vaihekierto (koko alapää kerralla).
+- **Idea:** kick-basso-kohdistin: mittaa kickin hännän vaiheen nuotin alussa ja ehdottaa basson ROTATE-kulmaa.
+- **Idea:** kickin sävel nuotista (KEY TRACK): kickin TUNE seuraa MIDI-nuottia, jolloin sävellajiin viritys on helppoa.
