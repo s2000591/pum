@@ -74,6 +74,11 @@ public:
     juce::String loadSampleKeep (int pad, int layer, const juce::File& f);
     void releaseIfUnused (int id);
     std::unique_ptr<ksamp::SampleData> readSampleFile (const juce::File& f, juce::String& err);
+    // SAMPLER-MODUULI: upotus (sample kitin sisään FLAC-muodossa, base64)
+    std::unique_ptr<ksamp::SampleData> readSampleReader (std::unique_ptr<juce::AudioFormatReader> r, const juce::String& name, juce::String& err);
+    juce::String encodeSample (int id);
+    std::unique_ptr<ksamp::SampleData> decodeSample (const juce::String& b64);
+    bool embedOn() const;
     juce::AudioFormatManager formats;
     std::atomic<long> logicStepUi { -1 };
     std::atomic<int> dataVersion { 0 };                          // kasvaa, kun tila ladataan (editori päivittää)
@@ -85,7 +90,10 @@ public:
     bool normalizeOn() const;
     int theme() const;
     bool crtOn() const;
-    double uiScale() const;   // käyttöliittymän koko (0 = sovita näyttöön ensimmäisellä avauksella)
+    double uiScale() const;
+    juce::CriticalSection embedLock;
+    struct EmbedKey { const void* p = nullptr; int len = 0; float rms = 0; juce::String b64; };
+    std::array<EmbedKey, 128> embedCache {};   // sample -> koodattu (tilan tallennus on usein)   // käyttöliittymän koko (0 = sovita näyttöön ensimmäisellä avauksella)
     void setSetting (const juce::String& key, const juce::var& v);
 
     // --- WAV-tallennus (viestisäie). Palauttaa tallennetun tiedoston tai tyhjän.

@@ -327,7 +327,11 @@ void PumProcessor::getStateInformation (juce::MemoryBlock& destData)
     {   // SAMPLER-MODUULI: samplejen polut (samplet itse luetaan uudelleen latauksessa)
         auto* se = root.createNewChildElement ("SAMPLES");
         for (int id = 1; id <= pum::SampleBank::kSlots; ++id)
-            if (sampleBank.used (id)) { auto* e = se->createNewChildElement ("S"); e->setAttribute ("id", id); e->setAttribute ("path", juce::String (sampleBank.path (id))); }
+            if (sampleBank.used (id))
+            {
+                auto* e = se->createNewChildElement ("S"); e->setAttribute ("id", id); e->setAttribute ("path", juce::String (sampleBank.path (id)));
+                if (embedOn()) { const auto b = encodeSample (id); if (b.isNotEmpty()) e->setAttribute ("flac", b); }   // upotus
+            }
     }
     {   // MIXER-MODUULI
         float m[kMixFloats]; for (int i = 0; i < kMixFloats; ++i) m[i] = kit.mix[(size_t) i].load();
@@ -391,7 +395,10 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
                 const int id = e->getIntAttribute ("id", 0);
                 const juce::String path = e->getStringAttribute ("path");
                 juce::String err;
-                auto d = readSampleFile (juce::File (path), err);
+                // upotettu ääni ensin (kitti on ehjä, vaikka tiedosto olisi siirtynyt), muuten tiedosto
+                std::unique_ptr<ksamp::SampleData> d;
+                if (e->hasAttribute ("flac")) d = decodeSample (e->getStringAttribute ("flac"));
+                if (! d) d = readSampleFile (juce::File (path), err);
                 if (! d) { d = std::make_unique<ksamp::SampleData>(); d->length = 0; }   // muistetaan polku, vaikka tiedosto puuttuu
                 sampleBank.put (id, std::move (d), path.toStdString(), now);
             }
@@ -539,6 +546,46 @@ std::unique_ptr<ksamp::SampleData> PumProcessor::readSampleFile (const juce::Fil
 {
     std::unique_ptr<juce::AudioFormatReader> r (formats.createReaderFor (f));
     if (! r) { err = "CANNOT READ " + f.getFileName(); return nullptr; }
+    return readSampleReader (std::move (r), f.getFileName(), err);
+}
+
+bool PumProcessor::embedOn() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getBoolValue ("embed", true) : true; }
+
+juce::String PumProcessor::encodeSample (int id)
+{
+    const auto* d = sampleBank.get (id);
+    if (d == nullptr || d->length < 16) return {};
+    const juce::ScopedLock sl (embedLock);
+    auto& c = embedCache[(size_t) (id - 1)];
+    if (c.p == d && c.len == d->length && c.rms == d->rms) return c.b64;
+    juce::MemoryBlock mb;
+    juce::FlacAudioFormat flac;
+    {
+        std::unique_ptr<juce::OutputStream> os = std::make_unique<juce::MemoryOutputStream> (mb, false);
+        auto opts = juce::AudioFormatWriterOptions().withSampleRate (d->rate).withNumChannels (d->channels).withBitsPerSample (24);
+        auto w = flac.createWriterFor (os, opts);
+        if (w == nullptr) return {};
+        const float* ch[2] = { d->ch[0].data(), d->channels > 1 ? d->ch[1].data() : nullptr };
+        w->writeFromFloatArrays (ch, d->channels, d->length);
+    }
+    c = { d, d->length, d->rms, juce::Base64::toBase64 (mb.getData(), mb.getSize()) };
+    return c.b64;
+}
+
+std::unique_ptr<ksamp::SampleData> PumProcessor::decodeSample (const juce::String& b64)
+{
+    juce::MemoryOutputStream mo;
+    if (! juce::Base64::convertFromBase64 (mo, b64)) return nullptr;
+    juce::FlacAudioFormat flac;
+    std::unique_ptr<juce::AudioFormatReader> r (flac.createReaderFor (new juce::MemoryInputStream (mo.getMemoryBlock(), true), true));
+    if (! r) return nullptr;
+    juce::String err;
+    return readSampleReader (std::move (r), "embedded", err);
+}
+
+std::unique_ptr<ksamp::SampleData> PumProcessor::readSampleReader (std::unique_ptr<juce::AudioFormatReader> r, const juce::String& name, juce::String& err)
+{
+    const juce::File f (name);
     const juce::int64 maxLen = (juce::int64) (r->sampleRate * 60.0);
     const int n = (int) std::min (r->lengthInSamples, maxLen);
     if (n < 16) { err = "TOO SHORT: " + f.getFileName(); return nullptr; }

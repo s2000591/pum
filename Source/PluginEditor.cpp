@@ -907,13 +907,14 @@ void SetupPanel::paint (juce::Graphics& g)
         juce::String ("THEME           ") + themeName (pr.theme()),
         juce::String ("CRT GLOW        ") + (pr.crtOn() ? "ON" : "OFF"),
         juce::String ("UI SIZE         ") + juce::String (juce::roundToInt ((pr.uiScale() > 0 ? pr.uiScale() : 1.0) * 100.0)) + " %   (click = next size, or drag the window corner)",
+        juce::String ("EMBED SAMPLES   ") + (pr.embedOn() ? "ON  (samples saved inside the kit / project)" : "OFF (kit remembers file paths only)"),
         "FORMAT          WAV 24-bit, " + juce::String (juce::roundToInt (pr.currentSampleRate())) + " Hz, stereo",
     };
     g.setFont (mono (14.5f));
-    for (int i = 0; i < 7; ++i)
+    for (int i = 0; i < 8; ++i)
     {
         const auto r = row (i);
-        if (r.contains (getMouseXYRelative()) && i >= 1 && i <= 5) { g.setColour (c.dim.withAlpha (0.4f)); g.fillRect (r); }
+        if (r.contains (getMouseXYRelative()) && i >= 1 && i <= 6) { g.setColour (c.dim.withAlpha (0.4f)); g.fillRect (r); }
         g.setColour (i == 0 ? c.bright : c.mid);
         g.drawText (items[i], r.reduced (6, 0), juce::Justification::centredLeft, true);
     }
@@ -948,6 +949,7 @@ void SetupPanel::mouseDown (const juce::MouseEvent& e)
     else if (row (3).contains (e.getPosition())) { pr.setSetting ("theme", (pr.theme() + 1) % numThemes()); if (themeChanged) themeChanged(); }
     else if (row (4).contains (e.getPosition())) { pr.setSetting ("crt", ! pr.crtOn()); if (themeChanged) themeChanged(); }
     else if (row (5).contains (e.getPosition()) && scaleNext) scaleNext();
+    else if (row (6).contains (e.getPosition())) pr.setSetting ("embed", ! pr.embedOn());
     repaint();
 }
 

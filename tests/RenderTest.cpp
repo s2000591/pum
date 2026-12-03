@@ -249,6 +249,19 @@ int main (int argc, char** argv)
         PumProcessor proc2; proc2.setStateInformation (mb.getData(), (int) mb.getSize());
         const auto* d2 = proc2.sampleBank.get ((int) proc2.kit.pad[0].layer[1].v[pum::iSmId].load());
         check (d2 != nullptr && d2->length == d->length, "sampleri: tila tallentuu ja sample latautuu uudelleen");
+        {   // upotus: tiedosto poistetaan, kitti soi silti (FLAC tilan sisällä)
+            const File moved = dir.getChildFile ("test_kick_moved.wav");
+            wav.copyFileTo (moved);
+            PumProcessor q; q.loadSample (0, 1, moved);
+            MemoryBlock qb; q.getStateInformation (qb);
+            moved.deleteFile();
+            PumProcessor q2; q2.setStateInformation (qb.getData(), (int) qb.getSize());
+            const auto* e2 = q2.sampleBank.get ((int) q2.kit.pad[0].layer[1].v[pum::iSmId].load());
+            double maxErr = 0;
+            if (e2 && e2->length == d->length) for (int i = 0; i < d->length; ++i) maxErr = std::max (maxErr, (double) std::abs (e2->ch[0][(size_t) i] - d->ch[0][(size_t) i]));
+            check (e2 != nullptr && e2->length == d->length && maxErr < 1e-5 && ! moved.existsAsFile(),
+                   String::formatted ("sampleri: upotettu sample latautuu ilman tiedostoa (ero %.1e, tila %d kt)", maxErr, (int) (qb.getSize() / 1024)));
+        }
         {   // v0.10.0: rungon ketju ja laatukytkin tallentuvat; vanha (448 arvon) kerros saa neutraalit oletukset
             auto& L = proc.kit.pad[0].layer[1].v;
             L[pum::iSmListen].store (0.0f);
