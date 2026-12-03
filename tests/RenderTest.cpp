@@ -273,6 +273,25 @@ int main (int argc, char** argv)
                 f.copyFileTo (dir.getChildFile ("dnb_break_demo.wav"));
             }
             else check (false, "SAVE LOOP: WAV ei aukea (" + f.getFullPathName() + ")");
+            {   // kuuntelunäytteet: sama break kuivana ja efekteillä (padien kompressorit, kaiku, viive, master)
+                using namespace pum;
+                pr.kit.groove.store (0.4f);
+                for (int p = 0; p < 6; ++p) { pr.kit.pad[(size_t) p].p[pSendRev].store (0.0f); pr.kit.pad[(size_t) p].p[pSendDly].store (0.0f); }
+                const auto dry = pr.saveLoop(); dry.copyFileTo (dir.getChildFile ("demo_break_dry.wav"));
+                auto& K = pr.kit;
+                // kick: FET-kompressori ja kevyt clip; virveli: VCA + kaiku; haamu: kaiku; hatti: leveys ja viive
+                K.pad[0].p[pCompModel].store (1.0f); K.pad[0].p[pCompThr].store (-16.0f); K.pad[0].p[pCompRatio].store (4.0f); K.pad[0].p[pCompAtk].store (8.0f); K.pad[0].p[pCompRel].store (80.0f); K.pad[0].p[pCompMakeup].store (2.0f);
+                K.pad[0].p[pClip].store (3.0f);
+                K.pad[1].p[pCompModel].store (4.0f); K.pad[1].p[pCompThr].store (-18.0f); K.pad[1].p[pCompRatio].store (4.0f); K.pad[1].p[pCompMakeup].store (3.0f);
+                K.pad[1].p[pSendRev].store (0.3f); K.pad[2].p[pSendRev].store (0.35f); K.pad[5].p[pSendRev].store (0.3f);
+                K.pad[3].p[pSendDly].store (0.2f); K.pad[3].layer[0].v[iHatWidth].store (0.6f);
+                K.mix[mRevType].store (1.0f); K.mix[mRevDecay].store (1.1f); K.mix[mRevLevel].store (-9.0f);
+                K.mix[mDlyTime].store (2.0f); K.mix[mDlyFb].store (0.3f); K.mix[mDlyMode].store (1.0f); K.mix[mDlyLevel].store (-12.0f);
+                K.mix[mCompModel].store (4.0f); K.mix[mCompThr].store (-14.0f); K.mix[mCompRatio].store (2.0f); K.mix[mCompMakeup].store (2.0f);
+                K.mix[mMbLow].store (0.4f); K.mix[mMbMid].store (0.25f); K.mix[mMbHigh].store (0.35f);
+                K.mix[mLimit].store (3.0f);
+                const auto wet = pr.saveLoop(); wet.copyFileTo (dir.getChildFile ("demo_break_fx.wav"));
+            }
         }
         for (int st = 0; st < S::bsCount; ++st)
         {
