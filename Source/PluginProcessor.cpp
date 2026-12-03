@@ -429,6 +429,7 @@ juce::File PumProcessor::outputFolder() const
 void PumProcessor::setOutputFolder (const juce::File& f) { setSetting ("outputFolder", f.getFullPathName()); }
 bool PumProcessor::normalizeOn() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getBoolValue ("normalize", true) : true; }
 int PumProcessor::theme() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getIntValue ("theme", 0) : 0; }
+double PumProcessor::uiScale() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getDoubleValue ("uiScale", 0.0) : 0.0; }
 bool PumProcessor::crtOn() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getBoolValue ("crt", true) : true; }
 void PumProcessor::setSetting (const juce::String& key, const juce::var& v)
 {

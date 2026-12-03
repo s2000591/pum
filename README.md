@@ -237,6 +237,10 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **3.12.2026, v0.12.1:** käyttöliittymän skaalaus. Ikkunaa voi venyttää kulmasta (kuvasuhde säilyy, 50–200 %),
+  ja F11 SETUP > UI SIZE vaihtaa kokoa (60–150 %). Koko muistetaan. Ensimmäisellä avauksella koko sovitetaan
+  näyttöön, joten 1080p-näytöllä (myös Windowsin skaalauksella) koko näkymä mahtuu.
+
 - **3.12.2026, v0.12.0:** logiikan MIDI-paikat ja satunnaisuus, multi-outit.
   - LOGIC: 8 MIDI-paikkaa (HOLD / LATCH, RESTART / SYNC), kaistakohtainen PROB ja VEL+-, MUTATE ja DEPTH.
   - Multi-outit: pääväylä + OUT 2–8 (oletuksena pois), padin OUTPUT mikserissä. Multi-outin padi ohittaa masterin,

@@ -157,6 +157,7 @@ public:
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     std::function<void()> themeChanged;
+    std::function<void()> scaleNext;   // UI SIZE: seuraava koko
 private:
     juce::Rectangle<int> row (int i) const { return { 20, 50 + i * 34, getWidth() - 40, 28 }; }
     Ctx& ctx;
@@ -202,6 +203,11 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
     // testeille
     void pollNow() { timerCallback(); }
+    // käyttöliittymän skaalaus: kaikki asettelu on suunnittelukoossa (kW x kH), ja koko näkymä skaalataan
+    static constexpr int kW = 1240, kH = 806;
+    float scale() const { return (float) getWidth() / (float) kW; }
+    void setScale (double s);
+    void repaintD (juce::Rectangle<int> r) { repaint (r.toFloat().transformedBy (juce::AffineTransform::scale (scale())).getSmallestIntegerContainer().expanded (1)); }
     void testMode (int m) { showMode (m); }
     void testSelect (int pad, int layer) { ctx.pad = pad; ctx.layer = layer; refreshAll(); }
 

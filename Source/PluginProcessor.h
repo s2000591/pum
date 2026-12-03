@@ -85,6 +85,7 @@ public:
     bool normalizeOn() const;
     int theme() const;
     bool crtOn() const;
+    double uiScale() const;   // käyttöliittymän koko (0 = sovita näyttöön ensimmäisellä avauksella)
     void setSetting (const juce::String& key, const juce::var& v);
 
     // --- WAV-tallennus (viestisäie). Palauttaa tallennetun tiedoston tai tyhjän.

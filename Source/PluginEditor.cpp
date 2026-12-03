@@ -906,13 +906,14 @@ void SetupPanel::paint (juce::Graphics& g)
         juce::String ("NORMALIZE       ") + (pr.normalizeOn() ? "ON  (-0.3 dBFS)" : "OFF"),
         juce::String ("THEME           ") + themeName (pr.theme()),
         juce::String ("CRT GLOW        ") + (pr.crtOn() ? "ON" : "OFF"),
+        juce::String ("UI SIZE         ") + juce::String (juce::roundToInt ((pr.uiScale() > 0 ? pr.uiScale() : 1.0) * 100.0)) + " %   (click = next size, or drag the window corner)",
         "FORMAT          WAV 24-bit, " + juce::String (juce::roundToInt (pr.currentSampleRate())) + " Hz, stereo",
     };
     g.setFont (mono (14.5f));
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < 7; ++i)
     {
         const auto r = row (i);
-        if (r.contains (getMouseXYRelative()) && i >= 1 && i <= 4) { g.setColour (c.dim.withAlpha (0.4f)); g.fillRect (r); }
+        if (r.contains (getMouseXYRelative()) && i >= 1 && i <= 5) { g.setColour (c.dim.withAlpha (0.4f)); g.fillRect (r); }
         g.setColour (i == 0 ? c.bright : c.mid);
         g.drawText (items[i], r.reduced (6, 0), juce::Justification::centredLeft, true);
     }
@@ -946,6 +947,7 @@ void SetupPanel::mouseDown (const juce::MouseEvent& e)
     else if (row (2).contains (e.getPosition())) pr.setSetting ("normalize", ! pr.normalizeOn());
     else if (row (3).contains (e.getPosition())) { pr.setSetting ("theme", (pr.theme() + 1) % numThemes()); if (themeChanged) themeChanged(); }
     else if (row (4).contains (e.getPosition())) { pr.setSetting ("crt", ! pr.crtOn()); if (themeChanged) themeChanged(); }
+    else if (row (5).contains (e.getPosition()) && scaleNext) scaleNext();
     repaint();
 }
 
@@ -1045,7 +1047,7 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
 
     ctx.dataChanged = [this] { dirty = true; lastChange = juce::Time::getMillisecondCounter(); };
     ctx.selectionChanged = [this] { refreshAll(); };
-    ctx.status = [this] (const juce::String& s) { statusText = s; statusTime = juce::Time::getMillisecondCounter(); repaint (0, 0, getWidth(), 46); };
+    ctx.status = [this] (const juce::String& s) { statusText = s; statusTime = juce::Time::getMillisecondCounter(); repaintD ({ 0, 0, kW, 46 }); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &pads, &layers, &hit, &envEd, &seq, &help, &setup, &fbar })
         addAndMakeVisible (c);
@@ -1067,6 +1069,15 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     seqTabs = std::make_unique<ui::PageTabs>();
     seqTabs->onPage = [this] (int pg) { showMode (pg == 1 ? 4 : 1); };
     addChildComponent (*logicView); addChildComponent (*seqTabs);
+    setup.scaleNext = [this]
+    {
+        static const double steps[] = { 0.6, 0.7, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5 };
+        const double cur = scale();
+        double next = steps[0];
+        for (double st : steps) if (st > cur + 0.01) { next = st; break; }
+        setScale (next);
+        ctx.status ("UI SIZE " + juce::String (juce::roundToInt (next * 100.0)) + " %");
+    };
     setup.themeChanged = [this] { ui::setTheme (proc.theme()); look.refresh(); padName.applyColourToAllText (ui::pal().bright); refreshAll(); repaint(); };
 
     padName.setFont (ui::mono (14.5f));
@@ -1106,7 +1117,18 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     buildMixRows();   // MIXER-MODUULI
     showMode (0);
     setWantsKeyboardFocus (true);
-    setSize (1240, 806);
+    // koko: tallennettu UI SIZE tai ensimmäisellä kerralla näyttöön sopiva (esim. 1080p ja Windowsin skaalaus)
+    setResizable (true, true);
+    setResizeLimits (kW / 2, kH / 2, kW * 2, kH * 2);
+    if (auto* cons = getConstrainer()) cons->setFixedAspectRatio ((double) kW / (double) kH);
+    double sc = proc.uiScale();
+    if (sc <= 0.0)
+    {
+        sc = 1.0;
+        if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            sc = juce::jlimit (0.5, 1.0, std::min ((d->userArea.getHeight() - 90.0) / kH, (d->userArea.getWidth() - 40.0) / kW));
+    }
+    setSize (juce::roundToInt (kW * sc), juce::roundToInt (kH * sc));
     refreshAll();
     startTimerHz (30);
 }
@@ -1374,8 +1396,21 @@ void PumEditor::buildRows()
     seqRows.push_back (std::move (b)); seqRows.push_back (std::move (s));
 }
 
+void PumEditor::setScale (double s)
+{
+    s = juce::jlimit (0.5, 2.0, s);
+    proc.setSetting ("uiScale", s);
+    setSize (juce::roundToInt (kW * s), juce::roundToInt (kH * s));
+}
+
 void PumEditor::resized()
 {
+    // kaikki lapset suunnittelukoordinaateissa, koko näkymä skaalataan
+    {
+        const float s = scale();
+        for (auto* ch : getChildren()) if (ch != resizableCorner.get()) ch->setTransform (juce::AffineTransform::scale (s));   // kulmakahva pysyy kulmassa
+        if (isShowing() || s > 0.0f) proc.setSetting ("uiScale", (double) s);
+    }
     leftArea = { 12, 52, 240, 700 };
     pads.setBounds (12, 70, 240, 200);
     padName.setBounds (12, 302, 240, 24);
@@ -1390,13 +1425,14 @@ void PumEditor::resized()
     seqTabs->setBounds (paramArea.getX() + 612, paramArea.getY(), 128, 18);
     help.setBounds (paramArea);
     setup.setBounds (paramArea);
-    fbar.setBounds (12, getHeight() - 32, getWidth() - 24, 26);
+    fbar.setBounds (12, kH - 32, kW - 24, 26);
 }
 
 void PumEditor::paint (juce::Graphics& g)
 {
     const auto& c = ui::pal();
     g.fillAll (c.bg);
+    g.addTransform (juce::AffineTransform::scale (scale()));   // suunnittelukoordinaatit
     // otsikkorivi
     g.setColour (c.bright);
     g.setFont (ui::title (34.0f));
@@ -1413,10 +1449,10 @@ void PumEditor::paint (juce::Graphics& g)
     g.drawText (mid, 140, 12, 520, 20, juce::Justification::left);
     const bool fresh = statusText.isNotEmpty() && juce::Time::getMillisecondCounter() - statusTime < 5000;
     g.setColour (fresh ? c.bright : c.mid);
-    g.drawText (fresh ? statusText : ("SAVE > " + nextName), 660, 12, getWidth() - 672, 20, juce::Justification::right);
+    g.drawText (fresh ? statusText : ("SAVE > " + nextName), 660, 12, kW - 672, 20, juce::Justification::right);
     g.setColour (c.dim);
-    g.drawHorizontalLine (44, 12.0f, (float) getWidth() - 12);
-    g.drawHorizontalLine (getHeight() - 38, 12.0f, (float) getWidth() - 12);
+    g.drawHorizontalLine (44, 12.0f, (float) kW - 12);
+    g.drawHorizontalLine (kH - 38, 12.0f, (float) kW - 12);
 
     // vasemman sarakkeen otsikot
     ui::header (g, { 12, 50, 240, 18 }, "PADS");
@@ -1496,11 +1532,11 @@ void PumEditor::refreshAll()
     for (auto& r : padRows) r->repaint();
     for (auto& r : mixRows) r->repaint();   // MIXER-MODUULI
     if (eqGraph) eqGraph->repaint();
-    repaint (paramArea);
+    repaintD (paramArea);
     pads.repaint(); layers.repaint(); envEd.repaint(); seq.repaint(); setup.repaint();
     updateGenPanels();
     dirty = true;
-    repaint (0, 0, getWidth(), 46);
+    repaintD ({ 0, 0, kW, 46 });
 }
 
 // TYYLI-MODUULI: F2:n oikea klikkaus tai Shift+F2 = satunnaistuksen tyyli
@@ -1666,7 +1702,7 @@ void PumEditor::timerCallback()
     const int st = proc.seqStepUi.load();
     if (st != seq.step) { seq.step = st; if (mode == 1) seq.repaint(); }
     if (mode == 4) logicView->poll();   // LOGIC-MODUULI
-    if (mode == 6) { for (const auto& s : mixSections) if (s.gr >= 0) repaint (s.r); }   // MIXER-MODUULI: mittarit
+    if (mode == 6) { for (const auto& s : mixSections) if (s.gr >= 0) repaintD (s.r); }   // MIXER-MODUULI: mittarit
     // uusi isku valitulle padille tai muutos -> esikatselu (sama siemen kuin kuultu)
     const uint32_t seed = proc.lastSeed[(size_t) ctx.pad].load();
     const bool settled = juce::Time::getMillisecondCounter() - lastChange > 60;
@@ -1678,7 +1714,7 @@ void PumEditor::timerCallback()
         shownSeed = seed; shownPad = ctx.pad; dirty = false;
         envEd.repaint(); layers.repaint();
     }
-    if (statusText.isNotEmpty() && juce::Time::getMillisecondCounter() - statusTime > 5000) { statusText.clear(); repaint (0, 0, getWidth(), 46); }
+    if (statusText.isNotEmpty() && juce::Time::getMillisecondCounter() - statusTime > 5000) { statusText.clear(); repaintD ({ 0, 0, kW, 46 }); }
 }
 
 // ---------------------------------------------------------------------------
@@ -1702,6 +1738,7 @@ void PumEditor::filesDropped (const juce::StringArray& files, int x, int y)
     // padin päälle: sen valittuun kerrokseen, jos se on SAMPLE, muuten ensimmäiseen tyhjään (tai valittuun);
     // muualle: nykyisen padin nykyiseen kerrokseen. Useampi tiedosto täyttää seuraavat padit.
     const auto pr = pads.getBounds();
+    x = juce::roundToInt ((float) x / scale()); y = juce::roundToInt ((float) y / scale());   // suunnittelukoordinaatteihin
     int pad = ctx.pad;
     if (pr.contains (x, y))
     {

@@ -496,6 +496,10 @@ int main (int argc, char** argv)
             if (pe) { pe->testSelect (1, 0); pe->testMode (6); }
             shot ("editor_mix.png");
         }
+        // käyttöliittymän skaalaus (esim. 1080p-näyttö): 75 %
+        ed->setSize (930, 605);
+        shot ("editor_small.png");
+        check (ed->getWidth() == 930, "editori: skaalautuu (75 %)");
     }
     std::printf (failures == 0 ? "KAIKKI OK\n" : "%d VIRHETTÄ\n", failures);
     return failures == 0 ? 0 : 1;
