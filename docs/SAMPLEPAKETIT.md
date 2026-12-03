@@ -133,3 +133,63 @@ symbaaleista 2/27. Kohinaäänellä AUTO SPLIT kytkee jaon pois. Paneeli näytt�
 Työkalut: `tools/samplepack/analyze_hits.py` mittaa minkä tahansa paketin, jossa on rakenne `Hits/<kone>/<ääni>.wav`.
 Seuraava luonteva paketti on SampleRadarin "493 free hardware drum machine samples" (kalibrointi tunnetuille
 koneille).
+
+## Hardware Drum Machines (SampleRadar, mitattu 3.12.2026)
+
+494 WAVia (24 bit, 44,1 kHz, stereo): **277 iskua** viideltä koneelta ja 217 luuppia (luuppeja ei mitattu).
+Mittaustyökalu sama kuin edellä (`tools/samplepack/analyze_hits.py`; kategorioihin lisättiin `hat` ja `metallic`).
+Luvut: `docs/mittaukset/hardware_drum_machines.json`.
+
+| Kone | Iskuja | Tyyppi | Kaistan yläraja (mediaani) |
+|---|---|---|---|
+| Jomox AirBase 99 | 76 | analoginen, 909-henkinen (paljon kickejä ja virveleitä) | 20 kHz |
+| Alesis HR-16B | 61 | ROM (sama kone kuin Obscure-paketissa) | 12,7 kHz |
+| Nord Drum | 53 | mallintava (perkussiot, "metalic", "zapp") | 8 kHz |
+| Arturia DrumBrute | 46 | analoginen | 20 kHz |
+| Roland TR-8 | 41 | ACB-mallinnus (808 / 909 / 707 ...) | 16 kHz |
+
+**Ristiintarkistus:** HR-16B:n kaistan yläraja on molemmissa paketeissa 12,7 kHz, joten mittaus toistuu eri
+äänityksillä ja LO-FI-konehahmo HR-16B (26,7 kHz) pitää. Nord Drumin 8 kHz on yllättävän matala; se voi olla
+äänityksen tai paketin käsittelyn tulos, ei koneen ominaisuus (tarkistettava ennen kuin siitä tehdään hahmo).
+
+### Mittaukset kategorioittain (mediaani, suluissa 10.–90. persentiili)
+
+| Kategoria | n | -20 dB (ms) | -60 dB (ms) | Painopiste (Hz) | Obscure-paketti, -60 dB / painopiste |
+|---|---|---|---|---|---|
+| kick | 41 | 46 (16–101) | 352 (173–957) | 72 (54–148) | 207 ms / 79 Hz |
+| snare | 37 | 66 (34–101) | 289 (116–543) | 2556 (557–6006) | 333 ms / 1484 Hz |
+| clap | 16 | 70 (15–125) | 276 (154–410) | 2218 (1530–2812) | 208 ms / 1906 Hz |
+| closed hat | 22 | 50 (16–72) | 144 (62–291) | 8228 (5408–10867) | 122 ms / 7843 Hz |
+| open hat | 20 | 204 (41–485) | 642 (381–1329) | 7742 (5120–9971) | 618 ms / 7438 Hz |
+| cymbal | 24 | 364 (84–959) | 1128 (616–1753) | 7554 (3261–8651) | 1272 ms / 5598 Hz |
+| tom | 24 | 58 (35–150) | 337 (180–781) | 220 (86–848) | |
+| rim | 14 | 14 (5–54) | 62 (20–183) | 1154 (381–2228) | |
+| cowbell | 9 | 123 (31–214) | 1007 (193–1556) | 731 (211–2234) | |
+
+**Havainnot:**
+- **Kickit ovat pidempiä** kuin 80-luvun ROM-koneissa (-60 dB: 352 vs 207 ms), ja vaihtelu on suuri (173–957 ms).
+- **Virveleiden painopiste on kirkkaampi** (2,6 vs 1,5 kHz): kohinaosuus on suurempi kuin ROM-virveleissä.
+  DrumBruten virvelit ovat kirkkaimmat (mediaani 5,8 kHz), HR-16B:n tummimmat (1,3 kHz).
+- **Kickin sävelverho koneittain** (Hz, mitattu 2 / 10 / 30 / 80 / 150 ms kohdalla, mediaani):
+
+| Kone | 2 ms | 10 ms | 30 ms | 80 ms | 150 ms | Luonne |
+|---|---|---|---|---|---|---|
+| Jomox AirBase 99 | 210 | 184 | 84 | 50 | 41 | hidas, pitkä pyyhkäisy (909-tyyli) |
+| Roland TR-8 | 176 | 82 | 72 | 58 | 29 | nopea isku, sitten lähes tasainen |
+| DrumBrute | 140 | 80 | 75 | 69 | 55 | lyhyt isku, korkea runko |
+| HR-16B | 152 | 76 | 61 | 61 | 51 | ROM, tasainen runko |
+| Nord Drum | 91 | 185 | 168 | 76 | 63 | sävel nousee ensin (mallinnuksen klikki), sitten putoaa |
+
+- **Clapin purskeet:** DrumBrute on tasavälinen (noin 10,5 ms), TR-8 ja Jomox epätasaisempia (5–10 ms välit).
+  HR-16B:n kaksi ensimmäistä clappia ovat identtiset (sama ROM-näyte).
+- **Tomit:** Jomox matala ja pitkä (sävel 144 -> 52 Hz), TR-8 noin 220 -> 120 Hz, Nord tasainen noin 140 Hz.
+
+### Toteutettu (v0.14.0)
+
+1. **F8-ryhmä HARDWARE** (13 lähtöpistettä): JOMOX KICK ja KICK LONG, TR-8 KICK, DRUMBRUTE KICK, NORD KICK, JOMOX /
+   DRUMBRUTE / TR-8 SNARE, DRUMBRUTE CLAP, JOMOX CLAP, JOMOX / TR-8 / NORD TOM. Kickien tarkistus (RenderTest,
+   -60 dB ja sävel 120–180 ms): JOMOX 328 ms / 43 Hz (mitattu 322 / 41), TR-8 304 / 57 (296 / 58), DRUMBRUTE
+   558 / 55 (547 / 55), NORD 530 / 64 (516 / 63).
+2. **F2-tyyli MODERN HW**: tämän paketin 20.–80. persentiilit (Styles.h). Obscure-paketin profiili on 80S ROM.
+
+Ei vielä: samplerin sävelentunnistuksen tarkistus 41 kickillä ja 24 tomilla (`pitch_eval.py`).
