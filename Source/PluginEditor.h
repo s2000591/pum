@@ -172,7 +172,8 @@ public:
     std::function<void (int)> onKey;   // 1..12
     std::function<void (int)> onAltKey;   // oikea klikkaus
     std::array<bool, 13> lit {};
-    std::array<juce::String, 13> sub;   // lisäteksti nimen perään (F2: satunnaistuksen tyyli)
+    std::array<juce::String, 13> sub;
+    std::array<bool, 13> off {};   // piilotettu näppäin (kevyt versio)   // lisäteksti nimen perään (F2: satunnaistuksen tyyli)
 private:
     juce::Rectangle<int> key (int k) const;
 };

@@ -78,6 +78,13 @@ aika- ja taajuusjako yhtä aikaa, GR-mittari ketjuihin.
 
 Pumista tehdään myös **kevyempi, pelkkä sampleriversio** silloin, kun halutaan välttää liikaa monimutkaisuutta.
 
+**Toteutettu v0.13.0:ssa** (Pum Sampler, CMake-kohde `PumSampler`, `PUM_LITE=1`, ajossa `PumProcessor::lite`):
+vain SAMPLE-generaattori (GENERATOR: OFF / SAMPLE / FULL PUM), ei LOGIC-välilehteä eikä F12 MIX -näkymää, F8 =
+tyhjä SAMPLE-kerros, tyhjät padit alussa. Täyden Pumin synteesikerrokset soivat ja säilyvät koskemattomina (valittu
+vaihtoehto avoimeen kysymykseen). Mikserin asetukset säilyvät ja soivat, vaikka näkymä on piilossa. Samplet
+upotetaan kittiin. Testattu molempiin suuntiin (RenderTest). Avoin: tuleeko kevyeen versioon yksinkertaistettu
+mikseri (vain sendit ja EQ)?
+
 Vaatimukset:
 - **Kitit yhteensopivia:** kevyellä versiolla tallennetut kitit pitää saada auki täysversiolla. Tämä on pakollinen.
 - Sama tilamuoto (XML: `PAD`, `LAYER` ja kerroksen arvotaulukko, `SAMPLES`), samat indeksit ja samat oletukset, joten

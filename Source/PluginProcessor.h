@@ -20,7 +20,9 @@ constexpr int kStateVersion = 1;
 class PumProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
-    PumProcessor();
+    // KEVYT VERSIO: lite = Pum Sampler (vain SAMPLE-generaattori näkyvissä; sama tilamuoto, kitit yhteensopivia)
+    explicit PumProcessor (bool liteVersion = false);
+    const bool lite;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}

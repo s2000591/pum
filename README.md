@@ -154,6 +154,14 @@ mitatun 80-luvun koneen kaistasta (R-50E, HR-16B, P20, XE8, 505, RX11, RY8) tai 
 
 ![Selain](samples/selain.png)
 
+## Pum Sampler (kevyt versio)
+
+Erillinen plugin **Pum Sampler** samasta koodista: vain SAMPLE-generaattori, ei synteesigeneraattoreita, logiikkaa
+eikä mikserinäkymää. Padit alkavat tyhjinä SAMPLE-kerroksina, F8 tyhjentää kerroksen. **Kitit ovat yhteensopivia**:
+Pum Samplerin kitti avautuu täydessä Pumissa ja soi samoin, ja täyden Pumin kitti kulkee Pum Samplerin kautta
+muuttumattomana (sen synteesikerrokset soivat, mutta näkyvät nimellä FULL PUM eikä niitä muokata). Samplet
+upotetaan kittiin (F11 SETUP > EMBED SAMPLES), joten kitti on ehjä, vaikka tiedostot siirtyisivät.
+
 ## Mikseri (F12 MIX)
 
 ![Mikseri](samples/mikseri.png)
@@ -236,6 +244,12 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 - **EXPERIMENTAL**: [PHASER](samples/36_phaser.mp3) · [VOWEL](samples/37_vowel.mp3) · [METAL BELL](samples/38_metal_bell.mp3) · [RADIO](samples/39_radio.mp3) · [SERGE PING](samples/40_serge_ping.mp3) · [RUST](samples/41_rust.mp3)
 
 ## Muutokset
+
+- **3.12.2026, v0.13.0:** samplejen upotus ja kevyt versio.
+  - Samplet tallennetaan kitin sisään (FLAC 24-bit); latauksessa upotettu ääni ensin, sitten tiedosto.
+    F11 SETUP > EMBED SAMPLES (oletus päällä).
+  - **Pum Sampler** -plugin (`PUM_LITE`), sama tilamuoto. Windows-buildissa molemmat pluginit.
+  - RenderTest: upotus ilman tiedostoa, kevyen kitti täydessä, täyden kitti kevyen kautta.
 
 - **3.12.2026, v0.12.1:** käyttöliittymän skaalaus. Ikkunaa voi venyttää kulmasta (kuvasuhde säilyy, 50–200 %),
   ja F11 SETUP > UI SIZE vaihtaa kokoa (60–150 %). Koko muistetaan. Ensimmäisellä avauksella koko sovitetaan

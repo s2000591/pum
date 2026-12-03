@@ -342,6 +342,31 @@ int main (int argc, char** argv)
             check (part > 0.4 * full && part < 0.6 * full, String::formatted ("logiikka: PROB 50 %% soittaa noin puolet (%d / %d)", part, full));
         }
     }
+    { // KEVYT VERSIO: tyhjät SAMPLE-padit; kitit kulkevat molempiin suuntiin muuttumattomina
+        PumProcessor lite (true);
+        bool allSample = true;
+        for (auto& pd : lite.kit.pad) allSample &= (int) pd.layer[0].v[pum::iGen].load() == pum::gSample && (int) pd.layer[1].v[pum::iGen].load() == pum::gOff;
+        const File wavL = dir.getChildFile ("test_kick_in.wav");
+        lite.loadSample (2, 0, wavL);
+        lite.kit.pad[2].layer[0].v[pum::iSmTune].store (-3.0f); lite.kit.pad[2].p[pum::pSendRev].store (0.25f);
+        MemoryBlock lb; lite.getStateInformation (lb);
+        PumProcessor full; full.setStateInformation (lb.getData(), (int) lb.getSize());
+        const auto* fd = full.sampleBank.get ((int) full.kit.pad[2].layer[0].v[pum::iSmId].load());
+        auto a1 = render (lite, { { 0.05, pum::kFirstNote + 2, 127 } }, 0.6);
+        auto a2 = render (full, { { 0.05, pum::kFirstNote + 2, 127 } }, 0.6);
+        float maxd = 0; for (int i = 0; i < a1.getNumSamples(); ++i) maxd = jmax (maxd, std::abs (a1.getSample (0, i) - a2.getSample (0, i)));
+        check (allSample && fd != nullptr && full.kit.pad[2].layer[0].v[pum::iSmTune].load() == -3.0f && maxd < 1e-4f && a1.getMagnitude (0, 0, a1.getNumSamples()) > 0.05f,
+               String::formatted ("kevyt versio: kitti avautuu täydessä Pumissa ja soi samoin (ero %.1e)", maxd));
+        // täyden Pumin kitti kevyen kautta takaisin: synteesikerrokset säilyvät
+        PumProcessor full2; MemoryBlock fb; full2.getStateInformation (fb);
+        PumProcessor lite2 (true); lite2.setStateInformation (fb.getData(), (int) fb.getSize());
+        MemoryBlock fb2; lite2.getStateInformation (fb2);
+        PumProcessor full3; full3.setStateInformation (fb2.getData(), (int) fb2.getSize());
+        bool same = true;
+        for (int p = 0; p < pum::kPads; ++p) for (int l = 0; l < pum::kLayers; ++l) for (int i = 0; i < pum::kLayerFloats; ++i)
+            same &= full2.kit.pad[(size_t) p].layer[(size_t) l].v[(size_t) i].load() == full3.kit.pad[(size_t) p].layer[(size_t) l].v[(size_t) i].load();
+        check (same, "kevyt versio: täyden Pumin kitti kulkee kevyen kautta muuttumattomana");
+    }
     { // MIXER-MODUULI: padin ketju, sendit, väylät, master, WAV ja tila
         auto tailMs = [] (const AudioBuffer<float>& x) { int last = 0; for (int i = 0; i < x.getNumSamples(); ++i) if (std::abs (x.getSample (0, i)) > 1e-4f) last = i; return last * 1000.0 / SR; };
         auto finitePk = [] (const AudioBuffer<float>& x) { float pk = 0; for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < x.getNumSamples(); ++i) { const float v = x.getSample (ch, i); if (! std::isfinite (v)) return 99.0f; pk = jmax (pk, std::abs (v)); } return pk; };
@@ -508,6 +533,15 @@ int main (int argc, char** argv)
             render (proc, { { 0.01, 36 + 1, 127 } }, 0.3);
             if (pe) { pe->testSelect (1, 0); pe->testMode (6); }
             shot ("editor_mix.png");
+        }
+        {   // KEVYT VERSIO: näkymä
+            PumProcessor lp (true);
+            lp.loadSample (0, 0, dir.getChildFile ("test_kick_in.wav"));
+            std::unique_ptr<AudioProcessorEditor> le (lp.createEditor());
+            if (auto* lpe = dynamic_cast<PumEditor*> (le.get())) { lpe->testSelect (0, 0); lpe->pollNow(); }
+            auto img = le->createComponentSnapshot (le->getLocalBounds(), true, 1.0f);
+            File f = dir.getChildFile ("editor_lite.png"); f.deleteFile();
+            if (auto os = f.createOutputStream()) PNGImageFormat().writeImageToStream (img, *os);
         }
         // käyttöliittymän skaalaus (esim. 1080p-näyttö): 75 %
         ed->setSize (930, 605);

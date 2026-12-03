@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Pum VERSION 0.12.1)
+project(Pum VERSION 0.13.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -53,6 +53,33 @@ target_compile_definitions(Pum PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0)
 target_link_libraries(Pum
+    PRIVATE PumFonts juce::juce_audio_utils
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# KEVYT VERSIO: Pum Sampler, sama koodi ja tilamuoto (kitit avautuvat täydessä Pumissa), vain SAMPLE-generaattori
+juce_add_plugin(PumSampler
+    COMPANY_NAME "s2000591"
+    PRODUCT_NAME "Pum Sampler"
+    IS_SYNTH TRUE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS TRUE
+    COPY_PLUGIN_AFTER_BUILD FALSE
+    PLUGIN_MANUFACTURER_CODE S2k5
+    PLUGIN_CODE PumS
+    VST3_CATEGORIES Instrument Sampler Drum
+    FORMATS VST3 Standalone)
+target_sources(PumSampler PRIVATE ${PUM_SOURCES})
+target_include_directories(PumSampler PRIVATE ${KIRJASTO})
+target_compile_definitions(PumSampler PUBLIC
+    PUM_LITE=1
+    PUM_VERSION="${PROJECT_VERSION}"
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_DISPLAY_SPLASH_SCREEN=0)
+target_link_libraries(PumSampler
     PRIVATE PumFonts juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 

@@ -961,6 +961,7 @@ void FKeyBar::paint (juce::Graphics& g)
     const auto& c = pal();
     for (int k = 1; k <= 12; ++k)
     {
+        if (off[(size_t) k]) continue;
         auto r = key (k);
         const bool hot = r.contains (getMouseXYRelative()) && isMouseOver();
         auto kr = r.removeFromLeft (32).reduced (0, 3);
@@ -1069,7 +1070,8 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     logicView = std::make_unique<ui::LogicView> (proc);
     logicView->status = ctx.status;
     seqTabs = std::make_unique<ui::PageTabs>();
-    seqTabs->onPage = [this] (int pg) { showMode (pg == 1 ? 4 : 1); };
+    seqTabs->onPage = [this] (int pg) { showMode (pg == 1 && ! proc.lite ? 4 : 1); };
+    if (proc.lite) fbar.off[12] = true;   // KEVYT VERSIO: ei mikseri- eikä logiikkanäkymää
     addChildComponent (*logicView); addChildComponent (*seqTabs);
     setup.scaleNext = [this]
     {
@@ -1140,7 +1142,12 @@ PumEditor::~PumEditor()
     setLookAndFeel (nullptr);
 }
 
-int PumEditor::viewGen() { const int g = (int) ctx.get (iGen); return isSynthGen (g) ? g : gClap; }
+int PumEditor::viewGen()
+{
+    const int g = (int) ctx.get (iGen);
+    if (proc.lite) return g == gSample || g == gOff ? gSample : -1;   // KEVYT VERSIO: täyden Pumin kerrosta ei muokata
+    return isSynthGen (g) ? g : gClap;
+}
 
 void PumEditor::setLayerValue (int idx, float v)
 {
@@ -1321,8 +1328,18 @@ void PumEditor::buildRows()
             {
                 if (sec != d.section || ! descForGen (d.idx, gview)) continue;
                 const int idx = d.idx;
-                auto r = std::make_unique<ui::BarRow> (ctx, d, [this, idx] { return ctx.get (idx); },
-                                                       [this, idx] (float v) { setLayerValue (idx, v); }, idx);
+                std::unique_ptr<ui::BarRow> r;
+                if (proc.lite && idx == iGen)
+                {
+                    // KEVYT VERSIO: OFF / SAMPLE (täyden Pumin kerros näkyy nimellä FULL PUM, ei muokattavissa)
+                    static const char* ln[] = { "OFF", "SAMPLE", "FULL PUM" };
+                    static const Desc ld { iGen, "LAYER", "GENERATOR", 0, 2, 1, 0, uChoice, 0, 1, ln, 3, "Kerroksen äänilähde: OFF tai SAMPLE. FULL PUM = täyden Pumin synteesikerros: soi, mutta muokataan täydessä Pumissa." };
+                    r = std::make_unique<ui::BarRow> (ctx, ld, [this] { const int g = (int) ctx.get (iGen); return g == gOff ? 0.0f : g == gSample ? 1.0f : 2.0f; },
+                                                      [this] (float v) { const int c = juce::roundToInt (v); if (c <= 1) setLayerValue (iGen, c == 0 ? (float) gOff : (float) gSample); }, iGen);
+                }
+                else
+                    r = std::make_unique<ui::BarRow> (ctx, d, [this, idx] { return ctx.get (idx); },
+                                                      [this, idx] (float v) { setLayerValue (idx, v); }, idx);
                 r->setBounds (x, y, colW, rowH - 1);
                 addChildComponent (*r);
                 rows.push_back (std::move (r));
@@ -1439,6 +1456,7 @@ void PumEditor::paint (juce::Graphics& g)
     g.setColour (c.bright);
     g.setFont (ui::title (34.0f));
     g.drawText ("PUM", 12, 4, 80, 36, juce::Justification::left);
+    if (proc.lite) { g.setColour (c.mid); g.setFont (ui::mono (13.0f, true)); g.drawText ("SAMPLER", 12, 30, 80, 14, juce::Justification::left); }   // KEVYT VERSIO
     g.setFont (ui::mono (12.0f));
     g.setColour (c.dim);
     g.drawText ("v" PUM_VERSION, 72, 18, 60, 16, juce::Justification::left);
@@ -1467,7 +1485,14 @@ void PumEditor::paint (juce::Graphics& g)
         g.drawText ("GR -" + juce::String (proc.compGrDb.load(), 1) + " dB", 12, 576, 236, 18, juce::Justification::right);
     }
     g.setColour (c.dim); g.setFont (ui::mono (12.0f));
-    g.drawText (juce::String::fromUTF8 ("F8 = starting points"), 12, 427, 240, 18, juce::Justification::left);
+    g.drawText (proc.lite ? juce::String ("F8 = init layer") : juce::String::fromUTF8 ("F8 = starting points"), 12, 427, 240, 18, juce::Justification::left);
+    if (mode == 0 && viewGen() < 0)   // KEVYT VERSIO: täyden Pumin kerros
+    {
+        g.setColour (c.mid); g.setFont (ui::mono (14.0f));
+        g.drawFittedText (juce::String ("LAYER ") + juce::String (ctx.layer + 1) + ": " + genNames()[juce::jlimit (0, gCount - 1, (int) ctx.get (iGen))]
+                          + " (FULL PUM LAYER)\nIt plays as in the full Pum but is edited there. Choose OFF or SAMPLE to replace it.",
+                          paramArea.reduced (8), juce::Justification::topLeft, 3);
+    }
     if (mode == 0)
         for (size_t si = 0; si < sections.size(); ++si)
         {
@@ -1513,7 +1538,7 @@ void PumEditor::showMode (int m)
     logicView->setVisible (m == 4);
     browser->setVisible (m == 5);   // SAMPLER-MODUULI
     if (m == 5) browser->open();
-    seqTabs->setVisible (m == 1 || m == 4);
+    seqTabs->setVisible ((m == 1 || m == 4) && ! proc.lite);
     seqTabs->page = m == 4 ? 1 : 0; seqTabs->repaint();
     help.setVisible (m == 2);
     setup.setVisible (m == 3);
@@ -1595,6 +1620,13 @@ void PumEditor::randomize()
 
 void PumEditor::applyStart()
 {
+    if (proc.lite)
+    {
+        // KEVYT VERSIO: INIT = tyhjä SAMPLE-kerros
+        writeLayer (proc.kit.pad[(size_t) ctx.pad].layer[(size_t) ctx.layer], defaultLayer (gSample));
+        ctx.dataChanged(); refreshAll(); ctx.status ("LAYER INIT (SAMPLE)");
+        return;
+    }
     // lähtöpisteet genreittäin alavalikkoihin
     juce::PopupMenu m;
     const auto& s = starts();
@@ -1671,7 +1703,7 @@ void PumEditor::fkey (int k)
             break;
         }
         case 11: showMode (mode == 3 ? 0 : 3); break;
-        case 12: showMode (mode == 6 ? 0 : 6); break;   // MIXER-MODUULI
+        case 12: if (! proc.lite) showMode (mode == 6 ? 0 : 6); break;   // MIXER-MODUULI (ei kevyessä versiossa)
         default: break;
     }
 }

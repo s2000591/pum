@@ -17,19 +17,30 @@ static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
     return { v.begin(), v.end() };
 }
 
-PumProcessor::PumProcessor()
+PumProcessor::PumProcessor (bool liteVersion)
     : AudioProcessor ([] {
           // MIXER-MODUULI: pääväylä + 7 multi-outia (oletuksena pois; isäntä ottaa käyttöön)
           auto b = BusesProperties().withOutput ("Main", juce::AudioChannelSet::stereo(), true);
           for (int i = 0; i < pum::kAuxOuts; ++i) b = b.withOutput ("Out " + juce::String (i + 2), juce::AudioChannelSet::stereo(), false);
           return b; }()),
-      apvts (*this, nullptr, "PARAMS", makeLayout())
+      apvts (*this, nullptr, "PARAMS", makeLayout()),
+      lite (liteVersion)
 {
     initKit (kit);
+    if (lite)
+    {
+        // kevyt versio: tyhjät SAMPLE-padit (ei synteesin lähtöpisteitä eikä kuviota)
+        for (auto& pd : kit.pad)
+        {
+            writeLayer (pd.layer[0], defaultLayer (gSample));
+            for (int l = 1; l < kLayers; ++l) writeLayer (pd.layer[(size_t) l], emptyLayer());
+        }
+        for (auto& row : kit.seq) for (auto& st : row) st.store (0);
+    }
     for (int p = 0; p < kPads; ++p)
     {
         const auto& s = starts();
-        padNames.add (juce::String (s[(size_t) kitStart (p)].name));
+        padNames.add (lite ? juce::String ("PAD ") + juce::String (p + 1).paddedLeft ('0', 2) : juce::String (s[(size_t) kitStart (p)].name));
         lastSeed[(size_t) p].store (1000u + (uint32_t) p);
         lastVel[(size_t) p].store (1.0f);
     }
@@ -537,7 +548,10 @@ int PumProcessor::renderPreview (int pad, std::vector<float>& L, std::vector<flo
 }
 
 #ifndef PUM_NO_PLUGIN_ENTRY
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new PumProcessor(); }
+#ifndef PUM_LITE
+ #define PUM_LITE 0
+#endif
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new PumProcessor (PUM_LITE != 0); }
 #endif
 
 // ---------------------------------------------------------------------------

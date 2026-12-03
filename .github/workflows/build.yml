@@ -28,6 +28,8 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item -Recurse "build/Pum_artefacts/Release/VST3/Pum.vst3" dist/
           Copy-Item "build/Pum_artefacts/Release/Standalone/Pum.exe" dist/
+          Copy-Item -Recurse "build/PumSampler_artefacts/Release/VST3/Pum Sampler.vst3" dist/
+          Copy-Item "build/PumSampler_artefacts/Release/Standalone/Pum Sampler.exe" dist/
 
       - uses: actions/upload-artifact@v4
         with:
