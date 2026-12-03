@@ -118,6 +118,95 @@ int main (int argc, char** argv)
         }
         check (onsets >= 2, "sekvensseri: iskuja " + String (onsets));
     }
+    { // sekvensseri: haamu, rulla, 32 askelta, groove, VARY ja tila
+        auto setup = [] (PumProcessor& pr)
+        {
+            for (auto& row : pr.kit.seq) for (auto& c : row) c.store (0);
+            pr.kit.bpm.store (120.0f);
+            if (auto* v = pr.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+            pr.kit.pad[12].layer[0].v[pum::iHatDecay].store (8.0f);   // 909 CLOSED hyvin lyhyeksi: iskut erottuvat
+            pr.seqPlaying.store (true);
+        };
+        auto onsetsMs = [] (const AudioBuffer<float>& x)
+        {
+            std::vector<double> t; float prev = 0;
+            for (int n = 0; n < x.getNumSamples(); n += 32)
+            {
+                float m = 0; for (int i = n; i < jmin (n + 32, x.getNumSamples()); ++i) m = jmax (m, std::abs (x.getSample (0, i)));
+                if (m > 0.004f && prev < 0.002f) t.push_back (n * 1000.0 / SR);
+                prev = m;
+            }
+            return t;
+        };
+        auto peakIn = [] (const AudioBuffer<float>& x, double a, double b)
+        { float m = 0; for (int i = (int) (a * SR); i < jmin (x.getNumSamples(), (int) (b * SR)); ++i) m = jmax (m, std::abs (x.getSample (0, i))); return m; };
+        namespace S = pum::steps;
+        {
+            PumProcessor pr; setup (pr);
+            pr.kit.seq[12][0].store (S::make (S::lvOn)); pr.kit.seq[12][8].store (S::make (S::lvGhost));
+            auto x = render (pr, {}, 1.2);
+            const float h = peakIn (x, 0.0, 0.1), g = peakIn (x, 1.0, 1.1);
+            check (g > 0.0f && g < 0.4f * h, String::formatted ("sekvensseri: haamu hiljaisempi (%.1f dB)", 20 * std::log10 (g / h)));
+        }
+        {
+            PumProcessor pr; setup (pr);
+            pr.kit.seq[12][0].store (S::make (S::lvOn, 4)); pr.kit.seq[12][2].store (S::make (S::lvOn, 3, true));
+            auto x = render (pr, {}, 0.45);
+            const auto t = onsetsMs (x);
+            String ts; for (auto v : t) ts << String (v, 0) << " ";
+            check (t.size() == 7, "sekvensseri: rullat x4 ja x3 = 7 iskua (" + ts.trim() + ")");
+        }
+        {
+            PumProcessor pr; setup (pr);
+            pr.kit.seq[12][4].store (S::make (S::lvOn)); pr.kit.seq[12][20].store (S::make (S::lvOn));
+            pr.kit.seqLen.store (16);
+            const auto t16 = onsetsMs (render (pr, {}, 3.9));
+            PumProcessor pr2; setup (pr2);
+            pr2.kit.seq[12][4].store (S::make (S::lvOn)); pr2.kit.seq[12][20].store (S::make (S::lvOn)); pr2.kit.seqLen.store (32);
+            const auto t32 = onsetsMs (render (pr2, {}, 3.9));
+            // 16: askel 4 joka tahti (500, 2500 ms); 32: askeleet 4 ja 20 (500, 2500 ms) ja seuraava kierros 4500 > 3,9 s
+            const bool ok16 = t16.size() == 2 && std::abs (t16[0] - 500) < 5 && std::abs (t16[1] - 2500) < 5;
+            const bool ok32 = t32.size() == 2 && std::abs (t32[0] - 500) < 5 && std::abs (t32[1] - 2500) < 5;
+            pr2.kit.seq[12][20].store (0);
+            const auto t32b = onsetsMs (render (pr2, {}, 3.9));
+            check (ok16 && ok32 && t32b.size() == 1, String::formatted ("sekvensseri: 32 askelta (16: %d iskua, 32: %d, ilman askelta 20: %d)", (int) t16.size(), (int) t32.size(), (int) t32b.size()));
+        }
+        {
+            PumProcessor pr; setup (pr);
+            pr.kit.seq[12][5].store (S::make (S::lvOn));
+            const auto a0 = onsetsMs (render (pr, {}, 0.8));
+            pr.kit.groove.store (1.0f);
+            const auto a1 = onsetsMs (render (pr, {}, 0.8));
+            const double d = a1.empty() || a0.empty() ? 0 : a1[0] - a0[0];
+            check (std::abs (d - 0.211 * 125.0) < 3.0, String::formatted ("sekvensseri: GROOVE siirtää 16-osaa 6 (%.1f ms, odotus %.1f)", d, 0.211 * 125.0));
+        }
+        {   // VARY: puhdas funktio (tahti, padi, askel) -> sama tulos joka kerta; määrä 0 = ei muutosta
+            int changed = 0, same = 1, zeroOk = 1;
+            for (long bar = 0; bar < 16; ++bar)
+                for (int st = 0; st < 16; ++st)
+                {
+                    const uint8_t v = (st % 2 == 0) ? S::make (S::lvGhost) : (st == 4 || st == 12 ? S::make (S::lvAccent) : 0);
+                    const uint8_t a1 = S::vary (v, S::roSnare, 3, st, bar, 16, 1.0, 0x51u), a2 = S::vary (v, S::roSnare, 3, st, bar, 16, 1.0, 0x51u);
+                    changed += a1 != v; same &= a1 == a2; zeroOk &= S::vary (v, S::roSnare, 3, st, bar, 16, 0.0, 0x51u) == v;
+                    if (S::level (v) == S::lvAccent) same &= a1 == v;   // aksentit (2 ja 4) pysyvät
+                }
+            check (changed > 20 && same && zeroOk, String::formatted ("sekvensseri: VARY muuttaa %d / 256 askelta toistettavasti, aksentit pysyvät", changed));
+        }
+        {
+            PumProcessor a; a.kit.seq[3][30].store (S::make (S::lvGhost, 3, true)); a.kit.seqLen.store (32); a.kit.groove.store (0.5f); a.kit.vary.store (0.25f);
+            MemoryBlock mb; a.getStateInformation (mb);
+            PumProcessor b; b.setStateInformation (mb.getData(), (int) mb.getSize());
+            const uint8_t v = b.kit.seq[3][30].load();
+            check (S::level (v) == S::lvGhost && S::hits (v) == 3 && S::crescendo (v) && b.kit.seqLen.load() == 32 && std::abs (b.kit.groove.load() - 0.5f) < 1e-4f && std::abs (b.kit.vary.load() - 0.25f) < 1e-4f,
+                   "sekvensseri: tila (haamu, rulla, crescendo, 32 askelta, groove, vary)");
+        }
+        for (int st = 0; st < S::bsCount; ++st)
+        {
+            const auto pt = S::generate (st, 0.6, 7);
+            int k = 0, sn = 0; for (int i = 0; i < 32; ++i) { k += pt.kick[(size_t) i] != 0; sn += S::level (pt.snare[(size_t) i]) == S::lvAccent; }
+            check (k >= 4 && sn >= 2 && S::level (pt.kick[0]) != 0, String::formatted ("break-generaattori %s: kick %d, virvelin aksentit %d", S::breakStyleName (st), k, sn));
+        }
+    }
     { // symbaalit: padit 13-16 = 909 CLOSED, OPEN, CRASH, RIDE (ROMit valmiina viestisäikeeltä)
         PumProcessor proc;
         if (auto* v = proc.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
@@ -592,6 +681,16 @@ int main (int argc, char** argv)
         shot ("editor_kick.png");
         if (pe) { pe->testSelect (7, 0); pe->testMode (1); }
         shot ("editor_seq.png");
+        {   // 32 askelta, haamut ja rullat
+            namespace S = pum::steps;
+            const auto pt = S::generate (S::bsJungle, 0.6, 3);
+            for (int s = 0; s < 32; ++s) { proc.kit.seq[8][(size_t) s].store (pt.kick[(size_t) s]); proc.kit.seq[0][(size_t) s].store (pt.snare[(size_t) s]);
+                                           proc.kit.seq[1][(size_t) s].store (pt.ghost[(size_t) s]); proc.kit.seq[12][(size_t) s].store (pt.hat[(size_t) s]); }
+            proc.kit.seqLen.store (32);
+            if (pe) pe->testMode (1);
+            shot ("editor_seq32.png");
+            proc.kit.seqLen.store (16);
+        }
         // SAMPLER-MODUULI: sample padin 1 toiseen kerrokseen ja näkymä
         {
             const File wav = dir.getChildFile ("test_kick_in.wav");

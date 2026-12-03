@@ -20,7 +20,7 @@
 
 namespace pum
 {
-constexpr int kPads = 16, kLayers = 4, kLayerFloats = 512, kPadFloats = 32, kSteps = 16;
+constexpr int kPads = 16, kLayers = 4, kLayerFloats = 512, kPadFloats = 32, kSteps = 32;   // sekvensseri: enintään 32 askelta (2 tahtia), pituus Kit::seqLen
 constexpr int kMaxClappers = 8, kMaxBursts = 8, kEnvPoints = kdrum::kBpMax, kNumEnvs = 3;
 constexpr int kFirstNote = 36; // C1 = pad 1
 
@@ -485,9 +485,11 @@ struct Kit
     Kit();   // MIXER-MODUULI: padien efektien ja mikserin oletukset (Mixer.h)
     std::array<PadData, kPads> pad;
     std::array<std::atomic<float>, 32> mix {};   // MIXER-MODUULI: väylät ja master (Mixer.h, kMixFloats)
-    // sekvensseri: 0 = tyhjä, 1 = isku, 2 = aksentti
+    // sekvensseri: askeleen arvo, ks. Steps.h (voimakkuus 0 tyhjä / 1 isku / 2 aksentti / 3 haamu, rulla, crescendo)
     std::array<std::array<std::atomic<uint8_t>, kSteps>, kPads> seq {};
     std::atomic<float> bpm { 120.0f }, swing { 0.0f };
+    std::atomic<int> seqLen { 16 };                     // 16 tai 32 askelta
+    std::atomic<float> groove { 0.0f }, vary { 0.0f };  // BREAK-groove (0..1) ja soiton muunnelma (0..1)
 };
 
 // tavallinen kopio kerroksesta (tilannekuva, presetit, renderöinti)

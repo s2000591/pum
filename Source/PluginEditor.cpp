@@ -833,34 +833,52 @@ void EnvEditor::mouseDoubleClick (const juce::MouseEvent& e)
 }
 
 // ---------------------------------------------------------------------------
-// Sekvensseri: klikkaus = isku päälle/pois, oikea klikkaus tai shift = aksentti
+// Sekvensseri: klikkaus = isku päälle/pois, Shift = aksentti, Alt = haamu, oikea klikkaus = valikko (voimakkuus, rullat)
+static int seqLenOf (const Ctx& ctx) { return ctx.proc.kit.seqLen.load() > 16 ? 32 : 16; }
 void SeqView::paint (juce::Graphics& g)
 {
     const auto& c = pal();
     const auto gr = grid();
-    const float cw = gr.getWidth() / (float) kSteps, ch = gr.getHeight() / (float) kPads;
-    g.setFont (mono (13.0f));
-    for (int s = 0; s < kSteps; ++s)
+    const int len = seqLenOf (ctx);
+    const float cw = gr.getWidth() / (float) len, ch = gr.getHeight() / (float) kPads;
+    g.setFont (mono (len > 16 ? 11.0f : 13.0f));
+    for (int s = 0; s < len; ++s)
     {
         const float x = gr.getX() + s * cw;
         if (s == step) { g.setColour (c.dim.withAlpha (0.5f)); g.fillRect (juce::Rectangle<float> (x, (float) gr.getY(), cw, (float) gr.getHeight())); }
+        if (s == 16) { g.setColour (c.mid.withAlpha (0.6f)); g.fillRect (juce::Rectangle<float> (x - 1.0f, (float) gr.getY() - 16, 1.5f, (float) gr.getHeight() + 16)); }
         g.setColour (s % 4 == 0 ? c.mid : c.dim);
-        g.drawText (juce::String (s + 1), juce::Rectangle<float> (x, (float) gr.getY() - 16, cw, 14), juce::Justification::centred);
+        g.drawText (juce::String (s % 16 + 1), juce::Rectangle<float> (x, (float) gr.getY() - 16, cw, 14), juce::Justification::centred);
     }
     for (int p = 0; p < kPads; ++p)
     {
         const float y = gr.getY() + p * ch;
         g.setColour (p == ctx.pad ? c.bright : c.mid);
+        g.setFont (mono (13.0f));
         g.drawText (juce::String (p + 1).paddedLeft ('0', 2) + " " + categoryShort ((int) ctx.proc.kit.pad[(size_t) p].p[pCategory].load()) + " "
                         + ctx.proc.padNames[p].substring (0, 8),
                     juce::Rectangle<float> (4, y, (float) gr.getX() - 8, ch), juce::Justification::centredLeft);
-        for (int s = 0; s < kSteps; ++s)
+        for (int s = 0; s < len; ++s)
         {
             const auto r = juce::Rectangle<float> (gr.getX() + s * cw, y, cw, ch).reduced (2.0f);
-            const int v = ctx.proc.kit.seq[(size_t) p][(size_t) s].load();
-            if (v == 2) { g.setColour (c.bright); g.fillRect (r); }
-            else if (v == 1) { g.setColour (c.mid); g.fillRect (r.reduced (r.getWidth() * 0.15f, r.getHeight() * 0.15f)); }
-            else { g.setColour (s % 4 == 0 ? c.dim : c.dim.withAlpha (0.55f)); g.fillRect (r.withSizeKeepingCentre (3, 3)); }
+            const uint8_t v = ctx.proc.kit.seq[(size_t) p][(size_t) s].load();
+            const int lv = steps::level (v), n = steps::hits (v);
+            if (lv == 0) { g.setColour (s % 4 == 0 ? c.dim : c.dim.withAlpha (0.55f)); g.fillRect (r.withSizeKeepingCentre (3, 3)); continue; }
+            const auto col = lv == steps::lvAccent ? c.bright : lv == steps::lvGhost ? c.dim : c.mid;
+            const auto body = lv == steps::lvAccent ? r : lv == steps::lvGhost ? r.reduced (r.getWidth() * 0.3f, r.getHeight() * 0.3f)
+                                                                              : r.reduced (r.getWidth() * 0.15f, r.getHeight() * 0.15f);
+            g.setColour (col);
+            if (n == 1) g.fillRect (body);
+            else
+            {
+                // rulla: n pystypalkkia, voimistuva = kasvava korkeus
+                const float bw = body.getWidth() / (float) (2 * n - 1);
+                for (int i = 0; i < n; ++i)
+                {
+                    const float hgt = steps::crescendo (v) ? body.getHeight() * (0.35f + 0.65f * (float) (i + 1) / (float) n) : body.getHeight();
+                    g.fillRect (juce::Rectangle<float> (body.getX() + 2 * i * bw, body.getBottom() - hgt, bw, hgt));
+                }
+            }
         }
     }
 }
@@ -868,13 +886,40 @@ void SeqView::mouseDown (const juce::MouseEvent& e)
 {
     const auto gr = grid();
     if (! gr.contains (e.getPosition())) return;
-    const int s = (int) ((e.x - gr.getX()) / (gr.getWidth() / (float) kSteps));
+    const int len = seqLenOf (ctx);
+    const int s = (int) ((e.x - gr.getX()) / (gr.getWidth() / (float) len));
     const int p = (int) ((e.y - gr.getY()) / (gr.getHeight() / (float) kPads));
-    if (! juce::isPositiveAndBelow (s, kSteps) || ! juce::isPositiveAndBelow (p, kPads)) return;
+    if (! juce::isPositiveAndBelow (s, len) || ! juce::isPositiveAndBelow (p, kPads)) return;
     auto& cell = ctx.proc.kit.seq[(size_t) p][(size_t) s];
-    const int v = cell.load();
-    if (e.mods.isPopupMenu() || e.mods.isShiftDown()) cell.store ((uint8_t) (v == 2 ? 1 : 2));
-    else cell.store ((uint8_t) (v == 0 ? 1 : 0));
+    const uint8_t v = cell.load();
+    const int lv = steps::level (v);
+    if (e.mods.isPopupMenu())
+    {
+        juce::PopupMenu m;
+        m.addSectionHeader ("STEP " + juce::String (s + 1));
+        m.addItem (1, "OFF", true, lv == 0);
+        m.addItem (2, "HIT", true, lv == steps::lvOn);
+        m.addItem (3, "ACCENT", true, lv == steps::lvAccent);
+        m.addItem (4, "GHOST (-14 dB)", true, lv == steps::lvGhost);
+        m.addSeparator();
+        for (int n = 1; n <= 4; ++n) m.addItem (10 + n, n == 1 ? juce::String ("SINGLE HIT") : "ROLL x" + juce::String (n), lv != 0, steps::hits (v) == n);
+        m.addItem (20, "ROLL CRESCENDO", lv != 0 && steps::hits (v) > 1, steps::crescendo (v));
+        juce::Component::SafePointer<SeqView> sp (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [sp, p, s] (int r)
+        {
+            if (sp == nullptr || r == 0) return;
+            auto& c2 = sp->ctx.proc.kit.seq[(size_t) p][(size_t) s];
+            const uint8_t w = c2.load();
+            if (r >= 1 && r <= 4) c2.store (r == 1 ? (uint8_t) 0 : steps::make (r == 2 ? steps::lvOn : r == 3 ? steps::lvAccent : steps::lvGhost, steps::hits (w), steps::crescendo (w)));
+            else if (r > 10 && r <= 14) c2.store (steps::make (steps::level (w), r - 10, steps::crescendo (w) && r > 11));
+            else if (r == 20) c2.store (steps::make (steps::level (w), steps::hits (w), ! steps::crescendo (w)));
+            sp->repaint();
+        });
+        return;
+    }
+    if (e.mods.isShiftDown()) cell.store (steps::make (lv == steps::lvAccent ? steps::lvOn : steps::lvAccent, steps::hits (v), steps::crescendo (v)));
+    else if (e.mods.isAltDown()) cell.store (lv == steps::lvGhost ? (uint8_t) 0 : steps::make (steps::lvGhost));
+    else cell.store (lv == 0 ? steps::make (steps::lvOn) : (uint8_t) 0);
     repaint();
 }
 
@@ -1414,9 +1459,23 @@ void PumEditor::buildRows()
     static const Desc swDesc { 0, "SEQ", "SWING", 0, 0.75f, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Joka toinen kuudestoistaosa myöhemmin." };
     auto b = std::make_unique<ui::BarRow> (ctx, bpmDesc, [this] { return proc.kit.bpm.load(); }, [this] (float v) { proc.kit.bpm.store (v); });
     auto s = std::make_unique<ui::BarRow> (ctx, swDesc, [this] { return proc.kit.swing.load(); }, [this] (float v) { proc.kit.swing.store (v); });
-    b->setBounds (264 + 150, 314, 220, 18); s->setBounds (264 + 380, 314, 220, 18);
-    addChildComponent (*b); addChildComponent (*s);
-    seqRows.push_back (std::move (b)); seqRows.push_back (std::move (s));
+    static const char* lenNames[] = { "16", "32" };
+    static const Desc lenDesc { 0, "SEQ", "STEPS", 0, 1, 0, 0, uChoice, 0, 1, lenNames, 2, "Kuvion pituus: 16 tai 32 askelta (2 tahtia). Askeleet 17-32 säilyvät, vaikka pituus olisi 16." };
+    static const Desc grDesc { 0, "SEQ", "GROOVE", 0, 1, 0, 0, uPct, 0, 1, nullptr, 0, "BREAK-groove: mikroajoitus mitatuista nopeutetuista funk-breakeistä (noin 9 ms, osa 16-osista myöhässä). 100 % = mitattu." };
+    static const Desc vaDesc { 0, "SEQ", "VARY", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Soiton muunnelma tahti kerrallaan: haamut tulevat ja menevät, virveli tuplaa, joka 4. tahdin lopussa fill-rulla. Kuvio ei muutu (vaikuttaa vain soittoon). Rooli padin kategoriasta." };
+    auto ln = std::make_unique<ui::BarRow> (ctx, lenDesc, [this] { return proc.kit.seqLen.load() > 16 ? 1.0f : 0.0f; }, [this] (float v) { proc.kit.seqLen.store (v > 0.5f ? 32 : 16); seq.repaint(); });
+    auto gv = std::make_unique<ui::BarRow> (ctx, grDesc, [this] { return proc.kit.groove.load(); }, [this] (float v) { proc.kit.groove.store (v); });
+    auto va = std::make_unique<ui::BarRow> (ctx, vaDesc, [this] { return proc.kit.vary.load(); }, [this] (float v) { proc.kit.vary.store (v); });
+    b->setBounds (264 + 150, 314, 180, 18); s->setBounds (264 + 336, 314, 180, 18); ln->setBounds (264 + 522, 314, 80, 18);
+    // toinen rivi ruudukon numeroiden yläpuolella (sekvensserin ylälaidan tyhjä kaista)
+    gv->setBounds (264 + 150, 335, 180, 16); va->setBounds (264 + 336, 335, 180, 16);
+    for (auto* r : { b.get(), s.get(), ln.get(), gv.get(), va.get() }) addChildComponent (*r);
+    seqRows.push_back (std::move (b)); seqRows.push_back (std::move (s)); seqRows.push_back (std::move (ln));
+    seqRows.push_back (std::move (gv)); seqRows.push_back (std::move (va));
+    breakBtn.setBounds (264 + 522, 334, 80, 18);
+    breakBtn.setTooltip (juce::String::fromUTF8 ("Break-generaattori: kuvio tyylin mukaan padeille kategorian perusteella (kick, virveli/taputus, hatti, symbaali), DNB-äänet padeille 1-6, kumoa."));
+    breakBtn.onClick = [this] { breakMenu(); };
+    addChildComponent (breakBtn);
 }
 
 void PumEditor::setScale (double s)
@@ -1536,6 +1595,8 @@ void PumEditor::showMode (int m)
     mode = m;
     for (size_t i = 0; i < rows.size(); ++i) rows[i]->setVisible (m == 0 && rowGen[i] == viewGen());
     for (auto& r : seqRows) r->setVisible (m == 1 || m == 4);
+    breakBtn.setVisible (m == 1 && ! proc.lite);
+    if (m == 1 || m == 4) { for (auto& r : seqRows) r->toFront (false); breakBtn.toFront (false); }
     seq.setVisible (m == 1);
     // LOGIC-MODUULI
     if (m == 1 || m == 4) seqPage = m;
@@ -1660,6 +1721,110 @@ void PumEditor::applyStart()
         e.refreshAll();
         e.ctx.status (juce::String ("LOADED ") + st.name);
         e.proc.hitFromUi (e.ctx.pad, 1.0f);
+    });
+}
+
+// ---------------------------------------------------------------------------
+// BREAK (sekvensseri): generaattori, DNB-äänet ja yhden tason kumoa (ei tuhoja huomaamatta)
+void PumEditor::saveSeqUndo (bool withSounds)
+{
+    seqUndo.valid = true; seqUndo.sounds = withSounds;
+    for (int p = 0; p < kPads; ++p) for (int s = 0; s < kSteps; ++s) seqUndo.seq[(size_t) p][(size_t) s] = proc.kit.seq[(size_t) p][(size_t) s].load();
+    seqUndo.len = proc.kit.seqLen.load();
+    if (withSounds)
+    {
+        seqUndo.names.clear();
+        for (int p = 0; p < 6; ++p)
+        {
+            for (int l = 0; l < kLayers; ++l) readLayer (proc.kit.pad[(size_t) p].layer[(size_t) l], seqUndo.layers[(size_t) p][(size_t) l]);
+            seqUndo.cat[(size_t) p] = proc.kit.pad[(size_t) p].p[pCategory].load(); seqUndo.choke[(size_t) p] = proc.kit.pad[(size_t) p].p[pChoke].load();
+            seqUndo.names.add (proc.padNames[p]);
+        }
+    }
+}
+void PumEditor::loadDnbSounds()
+{
+    saveSeqUndo (true); seqUndo.what = "DNB SOUNDS";
+    static const char* n[] = { "DNB KICK", "DNB SNARE", "GHOST SNARE", "DNB HAT", "JUNGLE RIDE", "SUB KICK" };
+    const auto& s = starts();
+    for (int p = 0; p < 6; ++p)
+        for (int i = 0; i < (int) s.size(); ++i)
+            if (juce::String (s[(size_t) i].name) == n[p])
+            {
+                const auto L = makeStart (i);
+                for (int l = 0; l < kLayers; ++l) writeLayer (proc.kit.pad[(size_t) p].layer[(size_t) l], L[(size_t) l]);
+                proc.padNames.set (p, n[p]);
+                proc.kit.pad[(size_t) p].p[pCategory].store ((float) s[(size_t) i].category);
+                proc.kit.pad[(size_t) p].p[pChoke].store ((float) std::max (0, s[(size_t) i].choke));
+            }
+    ctx.dataChanged(); refreshAll(); seq.repaint();
+    ctx.status ("LOADED DNB SOUNDS TO PADS 1-6 (BREAK > UNDO restores)");
+}
+void PumEditor::applyBreak (int style, double variation)
+{
+    // roolit kategoriasta: ensimmäinen kick, virveli/taputus (toinen virveli = haamupadi), hatti, symbaali
+    int kick = -1, sn = -1, sn2 = -1, hat = -1, ride = -1;
+    for (int p = 0; p < kPads; ++p)
+    {
+        const int c = (int) proc.kit.pad[(size_t) p].p[pCategory].load();
+        if (c == catKick && kick < 0) kick = p;
+        else if (c == catSnare) { if (sn < 0) sn = p; else if (sn2 < 0) sn2 = p; }
+        else if (c == catHat && hat < 0) hat = p;
+        else if (c == catCymbal && ride < 0) ride = p;
+    }
+    if (sn < 0) for (int p = 0; p < kPads && sn < 0; ++p) if ((int) proc.kit.pad[(size_t) p].p[pCategory].load() == catClap) sn = p;
+    if (kick < 0 || sn < 0) { ctx.status ("BREAK: NEEDS A KICK AND A SNARE/CLAP PAD (BREAK > LOAD DNB SOUNDS)"); return; }
+    saveSeqUndo (false); seqUndo.what = juce::String ("BREAK ") + steps::breakStyleName (style);
+    const auto pt = steps::generate (style, variation, breakSeed++);
+    auto put = [this] (int pad, const std::array<uint8_t, 32>& a, bool merge)
+    {
+        if (pad < 0) return;
+        for (int s = 0; s < kSteps; ++s)
+            if (! merge || a[(size_t) s]) proc.kit.seq[(size_t) pad][(size_t) s].store (a[(size_t) s]);
+    };
+    put (kick, pt.kick, false); put (sn, pt.snare, false);
+    if (sn2 >= 0) put (sn2, pt.ghost, false); else put (sn, pt.ghost, true);
+    put (hat, pt.hat, false);
+    if (ride >= 0) put (ride, pt.ride, false);
+    proc.kit.seqLen.store (32);
+    seq.repaint();
+    ctx.status (juce::String ("GENERATED ") + steps::breakStyleName (style) + " (32 STEPS, BREAK > UNDO restores)");
+}
+void PumEditor::breakMenu()
+{
+    juce::PopupMenu m, gen;
+    for (int s = 0; s < steps::bsCount; ++s) gen.addItem (100 + s, steps::breakStyleName (s));
+    juce::PopupMenu var;
+    for (int s = 0; s < steps::bsCount; ++s) var.addItem (200 + s, steps::breakStyleName (s));
+    m.addSubMenu ("GENERATE", gen);
+    m.addSubMenu ("GENERATE + VARIATION", var);
+    m.addSeparator();
+    m.addItem (1, "LOAD DNB SOUNDS TO PADS 1-6");
+    m.addItem (2, "UNDO " + (seqUndo.valid ? seqUndo.what : juce::String()), seqUndo.valid);
+    juce::Component::SafePointer<PumEditor> sp (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&breakBtn), [sp] (int r)
+    {
+        if (sp == nullptr || r <= 0) return;
+        auto& e = *sp;
+        if (r >= 100 && r < 200) e.applyBreak (r - 100, 0.0);
+        else if (r >= 200) e.applyBreak (r - 200, 0.6);
+        else if (r == 1) e.loadDnbSounds();
+        else if (r == 2 && e.seqUndo.valid)
+        {
+            auto& u = e.seqUndo;
+            for (int p = 0; p < kPads; ++p) for (int s = 0; s < kSteps; ++s) e.proc.kit.seq[(size_t) p][(size_t) s].store (u.seq[(size_t) p][(size_t) s]);
+            e.proc.kit.seqLen.store (u.len);
+            if (u.sounds)
+                for (int p = 0; p < 6; ++p)
+                {
+                    for (int l = 0; l < kLayers; ++l) writeLayer (e.proc.kit.pad[(size_t) p].layer[(size_t) l], u.layers[(size_t) p][(size_t) l]);
+                    e.proc.kit.pad[(size_t) p].p[pCategory].store (u.cat[(size_t) p]); e.proc.kit.pad[(size_t) p].p[pChoke].store (u.choke[(size_t) p]);
+                    e.proc.padNames.set (p, u.names[p]);
+                }
+            e.ctx.status ("UNDONE " + u.what);
+            u.valid = false;
+            e.ctx.dataChanged(); e.refreshAll(); e.seq.repaint();
+        }
     });
 }
 

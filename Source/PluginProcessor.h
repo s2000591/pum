@@ -7,6 +7,7 @@
 #include "Layout.h"
 #include "Engine.h"
 #include "Presets.h"
+#include "Steps.h"
 #include "SafetyChain.h"
 #include "Dynamics.h"
 #include "LogicSeq.h"   // LOGIC-MODUULI
@@ -117,7 +118,7 @@ public:
 private:
     bool writeWavFile (const juce::File& f, std::vector<float>& L, std::vector<float>& R, int n);
     void renderLayersToWav (int pad, const std::array<pum::LayerSnap, pum::kLayers>& layers, uint32_t seed, float vel, const juce::File& f);
-    void trigger (int pad, float vel);
+    void trigger (int pad, float vel, float extraDb = 0.0f);
     uint32_t newSeed() { hitCounter = hitCounter * 1664525u + 1013904223u; return hitCounter >> 4; }
 
     void timerCallback() override { refreshRoms(); sampleBank.collect (juce::Time::getMillisecondCounterHiRes() * 0.001); }

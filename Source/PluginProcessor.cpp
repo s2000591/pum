@@ -74,6 +74,7 @@ void PumProcessor::prepareToPlay (double sampleRate, int)
     sr = sampleRate;
     engine.prepare (sampleRate);
     slotPlayer.stop(); logicPlayer.stop(); freePos = 0.0;   // LOGIC-MODUULI
+    seqPos = 0.0;   // sekvensseri alkaa alusta
     safety.prepare (sampleRate);
     for (auto& s : safetyAux) s.prepare (sampleRate);   // MIXER-MODUULI
     volAux.fill (juce::Decibels::decibelsToGain (volume->load()));
@@ -83,11 +84,11 @@ void PumProcessor::prepareToPlay (double sampleRate, int)
     prepared = true;
 }
 
-void PumProcessor::trigger (int pad, float vel)
+void PumProcessor::trigger (int pad, float vel, float extraDb)
 {
     if (! juce::isPositiveAndBelow (pad, kPads)) return;
     const uint32_t seed = newSeed();
-    engine.triggerFromKit (kit, pad, vel, seed);
+    engine.triggerFromKit (kit, pad, vel, seed, extraDb);
     lastSeed[(size_t) pad].store (seed);
     lastVel[(size_t) pad].store (vel);
     padFlash[(size_t) pad].store (1.0f);
@@ -112,7 +113,7 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     }
 
     // --- tapahtumat: MIDI + sekvensseri, näytetarkasti
-    struct Ev { int at; int pad; float vel; };
+    struct Ev { int at; int pad; float vel; float db = 0.0f; };
     std::array<Ev, 128> evs; int nEv = 0;
     // LOGIC-MODUULI: MIDI-paikkojen nuotit (eivät soita padia)
     const int slotBase = pum::logic::ri (logic.get (pum::logic::lSlotBase)), slotMode = pum::logic::ri (logic.get (pum::logic::lSlotMode));
@@ -155,18 +156,35 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
         const double sps = bpm / 60.0 * 4.0 / sr;        // kuudestoistaosia näytettä kohti
         if (hostPlaying) seqPos = hostPpq * 4.0;
         const double a = seqPos, b = seqPos + sps * total;
-        const double swing = kit.swing.load();
-        for (long k = (long) std::floor (a) - 1; k <= (long) std::floor (b) + 1; ++k)
+        const double swing = kit.swing.load(), groove = kit.groove.load(), varyAmt = kit.vary.load();
+        const int len = kit.seqLen.load() > 16 ? 32 : 16;
+        int roles[kPads];
+        for (int p = 0; p < kPads; ++p)
         {
-            const double tk = (double) k + ((k & 1) ? swing * 0.5 : 0.0);
-            if (tk < a || tk >= b) continue;
-            const int at = juce::jlimit (0, total - 1, (int) ((tk - a) / sps));
-            const int step = (int) (((k % kSteps) + kSteps) % kSteps);
-            seqStepUi.store (step);
+            const int c = (int) kit.pad[(size_t) p].p[pCategory].load();
+            roles[p] = c == catKick ? pum::steps::roKick : (c == catSnare || c == catClap) ? pum::steps::roSnare
+                     : c == catHat ? pum::steps::roHat : c == catCymbal ? pum::steps::roRide : pum::steps::roNone;
+        }
+        for (long k = (long) std::floor (a) - 2; k <= (long) std::floor (b) + 1; ++k)
+        {
+            if (k < 0) continue;
+            const int step = (int) (k % len);
+            const double tk = (double) k + ((k & 1) ? swing * 0.5 : 0.0) + groove * pum::steps::grooveBreak ((int) (k % 16));
+            if (tk >= a && tk < b) seqStepUi.store (step);
             for (int p = 0; p < kPads; ++p)
             {
-                const int st = kit.seq[(size_t) p][(size_t) step].load();
-                if (st > 0 && nEv < (int) evs.size()) evs[(size_t) nEv++] = { at, p, st == 2 ? 1.0f : 0.72f };
+                uint8_t st = kit.seq[(size_t) p][(size_t) step].load();
+                if (varyAmt > 0.0f) st = pum::steps::vary (st, roles[p], p, step, k / 16, len, varyAmt, 0x51u);
+                const int lvl = pum::steps::level (st);
+                if (lvl == 0) continue;
+                const int n = pum::steps::hits (st);
+                for (int i = 0; i < n; ++i)
+                {
+                    const double ti = tk + (double) i / n;
+                    if (ti < a || ti >= b || nEv >= (int) evs.size()) continue;
+                    const int at = juce::jlimit (0, total - 1, (int) ((ti - a) / sps));
+                    evs[(size_t) nEv++] = { at, p, pum::steps::rollVel (pum::steps::velocity (lvl), i, n, pum::steps::crescendo (st)), pum::steps::levelDb (lvl) };
+                }
             }
         }
         // LOGIC-MODUULI: logiikkasekvensseri omalla tahdillaan (RATE), swing vain 1/16:lla
@@ -243,7 +261,7 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     {
         const int at = evs[(size_t) e].at;
         if (at > cursor) { renderAt (cursor, at - cursor); cursor = at; }
-        trigger (evs[(size_t) e].pad, evs[(size_t) e].vel);
+        trigger (evs[(size_t) e].pad, evs[(size_t) e].vel, evs[(size_t) e].db);
     }
     if (cursor < total) renderAt (cursor, total - cursor);
 
@@ -317,6 +335,7 @@ void PumProcessor::getStateInformation (juce::MemoryBlock& destData)
     root.setAttribute ("version", kStateVersion);
     root.setAttribute ("bpm", (double) kit.bpm.load());
     root.setAttribute ("swing", (double) kit.swing.load());
+    root.setAttribute ("seqLen", kit.seqLen.load()); root.setAttribute ("groove", (double) kit.groove.load()); root.setAttribute ("vary", (double) kit.vary.load());
     if (auto x = apvts.copyState().createXml()) root.addChildElement (x.release());
     for (int p = 0; p < kPads; ++p)
     {
@@ -325,8 +344,12 @@ void PumProcessor::getStateInformation (juce::MemoryBlock& destData)
         pe->setAttribute ("name", padNames[p]);
         float pf[kPadFloats]; for (int i = 0; i < kPadFloats; ++i) pf[i] = kit.pad[(size_t) p].p[(size_t) i].load();
         pe->setAttribute ("p", floatsToString (pf, kPadFloats));
-        juce::String sq; for (int s = 0; s < kSteps; ++s) sq << (int) kit.seq[(size_t) p][(size_t) s].load();
+        // "seq": vanha muoto (16 askelta, 0-2) vanhoille versioille; "steps": kaikki askeleet merkkeinä '0' + arvo
+        juce::String sq, st2;
+        for (int s = 0; s < 16; ++s) { const int lv = pum::steps::level (kit.seq[(size_t) p][(size_t) s].load()); sq << (lv == 3 ? 1 : lv); }
+        for (int s = 0; s < kSteps; ++s) st2 << juce::String::charToString ((juce::juce_wchar) ('0' + kit.seq[(size_t) p][(size_t) s].load()));
         pe->setAttribute ("seq", sq);
+        pe->setAttribute ("steps", st2);
         for (int l = 0; l < kLayers; ++l)
         {
             LayerSnap snap; readLayer (kit.pad[(size_t) p].layer[(size_t) l], snap);
@@ -370,6 +393,8 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (! xml || ! xml->hasTagName ("PUM")) return;
     kit.bpm.store ((float) xml->getDoubleAttribute ("bpm", 120.0));
     kit.swing.store ((float) xml->getDoubleAttribute ("swing", 0.0));
+    kit.seqLen.store (xml->getIntAttribute ("seqLen", 16) > 16 ? 32 : 16);
+    kit.groove.store ((float) xml->getDoubleAttribute ("groove", 0.0)); kit.vary.store ((float) xml->getDoubleAttribute ("vary", 0.0));
     if (auto* ps = xml->getChildByName (apvts.state.getType()))
         apvts.replaceState (juce::ValueTree::fromXml (*ps));
     for (auto* pe : xml->getChildWithTagNameIterator ("PAD"))
@@ -387,7 +412,12 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
         }
         for (int i = 0; i < kPadFloats; ++i) kit.pad[(size_t) p].p[(size_t) i].store (pf[i]);
         const auto sq = pe->getStringAttribute ("seq");
-        for (int s = 0; s < kSteps; ++s) kit.seq[(size_t) p][(size_t) s].store ((uint8_t) juce::jlimit (0, 2, s < sq.length() ? (int) sq[s] - (int) '0' : 0));
+        const auto st2 = pe->getStringAttribute ("steps");
+        for (int s = 0; s < kSteps; ++s)
+        {
+            if (st2.isNotEmpty()) kit.seq[(size_t) p][(size_t) s].store (pum::steps::sanitize (s < st2.length() ? juce::jmax (0, (int) st2[s] - (int) '0') : 0));
+            else kit.seq[(size_t) p][(size_t) s].store ((uint8_t) juce::jlimit (0, 2, s < sq.length() ? (int) sq[s] - (int) '0' : 0));
+        }
         for (auto* le : pe->getChildWithTagNameIterator ("LAYER"))
         {
             const int l = le->getIntAttribute ("i", -1);

@@ -216,6 +216,10 @@ private:
     void timerCallback() override;
     void buildRows();
     void fkey (int k);
+    void breakMenu();                 // BREAK: generaattori, DNB-äänet, kumoa
+    void applyBreak (int style, double variation);
+    void loadDnbSounds();
+    void saveSeqUndo (bool withSounds);
     void showMode (int m);   // 0 = parametrit, 1 = sekvensseri, 2 = ohje, 3 = asetukset, 4 = logiikkasekvensseri, 5 = samplejen selain, 6 = mikseri
     void randomize();
     void chooseRandStyle();   // TYYLI-MODUULI
@@ -252,6 +256,18 @@ private:
     ui::FKeyBar fbar;
     juce::TextEditor padName;
     std::vector<std::unique_ptr<ui::BarRow>> rows, padRows, seqRows;
+    juce::TextButton breakBtn { "BREAK" };
+    struct SeqUndo
+    {
+        bool valid = false, sounds = false;
+        juce::String what;
+        std::array<std::array<uint8_t, pum::kSteps>, pum::kPads> seq {};
+        int len = 16;
+        std::array<std::array<pum::LayerSnap, pum::kLayers>, 6> layers {};
+        std::array<float, 6> cat {}, choke {};
+        juce::StringArray names;
+    } seqUndo;
+    uint32_t breakSeed = 1;
     std::vector<std::pair<juce::String, juce::Rectangle<int>>> sections;
     std::vector<int> rowGen, sectionGen;
     juce::Rectangle<int> paramArea, leftArea;

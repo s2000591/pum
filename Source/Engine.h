@@ -819,12 +819,12 @@ public:
         }
     }
 
-    void triggerFromKit (const Kit& kit, int pad, float vel, uint32_t hitSeed)
+    void triggerFromKit (const Kit& kit, int pad, float vel, uint32_t hitSeed, float extraDb = 0.0f)
     {
         std::array<LayerSnap, kLayers> L;
         const auto& p = kit.pad[(size_t) pad];
         for (int l = 0; l < kLayers; ++l) readLayer (p.layer[(size_t) l], L[(size_t) l]);
-        triggerPad (pad, L, (int) p.p[pChoke].load(), p.p[pLevel].load(), p.p[pPan].load(), vel, hitSeed);
+        triggerPad (pad, L, (int) p.p[pChoke].load(), p.p[pLevel].load() + extraDb, p.p[pPan].load(), vel, hitSeed);
     }
 
     // MIXER-MODUULI: äänet renderöidään padikohtaisiin puskureihin, sitten padin ketju, väylät ja master

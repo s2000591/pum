@@ -982,9 +982,10 @@ inline void initKit (Kit& kit)
     }
     // sekvensseriin peruskuvio: kick neljäsosin (pad 9), taputus 2 ja 4, suljettu hatti välikahdeksasosin
     kit.seq[0][4].store (1); kit.seq[0][12].store (1);
-    for (int st = 0; st < kSteps; st += 4) kit.seq[8][(size_t) st].store (2);
-    for (int st = 2; st < kSteps; st += 4) kit.seq[12][(size_t) st].store (1);
+    for (int st = 0; st < 16; st += 4) kit.seq[8][(size_t) st].store (2);
+    for (int st = 2; st < 16; st += 4) kit.seq[12][(size_t) st].store (1);
     kit.bpm.store (120.0f); kit.swing.store (0.0f);
+    kit.seqLen.store (16); kit.groove.store (0.0f); kit.vary.store (0.0f);
     { float m[kMixFloats]; mixDefaults (m); for (int i = 0; i < kMixFloats; ++i) kit.mix[(size_t) i].store (m[i]); }   // MIXER-MODUULI
 }
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
