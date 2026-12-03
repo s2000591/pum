@@ -828,7 +828,8 @@ public:
     }
 
     // MIXER-MODUULI: äänet renderöidään padikohtaisiin puskureihin, sitten padin ketju, väylät ja master
-    void render (float* L, float* R, int n)
+    // auxL / auxR: multi-out-väylät (kAuxOuts kpl, nullptr = ei käytössä -> pääväylä). Osoittimet tämän kutsun alkuun.
+    void render (float* L, float* R, int n, float* const* auxL = nullptr, float* const* auxR = nullptr)
     {
         for (int off = 0; off < n; off += Mixer::kBlk)
         {
@@ -848,7 +849,9 @@ public:
             for (int p = 0; p < kPads; ++p)
             {
                 if (! used[(size_t) p]) { std::fill_n (pL[(size_t) p].data(), m, 0.0f); std::fill_n (pR[(size_t) p].data(), m, 0.0f); }
-                mixer.mixPad (p, pL[(size_t) p].data(), pR[(size_t) p].data(), L + off, R + off, m, used[(size_t) p]);
+                const int o = mixer.padOut (p) - 1;
+                const bool aux = o >= 0 && auxL != nullptr && auxL[o] != nullptr;
+                mixer.mixPad (p, pL[(size_t) p].data(), pR[(size_t) p].data(), aux ? auxL[o] + off : L + off, aux ? auxR[o] + off : R + off, m, used[(size_t) p]);
             }
             mixer.endBlock (L + off, R + off, m);
         }

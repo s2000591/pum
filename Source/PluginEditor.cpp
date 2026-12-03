@@ -1190,6 +1190,8 @@ void PumEditor::buildMixRows()
         }
         padD.push_back ({ pSendRev, "SENDS", "REVERB", 0, 1, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Lähetys kaikuväylälle (ketjun jälkeen)." });
         padD.push_back ({ pSendDly, "SENDS", "DELAY", 0, 1, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Lähetys viiveväylälle (ketjun jälkeen)." });
+        padD.push_back ({ pOut, "SENDS", "OUTPUT", 0, (float) kAuxOuts, 0, 0, uChoice, 0, 0, outNames(), kAuxOuts + 1,
+            "Padin lähtö: MAIN tai multi-out OUT 2-8 (ota väylät käyttöön isännässä, esim. Renoisen instrumentin lähdöt). Multi-outissa padi ohittaa masterin; sendit soivat pääväylän kaiussa ja viiveessä. WAV-tallennus sisältää aina kaiken." });
         auto comp = [] (std::vector<Desc>& d, const char* sec, int model, int thr, int ratio, int atk, int rel, int mk, int mix, float defModel, float defAtk, float defRel)
         {
             d.push_back ({ model, sec, "MODEL", 0, (float) kfx::cmCount - 1, defModel, 0, uChoice, 0, 0, compModelNames(), kfx::cmCount,

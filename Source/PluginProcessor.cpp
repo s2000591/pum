@@ -18,7 +18,11 @@ static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
 }
 
 PumProcessor::PumProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+    : AudioProcessor ([] {
+          // MIXER-MODUULI: pääväylä + 7 multi-outia (oletuksena pois; isäntä ottaa käyttöön)
+          auto b = BusesProperties().withOutput ("Main", juce::AudioChannelSet::stereo(), true);
+          for (int i = 0; i < pum::kAuxOuts; ++i) b = b.withOutput ("Out " + juce::String (i + 2), juce::AudioChannelSet::stereo(), false);
+          return b; }()),
       apvts (*this, nullptr, "PARAMS", makeLayout())
 {
     initKit (kit);
@@ -48,7 +52,10 @@ PumProcessor::PumProcessor()
 
 bool PumProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo()) return false;
+    for (int i = 1; i < layouts.outputBuses.size(); ++i)   // multi-outit: pois tai stereo
+        if (! layouts.outputBuses[i].isDisabled() && layouts.outputBuses[i] != juce::AudioChannelSet::stereo()) return false;
+    return true;
 }
 
 void PumProcessor::prepareToPlay (double sampleRate, int)
@@ -57,6 +64,8 @@ void PumProcessor::prepareToPlay (double sampleRate, int)
     engine.prepare (sampleRate);
     slotPlayer.stop(); logicPlayer.stop(); freePos = 0.0;   // LOGIC-MODUULI
     safety.prepare (sampleRate);
+    for (auto& s : safetyAux) s.prepare (sampleRate);   // MIXER-MODUULI
+    volAux.fill (juce::Decibels::decibelsToGain (volume->load()));
     comp.prepare (sampleRate);
     comp.setMakeup (true);
     volSmooth = juce::Decibels::decibelsToGain (volume->load());
@@ -199,14 +208,33 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     wasHostPlaying = hostPlaying;
     std::sort (evs.begin(), evs.begin() + nEv, [] (const Ev& x, const Ev& y) { return x.at < y.at; });
 
+    // MIXER-MODUULI: multi-out-väylät (käytössä olevat)
+    std::array<float*, pum::kAuxOuts> aL {}, aR {};
+    bool anyAux = false;
+    for (int i = 0; i < pum::kAuxOuts; ++i)
+    {
+        if (i + 1 >= getBusCount (false)) break;
+        auto* bus = getBus (false, i + 1);
+        if (bus == nullptr || ! bus->isEnabled()) continue;
+        auto bb = getBusBuffer (buffer, false, i + 1);
+        if (bb.getNumChannels() < 2) continue;
+        aL[(size_t) i] = bb.getWritePointer (0); aR[(size_t) i] = bb.getWritePointer (1); anyAux = true;
+    }
+    auto renderAt = [&] (int from, int n)
+    {
+        if (! anyAux) { engine.render (L + from, R + from, n); return; }
+        std::array<float*, pum::kAuxOuts> l {}, r {};
+        for (int i = 0; i < pum::kAuxOuts; ++i) if (aL[(size_t) i]) { l[(size_t) i] = aL[(size_t) i] + from; r[(size_t) i] = aR[(size_t) i] + from; }
+        engine.render (L + from, R + from, n, l.data(), r.data());
+    };
     int cursor = 0;
     for (int e = 0; e < nEv; ++e)
     {
         const int at = evs[(size_t) e].at;
-        if (at > cursor) { engine.render (L + cursor, R + cursor, at - cursor); cursor = at; }
+        if (at > cursor) { renderAt (cursor, at - cursor); cursor = at; }
         trigger (evs[(size_t) e].pad, evs[(size_t) e].vel);
     }
-    if (cursor < total) engine.render (L + cursor, R + cursor, total - cursor);
+    if (cursor < total) renderAt (cursor, total - cursor);
 
     // MIXER-MODUULI: mittarit
     for (int p = 0; p < kPads; ++p) grPad[(size_t) p].store (engine.mixer.grPad[(size_t) p]);
@@ -232,8 +260,16 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     for (int i = 0; i < total; ++i) { volSmooth += step; L[i] *= volSmooth; R[i] *= volSmooth; }
 
     safety.process (L, R, total);
-    for (int ch = 2; ch < buffer.getNumChannels(); ++ch)
-        buffer.clear (ch, 0, total);
+    // multi-outit: sama päävoimakkuus ja oma turvaketju (ei masteria eikä kompressoria)
+    for (int i = 0; i < pum::kAuxOuts; ++i)
+        if (aL[(size_t) i] != nullptr)
+        {
+            float v = volAux[(size_t) i];
+            const float st = (target - v) / (float) total;
+            for (int k = 0; k < total; ++k) { v += st; aL[(size_t) i][k] *= v; aR[(size_t) i][k] *= v; }
+            volAux[(size_t) i] = v;
+            safetyAux[(size_t) i].process (aL[(size_t) i], aR[(size_t) i], total);
+        }
 }
 
 void PumProcessor::refreshRoms()

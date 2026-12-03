@@ -21,8 +21,11 @@ enum PadFxIdx
     pEqBase = 4,                     // kaista b: tyyppi, taajuus, vahvistus, Q = pEqBase + 4 * b + 0..3
     pCompModel = 16, pCompThr, pCompRatio, pCompAtk, pCompRel, pCompMakeup, pCompMix,
     pClip = 23, pSendRev = 24, pSendDly = 25,
-    pFxFirst = pEqBase, pFxLast = pSendDly,
+    pOut = 26,                       // lähtö: 0 = MAIN, 1..7 = OUT 2..8 (multi-out)
+    pFxFirst = pEqBase, pFxLast = pOut,
 };
+constexpr int kAuxOuts = 7;
+inline const char* const* outNames() { static const char* n[] = { "MAIN", "OUT 2", "OUT 3", "OUT 4", "OUT 5", "OUT 6", "OUT 7", "OUT 8" }; return n; }
 constexpr int pEq (int band, int k) { return pEqBase + 4 * band + k; }
 enum { eqT = 0, eqF, eqG, eqQ };
 
@@ -72,7 +75,7 @@ inline void padFxDefaults (float* p)
     const float f[3] = { 100.0f, 1000.0f, 6000.0f }, q[3] = { 0.707f, 1.0f, 0.707f };
     for (int b = 0; b < 3; ++b) { p[pEq (b, eqT)] = t[b]; p[pEq (b, eqF)] = f[b]; p[pEq (b, eqG)] = 0.0f; p[pEq (b, eqQ)] = q[b]; }
     p[pCompModel] = 0; p[pCompThr] = -18; p[pCompRatio] = 1; p[pCompAtk] = 5; p[pCompRel] = 150; p[pCompMakeup] = 0; p[pCompMix] = 1;
-    p[pClip] = 0; p[pSendRev] = 0; p[pSendDly] = 0;
+    p[pClip] = 0; p[pSendRev] = 0; p[pSendDly] = 0; p[pOut] = 0;
 }
 inline void mixDefaults (float* m)
 {
@@ -136,6 +139,7 @@ public:
             c.comp.set (cp);
             c.clipOn = a[pClip] > 0.01f; c.clipG = std::pow (10.0f, a[pClip] / 20.0f);
             c.sRev = std::max (0.0f, a[pSendRev]); c.sDly = std::max (0.0f, a[pSendDly]);
+            c.out = std::clamp ((int) std::lround (a[pOut]), 0, kAuxOuts);
             c.fx = c.eq.active() || c.comp.active() || c.clipOn;
         }
         const auto& m = s.mix;
@@ -173,7 +177,10 @@ public:
         last = s; first = false; cur = s;
     }
 
+    // lähtö padille: multi-out-väylä, jos se on käytössä (auxL/R != nullptr), muuten pääväylä
+    int padOut (int p) const { return pads[(size_t) p].out; }
     // padin puskuri lisätään summaan (L, R) ketjun ja sendien kautta. used = padin ääni soi tässä lohkossa.
+    // Sendit menevät aina pääväylän kaikuun ja viiveeseen; padin oma ääni L/R:ään (pää- tai multi-out-väylä).
     void mixPad (int p, const float* inL, const float* inR, float* L, float* R, int n, bool used)
     {
         auto& c = pads[(size_t) p];
@@ -278,7 +285,7 @@ private:
     struct PadChain
     {
         kfx::ParamEq eq; kfx::KompMalli comp;
-        bool clipOn = false, fx = false; float clipG = 1, sRev = 0, sDly = 0; int tail = 0;
+        bool clipOn = false, fx = false; float clipG = 1, sRev = 0, sDly = 0; int tail = 0, out = 0;
     };
     double fs = 48000, bpm = 120;
     std::array<PadChain, kPadsN> pads;

@@ -119,6 +119,8 @@ private:
     double offlineRate = 0.0;
     juce::CriticalSection offlineLock;   // vain viestisäikeen omat kutsut (ei äänisäie)
     kh::SafetyChain safety;
+    std::array<kh::SafetyChain, pum::kAuxOuts> safetyAux;   // MIXER-MODUULI: multi-outit
+    std::array<float, pum::kAuxOuts> volAux {};
     double sr = 0.0;
     bool prepared = false;
     uint32_t hitCounter = 12345u;

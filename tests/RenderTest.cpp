@@ -380,6 +380,29 @@ int main (int argc, char** argv)
         AudioFormatManager fm; fm.registerBasicFormats();
         if (std::unique_ptr<AudioFormatReader> r { fm.createReaderFor (f) }) wavMs = r->lengthInSamples * 1000.0 / r->sampleRate;
         check (wavMs > tailMs (dry) + 400.0, String::formatted ("mikseri: WAV sisältää kaiun hännän (%.0f ms)", wavMs));
+        // multi-out: padi OUT 3:een, pääväylä hiljaa (ilman sendiä); ilman väylää padi palaa pääväylälle
+        {
+            PumProcessor mo;
+            if (auto* v = mo.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+            const bool enabled = mo.enableAllBuses();
+            const int nch = mo.getTotalNumOutputChannels();
+            mo.prepareToPlay (SR, 256);
+            mo.kit.pad[(size_t) pad].p[pum::pOut].store (2.0f);   // OUT 3 = väylä 2 = kanavat 4-5
+            AudioBuffer<float> b (nch, 256);
+            float mainPk = 0, auxPk = 0, otherPk = 0;
+            for (int blk = 0; blk < 120; ++blk)
+            {
+                MidiBuffer midi; if (blk == 2) midi.addEvent (MidiMessage::noteOn (1, pum::kFirstNote + pad, (uint8) 127), 0);
+                b.clear(); mo.processBlock (b, midi);
+                mainPk = jmax (mainPk, b.getMagnitude (0, 0, 256), b.getMagnitude (1, 0, 256));
+                if (nch >= 6) auxPk = jmax (auxPk, b.getMagnitude (4, 0, 256), b.getMagnitude (5, 0, 256));
+                for (int ch = 2; ch < nch; ++ch) if (ch != 4 && ch != 5) otherPk = jmax (otherPk, b.getMagnitude (ch, 0, 256));
+            }
+            check (enabled && nch == 16 && mainPk < 1e-6f && auxPk > 0.1f && otherPk < 1e-6f,
+                   String::formatted ("mikseri: multi-out OUT 3 (kanavia %d, pää %.4f, OUT 3 %.3f, muut %.4f)", nch, mainPk, auxPk, otherPk));
+            auto fallback = render (mo, { { 0.05, pum::kFirstNote + pad, 127 } }, 0.5);   // 2 kanavaa: väylät pois -> pääväylä
+            check (fallback.getMagnitude (0, fallback.getNumSamples()) > 0.1f, "mikseri: ilman multi-out-väylää padi soi pääväylällä");
+        }
         // tila: tallennus ja lataus, vanha tila saa oletukset
         P[pum::pCompModel].store (3.0f); proc.kit.mix[pum::mRevType].store (1.0f);
         MemoryBlock mb; proc.getStateInformation (mb);
