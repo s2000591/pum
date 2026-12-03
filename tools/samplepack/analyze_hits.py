@@ -10,7 +10,7 @@ def load(p):
     return np.frombuffer(raw,np.float32).astype(float)
 CATS=[('clap','clap'),('openhat','open hat|openhat|open_hat'),('pedal','pedal'),('closedhat','closed hat|closedhat'),('cymbal','crash|cymbal|ride|splash'),
       ('kick','kick'),('snare','snare'),('tom','tom|timp'),('rim','rim'),('cowbell','cowbell|bell'),('conga','conga|bongo|timbale'),
-      ('shaker','shaker|tamb'),('wood','block|clave|dit|snap|pop|bottle|glass|pipe|metal'),('other','')]
+      ('shaker','shaker|tamb'),('metallic','metalic|metallic'),('hat','hat'),('wood','block|clave|dit|snap|pop|bottle|glass|pipe|metal'),('other','')]
 def cat(n):
     n=n.lower()
     for c,pat in CATS:
