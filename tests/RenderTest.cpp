@@ -366,6 +366,9 @@ int main (int argc, char** argv)
         for (int p = 0; p < pum::kPads; ++p) for (int l = 0; l < pum::kLayers; ++l) for (int i = 0; i < pum::kLayerFloats; ++i)
             same &= full2.kit.pad[(size_t) p].layer[(size_t) l].v[(size_t) i].load() == full3.kit.pad[(size_t) p].layer[(size_t) l].v[(size_t) i].load();
         check (same, "kevyt versio: täyden Pumin kitti kulkee kevyen kautta muuttumattomana");
+        lite2.seqPlaying.store (true);   // sekvensseri ei soi kevyessä versiossa
+        auto sq = render (lite2, {}, 1.0);
+        check (sq.getMagnitude (0, sq.getNumSamples()) < 1e-6f, "kevyt versio: ei sekvensseriä");
     }
     { // MIXER-MODUULI: padin ketju, sendit, väylät, master, WAV ja tila
         auto tailMs = [] (const AudioBuffer<float>& x) { int last = 0; for (int i = 0; i < x.getNumSamples(); ++i) if (std::abs (x.getSample (0, i)) > 1e-4f) last = i; return last * 1000.0 / SR; };

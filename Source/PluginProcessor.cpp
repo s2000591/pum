@@ -125,8 +125,8 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     for (const auto meta : midi)
     {
         const auto m = meta.getMessage();
-        if (m.isNoteOn() && slotPlayer.noteOn (m.getNoteNumber(), slotBase, slotMode, loadSlot)) continue;
-        if (m.isNoteOff() && slotPlayer.noteOff (m.getNoteNumber(), slotBase, slotMode)) continue;
+        if (! lite && m.isNoteOn() && slotPlayer.noteOn (m.getNoteNumber(), slotBase, slotMode, loadSlot)) continue;
+        if (! lite && m.isNoteOff() && slotPlayer.noteOff (m.getNoteNumber(), slotBase, slotMode)) continue;
         if (m.isNoteOn() && nEv < (int) evs.size())
         {
             const int pad = m.getNoteNumber() - kFirstNote;
@@ -149,7 +149,7 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     engine.setTempo (juce::jlimit (30.0, 300.0, bpm));
     tempoNow.store (juce::jlimit (30.0, 300.0, bpm));
     readMix (mixRt); engine.setMix (mixRt);   // MIXER-MODUULI
-    if (seqPlaying.load())
+    if (seqPlaying.load() && ! lite)   // KEVYT VERSIO: ei sekvenssereitä (kuvio säilyy kitissä)
     {
         bpm = juce::jlimit (30.0, 300.0, bpm);
         const double sps = bpm / 60.0 * 4.0 / sr;        // kuudestoistaosia näytettä kohti

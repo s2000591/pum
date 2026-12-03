@@ -1071,7 +1071,7 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     logicView->status = ctx.status;
     seqTabs = std::make_unique<ui::PageTabs>();
     seqTabs->onPage = [this] (int pg) { showMode (pg == 1 && ! proc.lite ? 4 : 1); };
-    if (proc.lite) fbar.off[12] = true;   // KEVYT VERSIO: ei mikseri- eikä logiikkanäkymää
+    if (proc.lite) fbar.off[5] = fbar.off[9] = true;   // KEVYT VERSIO: ei sekvenssereitä (mikseri ja efektit mukana)
     addChildComponent (*logicView); addChildComponent (*seqTabs);
     setup.scaleNext = [this]
     {
@@ -1677,7 +1677,7 @@ void PumEditor::fkey (int k)
             if (ctx.hoverIdx >= 0) { ctx.locks[(size_t) ctx.hoverIdx] = ! ctx.locks[(size_t) ctx.hoverIdx]; for (auto& r : rows) r->repaint(); }
             else ctx.status ("LOCK: point the mouse at a parameter");
             break;
-        case 5: showMode (mode == 1 || mode == 4 ? 0 : seqPage); break;
+        case 5: if (! proc.lite) showMode (mode == 1 || mode == 4 ? 0 : seqPage); break;
         case 6:
             for (int l = 0; l < kLayers; ++l) readLayer (proc.kit.pad[(size_t) ctx.pad].layer[(size_t) l], padClip[(size_t) l]);
             for (int i = 0; i < kPadFloats; ++i) padClipP[(size_t) i] = proc.kit.pad[(size_t) ctx.pad].p[(size_t) i].load();
@@ -1694,7 +1694,7 @@ void PumEditor::fkey (int k)
             ctx.status ("PASTED TO PAD " + juce::String (ctx.pad + 1));
             break;
         case 8: applyStart(); break;
-        case 9: proc.seqPlaying.store (! proc.seqPlaying.load()); showMode (mode); break;
+        case 9: if (! proc.lite) { proc.seqPlaying.store (! proc.seqPlaying.load()); showMode (mode); } break;
         case 10:
         {
             const auto f = proc.saveWav (ctx.pad);
@@ -1703,7 +1703,7 @@ void PumEditor::fkey (int k)
             break;
         }
         case 11: showMode (mode == 3 ? 0 : 3); break;
-        case 12: if (! proc.lite) showMode (mode == 6 ? 0 : 6); break;   // MIXER-MODUULI (ei kevyessä versiossa)
+        case 12: showMode (mode == 6 ? 0 : 6); break;   // MIXER-MODUULI
         default: break;
     }
 }

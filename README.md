@@ -156,8 +156,8 @@ mitatun 80-luvun koneen kaistasta (R-50E, HR-16B, P20, XE8, 505, RX11, RY8) tai 
 
 ## Pum Sampler (kevyt versio)
 
-Erillinen plugin **Pum Sampler** samasta koodista: vain SAMPLE-generaattori, ei synteesigeneraattoreita, logiikkaa
-eikä mikserinäkymää. Padit alkavat tyhjinä SAMPLE-kerroksina, F8 tyhjentää kerroksen. **Kitit ovat yhteensopivia**:
+Erillinen plugin **Pum Sampler** samasta koodista: SAMPLE-generaattori, kaikki efektit ja mikseri (F12), ei
+synteesigeneraattoreita eikä sekvenssereitä (STEP, LOGIC, MIDI-paikat). Padit alkavat tyhjinä SAMPLE-kerroksina, F8 tyhjentää kerroksen. **Kitit ovat yhteensopivia**:
 Pum Samplerin kitti avautuu täydessä Pumissa ja soi samoin, ja täyden Pumin kitti kulkee Pum Samplerin kautta
 muuttumattomana (sen synteesikerrokset soivat, mutta näkyvät nimellä FULL PUM eikä niitä muokata). Samplet
 upotetaan kittiin (F11 SETUP > EMBED SAMPLES), joten kitti on ehjä, vaikka tiedostot siirtyisivät.
