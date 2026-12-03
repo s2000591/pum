@@ -836,6 +836,29 @@ inline Pads tkOpenHat() { return one (hatv (1, { { iHatDecay, 290 }, { iHatTune,
 inline Pads trOpenHat() { return one (hatv (1, { { iHatDecay, 660 }, { iHatTune, 1 } })); }     // välikahdeksasosien tiukka avoin
 inline Pads trClosedHat() { return one (hatv (0, { { iHatDecay, 150 }, { iHatTune, 1 } })); }
 inline Pads kickGb() { return one (kick (KM::mGb)); }
+// --- Drum & bass / jungle: sovitettu SampleRadarin "Drum & Bass Essentials" -paketin mittauksiin (docs/SAMPLEPAKETIT.md).
+// D&B-kick lyhyt (-60 dB ~140 ms), 195 -> 120 -> 70 -> 60 Hz; jungle-kick breakista: lyhyempi runko, kohinainen isku ja
+// huoneen yläpää (kaista 8 kHz:iin); sub-kick 808-tyyppinen ~700 ms, ~45 Hz. Virvelit: D&B kirkas (3,8 kHz), jungle
+// tummempi ja 12-bittinen (sampleroitu break), haamu lyhyt. Virveleissä velocity vaikuttaa täysin (haamuiskut).
+inline Pads dnbKick() { return one (kick (KM::m909, { { iKTune, 60 }, { iKPitch, 20 }, { iKPitchT, 14 }, { iKDecay, 150 }, { iKCurve, 0.4f },
+                                                        { iKClickType, KM::cImpulse }, { iKClick, 0.35f }, { iKDriveType, KM::dSoft }, { iKOutDrive, 0.25f } })); }
+inline Pads jungleKick() { return one (kick (KM::m909, { { iKTune, 68 }, { iKPitch, 17 }, { iKPitchT, 10 }, { iKDecay, 170 }, { iKCurve, 0.5f },
+                                                           { iKClickType, KM::cNoise }, { iKClick, 0.55f }, { iKClickLen, 12 }, { iKClickHz, 6000 },
+                                                           { iKKnock, 0.3f }, { iKDriveType, KM::dTape }, { iKOutDrive, 0.3f }, { iKLp, 9000 } })); }
+inline Pads jumpUpKick() { return one (kick (KM::m909, { { iKTune, 66 }, { iKPitch, 18 }, { iKPitchT, 7 }, { iKDecay, 140 }, { iKCurve, -0.15f },
+                                                           { iKClickType, KM::cImpulse }, { iKClick, 0.45f }, { iKDriveType, KM::dHard }, { iKOutDrive, 0.3f } })); }
+inline Pads subKick() { return one (kick (KM::m808, { { iKTune, 45 }, { iKPitch, 14 }, { iKPitchT, 25 }, { iKDecay, 820 }, { iKCurve, 0.1f },
+                                                        { iKClick, 0.15f } })); }
+inline Pads dnbSnare() { return one (snare ({ { iSnTune, 214 }, { iSnBodyDecay, 95 }, { iSnWireDecay, 150 }, { iSnWireHz, 5500 }, { iSnSnap, 0.6f },
+                                                 { iSnVelLevel, 1.0f }, { iSnVelWire, 0.6f } })); }
+inline Pads jungleSnare() { return one (snare ({ { iSnTune, 218 }, { iSnBodyDecay, 120 }, { iSnWireDecay, 165 }, { iSnWireHz, 3200 }, { iSnSnap, 0.45f },
+                                                    { iSnBits, 12 }, { iSnRate, 26000 }, { iSnLp, 11000 }, { iSnDrive, 0.2f },
+                                                    { iSnVelLevel, 1.0f }, { iSnVelWire, 0.6f } })); }
+inline Pads ghostSnare() { return one (snare ({ { iSnTune, 220 }, { iSnBodyDecay, 60 }, { iSnWireDecay, 90 }, { iSnWireHz, 5000 }, { iSnSnap, 0.3f },
+                                                   { iSnVelLevel, 1.0f }, { iSnVelWire, 0.7f } })); }
+inline Pads dnbHat() { return one (hatv (0, { { iHatDecay, 118 }, { iHatTune, 2 }, { iHatVelDecay, 0.4f } })); }
+inline Pads jungleHat() { return one (hatv (0, { { iHatDecay, 90 }, { iHatTune, 3 }, { iHatBits, 12 }, { iHatRomRate, 26000 }, { iHatVelDecay, 0.4f } })); }
+inline Pads jungleRide() { return one (hatv (3, { { iHatDecay, 900 }, { iHatTune, 1 } })); }
 } // namespace st
 
 inline const std::vector<Start>& starts()
@@ -906,6 +929,11 @@ inline const std::vector<Start>& starts()
         { "DRUMBRUTE CLAP", "HARDWARE", hwBruteClap }, { "JOMOX CLAP", "HARDWARE", hwJomoxClap },
         { "PSY KICK DEEP", "PSY (MEASURED)", psyKickDeep, catKick, 0 }, { "PSY KICK LOW", "PSY (MEASURED)", psyKickLow, catKick, 0 },
         { "PSY KICK HIGH", "PSY (MEASURED)", psyKickHigh, catKick, 0 },
+        { "DNB KICK", "DNB / JUNGLE", dnbKick, catKick, 0 }, { "JUNGLE KICK", "DNB / JUNGLE", jungleKick, catKick, 0 },
+        { "JUMP UP KICK", "DNB / JUNGLE", jumpUpKick, catKick, 0 }, { "SUB KICK", "DNB / JUNGLE", subKick, catKick, 0 },
+        { "DNB SNARE", "DNB / JUNGLE", dnbSnare, catSnare, 0 }, { "JUNGLE SNARE", "DNB / JUNGLE", jungleSnare, catSnare, 0 },
+        { "GHOST SNARE", "DNB / JUNGLE", ghostSnare, catSnare, 0 }, { "DNB HAT", "DNB / JUNGLE", dnbHat, catHat, 1 },
+        { "JUNGLE HAT", "DNB / JUNGLE", jungleHat, catHat, 1 }, { "JUNGLE RIDE", "DNB / JUNGLE", jungleRide, catCymbal, 0 },
         { "PSY KICK 47", "PSY (MEASURED)", psyKick47, catKick, 0 }, { "PSY KICK HEAD", "PSY (MEASURED)", psyKickHead, catKick, 0 },
         { "TECHNO KICK", "TECHNO HITS", tkKick, catKick, 0 }, { "TECHNO SNARE", "TECHNO HITS", tkSnare, catSnare, 0 }, { "TECHNO CLAP", "TECHNO HITS", tkClap },
         { "TECHNO CLOSED HAT", "TECHNO HITS", tkClosedHat, catHat, 1 }, { "TECHNO OPEN HAT", "TECHNO HITS", tkOpenHat, catHat, 1 },

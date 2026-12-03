@@ -20,6 +20,10 @@
 // (-60 dB 90-250 ms), loppusävel 48-58 Hz; hyvin lyhyet hatit (suljettu 35-90, avoin 140-240 ms); clap pärisee
 // 4-6 ms välein ja häntä on pitkä; virveli kirkas.
 //
+// DNB / JUNGLE: alueet SampleRadarin "Drum & Bass Essentials" -paketin mittauksista (196 iskua; 20 % .. 80 %): lyhyt
+// kick (-60 dB 115-240 ms), loppusävel 55-72 Hz; virveli 2,4-4,5 kHz, rungon sävel ~215 Hz, osin 12-bittinen (break);
+// hatit 50-140 ms, ride pitkä.
+//
 // Moduulin voi poistaa: Styles.h + editorin randomize()-haara ja F2:n oikea klikkaus / Shift+F2.
 #pragma once
 #include <algorithm>
@@ -29,8 +33,8 @@
 
 namespace pum
 {
-enum RandStyle { rsFree = 0, rsRom80s, rsModern, rsTrance, rsTechno, rsCount };
-inline const char* randStyleName (int s) { static const char* n[] = { "FREE", "80S ROM", "MODERN HW", "TRANCE", "TECHNO" }; return n[s >= 0 && s < rsCount ? s : 0]; }
+enum RandStyle { rsFree = 0, rsRom80s, rsModern, rsTrance, rsTechno, rsDnb, rsCount };
+inline const char* randStyleName (int s) { static const char* n[] = { "FREE", "80S ROM", "MODERN HW", "TRANCE", "TECHNO", "DNB / JUNGLE" }; return n[s >= 0 && s < rsCount ? s : 0]; }
 
 struct StyleRange
 {
@@ -114,7 +118,23 @@ inline const std::vector<StyleRange>& styleRanges (int style)
         // sampleri: ei lo-fiä
         { iSmRate, 44100, 48000 }, { iSmBits, 16, 16 },
     };
-    return style == rsRom80s ? rom : style == rsModern ? modern : style == rsTrance ? trance : style == rsTechno ? techno : none;
+    static const std::vector<StyleRange> dnb = {
+        // taputus (harvinainen DnB:ssä): lyhyt ja kuiva
+        { iBursts, 3, 5 }, { iSpacing, 5, 9 }, { iBodyHz, 1800, 2600 }, { iTailLen, 90, 200 }, { iTailLevel, 0.3f, 0.5f }, { iRoomMix, 0, 0.15f },
+        // symbaalit
+        { iHatDecay, 60, 160, StyleRange::hatType, 0 }, { iHatDecay, 250, 500, StyleRange::hatType, 1 },
+        { iHatDecay, 700, 1500, StyleRange::hatType, 2 }, { iHatDecay, 700, 1400, StyleRange::hatType, 3 },
+        { iHatTune, 0, 4 }, { iHatBits, 6, 12 }, { iHatRomRate, 24000, 40000 },
+        // kick: lyhyt, iso pudotus
+        { iKTune, 55, 72 }, { iKPitch, 15, 22 }, { iKPitchT, 8, 18 }, { iKDecay, 100, 220 }, { iKCurve, 0.2f, 0.6f },
+        { iKOutDrive, 0.1f, 0.4f },
+        // virveli: kirkas tai sampleroidun breakin tumma, haamuja varten velocity täysillä
+        { iSnTune, 195, 240 }, { iSnBodyDecay, 70, 140 }, { iSnWireDecay, 110, 200 }, { iSnWireHz, 2800, 6500 },
+        { iSnSnap, 0.3f, 0.7f }, { iSnBits, 10, 16 }, { iSnRate, 22000, 44100 }, { iSnLp, 9000, 17000 }, { iSnVelLevel, 0.9f, 1.0f },
+        // sampleri: kevyt lo-fi (breakin sävy)
+        { iSmRate, 26000, 44100 }, { iSmBits, 12, 16 },
+    };
+    return style == rsRom80s ? rom : style == rsModern ? modern : style == rsTrance ? trance : style == rsTechno ? techno : style == rsDnb ? dnb : none;
 }
 
 // arpoo tyylin parametrit; get / set / rnd01 / locked annetaan kutsujalta. Palauttaa muutettujen määrän.
