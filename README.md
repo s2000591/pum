@@ -245,6 +245,13 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **3.12.2026, v0.14.0:** "Hardware Drum Machines" -paketin mittaukset käyttöön.
+  - F8: uusi ryhmä **HARDWARE** (13 lähtöpistettä): JOMOX KICK ja KICK LONG, TR-8 KICK, DRUMBRUTE KICK, NORD KICK,
+    JOMOX / DRUMBRUTE / TR-8 SNARE, DRUMBRUTE CLAP (tasavälinen 10,5 ms), JOMOX CLAP, JOMOX / TR-8 / NORD TOM.
+    Kickien pituus ja loppusävel on sovitettu mittauksiin ja tarkistettu RenderTestissä (alle 4 % / 1 Hz).
+  - F2-tyyli **MODERN HW** (Shift+F2 tai F2:n oikea klikkaus): pidemmät kickit ja isompi sävelpudotus, kirkkaammat
+    virvelit, täysi kaista, taputuksen välit 5,5–10,5 ms.
+
 - **3.12.2026, v0.13.0:** samplejen upotus ja kevyt versio.
   - Samplet tallennetaan kitin sisään (FLAC 24-bit); latauksessa upotettu ääni ensin, sitten tiedosto.
     F11 SETUP > EMBED SAMPLES (oletus päällä).

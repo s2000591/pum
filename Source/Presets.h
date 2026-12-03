@@ -750,6 +750,41 @@ inline Pads kickPsyTik()
     return L;
 }
 inline Pads kickNes() { return one (kick (KM::mNes)); }
+// --- Moderni rumpukonelaitteisto: sovitettu SampleRadarin "Hardware Drum Machines" -paketin mittauksiin
+// (kickin sävel 2 / 10 / 30 / 80 / 150 ms kohdalla, pituus -20 / -60 dB, painopiste, purskeiden välit;
+// docs/SAMPLEPAKETIT.md). Ei kopioita, vaan samat mittasuhteet.
+// Jomox: hidas pitkä pyyhkäisy 210 -> 184 -> 84 -> 50 -> 41 Hz (aikavakio ~30 ms), -60 dB ~320 ms
+inline Pads hwJomoxKick() { return one (kick (KM::m909, { { iKTune, 42 }, { iKPitch, 28 }, { iKPitchT, 30 }, { iKDecay, 420 }, { iKClick, 0.25f } })); }
+inline Pads hwJomoxKickLong() { return one (kick (KM::m909, { { iKTune, 40 }, { iKPitch, 29 }, { iKPitchT, 34 }, { iKDecay, 900 }, { iKClick, 0.2f }, { iKSub, 0.25f }, { iKSubDecay, 900 } })); }
+// TR-8: nopea isku 176 -> 82 Hz (~6 ms), sitten lähes tasainen ja hidas lisäpudotus, -60 dB ~300 ms
+inline Pads hwTr8Kick() { return one (kick (KM::m909, { { iKTune, 52 }, { iKPitch, 20 }, { iKPitchT, 6 }, { iKPitch2, 5 }, { iKPitch2T, 120 }, { iKDecay, 345 }, { iKClick, 0.35f } })); }
+// DrumBrute: lyhyt isku 140 -> 80 Hz, korkea runko joka liukuu hitaasti 55 Hz:iin, pitkä hiljainen häntä (-20 dB jo 34 ms)
+inline Pads hwBruteKick() { return one (kick (KM::mSine, { { iKTune, 49 }, { iKPitch, 18 }, { iKPitchT, 4 }, { iKPitch2, 7 }, { iKPitch2T, 110 }, { iKDecay, 660 }, { iKCurve, -0.45f },
+                                                                    { iKClickType, KM::cPulse }, { iKClick, 0.3f }, { iKDriveType, KM::dSoft }, { iKOutDrive, 0.15f } })); }
+// Nord Drum: mallinnuksen klikki ennen pudotusta (sävel nousee ensin), sitten 185 -> 63 Hz, -60 dB ~500 ms
+inline Pads hwNordKick() { return one (kick (KM::mSine, { { iKTune, 63 }, { iKPitch, 19 }, { iKPitchT, 28 }, { iKAttack, 2.5f }, { iKDecay, 590 },
+                                                                   { iKClickType, KM::cBeater }, { iKClick, 0.35f }, { iKClickHz, 900 }, { iKClickOffset, -1.5f } })); }
+// virvelit: Jomox lyhyt ja keskikirkas, DrumBrute kirkas ja pitkä kohinahäntä, TR-8 909-henkinen
+inline Pads hwJomoxSnare() { return one (snare ({ { iSnTune, 210 }, { iSnBodyDecay, 90 }, { iSnWireDecay, 150 }, { iSnWireHz, 4800 }, { iSnSnap, 0.55f } })); }
+inline Pads hwBruteSnare() { return one (snare ({ { iSnTune, 192 }, { iSnBodyDecay, 60 }, { iSnWireDecay, 420 }, { iSnWireHz, 8000 }, { iSnSnap, 0.6f }, { iSnPos, 0.3f } })); }
+inline Pads hwTr8Snare() { return one (snare ({ { iSnTune, 175 }, { iSnBodyDecay, 110 }, { iSnWireDecay, 230 }, { iSnWireHz, 3800 }, { iSnSnap, 0.4f } })); }
+// clapit: DrumBrute tasavälinen 10,5 ms ja lyhyt häntä, Jomox epätasainen (5-10 ms) ja pidempi häntä
+inline Pads hwBruteClap()
+{
+    auto s = tr808()[0];
+    s[iBursts] = 4; s[iSpacing] = 10.5f; s[iSpaceSkew] = 0.0f; s[iBodyHz] = 1900; s[iTailHz] = 1800; s[iTailLen] = 160; s[iTailLevel] = 0.45f; s[iRoomMix] = 0.0f;
+    return one (s);
+}
+inline Pads hwJomoxClap()
+{
+    auto s = tr808()[0];
+    s[iBursts] = 5; s[iSpacing] = 7.5f; s[iSpaceSkew] = 0.18f; s[iBodyHz] = 2300; s[iTailHz] = 2200; s[iTailLen] = 260; s[iTailLevel] = 0.5f;
+    return one (s);
+}
+// tomit: Jomox matala ja pitkä (sävel laskee 144 -> 52 Hz), TR-8 220 -> 120 Hz, Nord tasainen 140 Hz ja lyhyt
+inline Pads hwJomoxTom() { return romTom (95, 600, 9, 90); }
+inline Pads hwTr8Tom() { return romTom (130, 360, 9, 70); }
+inline Pads hwNordTom() { return romTom (140, 310, 1, 50); }
 inline Pads kickGb() { return one (kick (KM::mGb)); }
 } // namespace st
 
@@ -815,6 +850,11 @@ inline const std::vector<Start>& starts()
         { "ROM BLOCK", "ROM 80S", romBlock, catPerc, 0 }, { "707 TOM HI", "ROM 80S", rom707TomHi, catTom, 0 }, { "707 TOM MID", "ROM 80S", rom707TomMid, catTom, 0 },
         { "707 TOM LO", "ROM 80S", rom707TomLo, catTom, 0 }, { "505 TOM HI", "ROM 80S", rom505TomHi, catTom, 0 }, { "505 TOM LO", "ROM 80S", rom505TomLo, catTom, 0 },
         { "505 CLAP", "ROM 80S", rom505Clap }, { "DR-110 CLAP", "ROM 80S", romDr110Clap },
+        { "JOMOX KICK", "HARDWARE", hwJomoxKick, catKick, 0 }, { "JOMOX KICK LONG", "HARDWARE", hwJomoxKickLong, catKick, 0 },
+        { "TR-8 KICK", "HARDWARE", hwTr8Kick, catKick, 0 }, { "DRUMBRUTE KICK", "HARDWARE", hwBruteKick, catKick, 0 }, { "NORD KICK", "HARDWARE", hwNordKick, catKick, 0 },
+        { "JOMOX SNARE", "HARDWARE", hwJomoxSnare, catSnare, 0 }, { "DRUMBRUTE SNARE", "HARDWARE", hwBruteSnare, catSnare, 0 }, { "TR-8 SNARE", "HARDWARE", hwTr8Snare, catSnare, 0 },
+        { "DRUMBRUTE CLAP", "HARDWARE", hwBruteClap }, { "JOMOX CLAP", "HARDWARE", hwJomoxClap },
+        { "JOMOX TOM", "HARDWARE", hwJomoxTom, catTom, 0 }, { "TR-8 TOM", "HARDWARE", hwTr8Tom, catTom, 0 }, { "NORD TOM", "HARDWARE", hwNordTom, catTom, 0 },
     };
     return s;
 }

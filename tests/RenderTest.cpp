@@ -220,6 +220,45 @@ int main (int argc, char** argv)
             }
         check (all >= 15 && ok == all, String::formatted ("ROM 80S -lähtöpisteet: %d / %d soi", ok, all));
     }
+    { // HARDWARE-lähtöpisteet: soivat, ja kickien pituus ja loppusävel vastaavat mittauksia (SAMPLEPAKETIT.md)
+        struct Target { const char* name; double t60, hz150; };
+        const Target tg[] = { { "JOMOX KICK", 322, 41 }, { "TR-8 KICK", 296, 58 }, { "DRUMBRUTE KICK", 547, 55 }, { "NORD KICK", 516, 63 } };
+        int ok = 0, all = 0, fit = 0, fitAll = 0;
+        for (int i = 0; i < (int) pum::starts().size(); ++i)
+        {
+            const auto& st = pum::starts()[(size_t) i];
+            if (String (st.group) != "HARDWARE") continue;
+            ++all;
+            PumProcessor proc;
+            if (auto* v = proc.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+            const auto L = pum::makeStart (i);
+            for (int l = 0; l < pum::kLayers; ++l) pum::writeLayer (proc.kit.pad[0].layer[(size_t) l], L[(size_t) l]);
+            auto a = render (proc, { { 0.01, pum::kFirstNote + 0, 127 } }, 1.5);
+            const float pk = a.getMagnitude (0, a.getNumSamples());
+            if (pk > 0.1f && pk <= 1.0f) ++ok;
+            for (const auto& t : tg)
+                if (String (st.name) == t.name)
+                {
+                    ++fitAll;
+                    // -60 dB (2 ms RMS-ikkunat) ja sävel 140-160 ms nollakohdista
+                    const int w = (int) (0.002 * SR), s0 = (int) (0.01 * SR);
+                    float emax = 0; std::vector<float> e;
+                    for (int k = s0; k + w < a.getNumSamples(); k += w) { e.push_back (a.getRMSLevel (0, k, w)); emax = jmax (emax, e.back()); }
+                    int ip = 0; for (int k = 0; k < (int) e.size(); ++k) if (e[(size_t) k] == emax) { ip = k; break; }
+                    int k60 = (int) e.size(); for (int k = ip; k < (int) e.size(); ++k) if (e[(size_t) k] < emax * 0.001f) { k60 = k; break; }
+                    const double t60 = k60 * 2.0;
+                    const int a0 = s0 + (int) (0.12 * SR), a1 = s0 + (int) (0.18 * SR);
+                    std::vector<double> z;
+                    for (int k = a0; k < a1; ++k) if (a.getSample (0, k) < 0 && a.getSample (0, k + 1) >= 0) z.push_back (k - a.getSample (0, k) / (a.getSample (0, k + 1) - a.getSample (0, k)));
+                    const double hz = z.size() > 1 ? SR * (double) (z.size() - 1) / (z.back() - z.front()) : 0.0;
+                    const bool good = std::abs (t60 / t.t60 - 1.0) < 0.35 && std::abs (hz / t.hz150 - 1.0) < 0.2;
+                    if (good) ++fit;
+                    std::printf ("        %-16s -60 dB %4.0f ms (mitattu %3.0f), 120-180 ms %5.1f Hz (mitattu %2.0f)\n", t.name, t60, t.t60, hz, t.hz150);
+                }
+        }
+        check (all >= 13 && ok == all, String::formatted ("HARDWARE-lähtöpisteet: %d / %d soi", ok, all));
+        check (fit == fitAll && fitAll == 4, String::formatted ("HARDWARE-kickit vastaavat mittauksia (%d / %d)", fit, fitAll));
+    }
     { // SAMPLER-MODUULI: sample tiedostosta, soitto, jako, tallennus ja lataus
         const File wav = dir.getChildFile ("test_kick_in.wav");
         {
