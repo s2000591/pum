@@ -192,4 +192,12 @@ Luvut: `docs/mittaukset/hardware_drum_machines.json`.
    558 / 55 (547 / 55), NORD 530 / 64 (516 / 63).
 2. **F2-tyyli MODERN HW**: tämän paketin 20.–80. persentiilit (Styles.h). Obscure-paketin profiili on 80S ROM.
 
-Ei vielä: samplerin sävelentunnistuksen tarkistus 41 kickillä ja 24 tomilla (`pitch_eval.py`).
+**Sävelentunnistuksen tarkistus** (`pitch_eval.py`, 3.12.2026): kickien loppusävel 27 / 41 oikein (alle puolisävelen;
+Obscure-paketissa 16 / 41), tomien 14 / 24. **Kickin alkusävel** vain 9 / 41 (alle 2 puolisävelen): arvio jää
+systemaattisesti matalaksi nopeassa pyyhkäisyssä (esim. Jomox 99 Hz, oikea 208 Hz), koska alkuikkuna keskiarvoistaa
+liian pitkältä ajalta. Ehdotus: alkusävel 1-4 ms:n ikkunasta tai pyyhkäisyn sovituksesta (ei vielä tehty).
+HR-16B:n kaksi kickiä luettiin selvästi liian matalalle (30 / 33 Hz, oikea noin 50 Hz).
+
+**Luupit (217):** iskujen tunnistus sekasoinnista oli liian epäluotettava groove- ja swing-mittaukseen, ja
+rumpukoneiden luupit ovat kvantisoituja; kaikki hyödyllinen saatiin yksittäisistä iskuista. Luupit poistettiin.
+Jatkossa paketeista kannattaa käyttää vain yksittäisiä iskuja (one-shots).
