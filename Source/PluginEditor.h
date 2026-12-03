@@ -219,6 +219,7 @@ private:
     void breakMenu();                 // BREAK: generaattori, DNB-äänet, kumoa
     void applyBreak (int style, double variation);
     void loadDnbSounds();
+    void saveLoopNow();
     void saveSeqUndo (bool withSounds);
     void showMode (int m);   // 0 = parametrit, 1 = sekvensseri, 2 = ohje, 3 = asetukset, 4 = logiikkasekvensseri, 5 = samplejen selain, 6 = mikseri
     void randomize();

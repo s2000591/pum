@@ -67,7 +67,7 @@ for p in sorted(glob.glob(sys.argv[1] + '/*.wav')):
                 'ghosts': sum(1 for h in hits if h['lvl_db'] <= top - 12),
                 'off_abs_ms': round(float(np.median(np.abs(offs))) if offs else 0, 1),
                 'swing_ms': round(float(np.median(od) - np.median(ev)) if ev and od else 0, 1),
-                'per16': round(len(hits) / total, 2)})
+                'per16': round(len(hits) / total, 2), 'hitlist': [[h['step'], h['off_ms'], h['kind'], h['lvl_db']] for h in hits]})
 json.dump(out, open(sys.argv[2] if len(sys.argv) > 2 else 'beats.json', 'w'), indent=0)
 for o in out:
     print(f"{o['name'][:34]:34s} {o['bars']}t {o['hits']:3d} isk. {o['per16']:.2f}/16 haamu {o['ghosts']:2d} poikk {o['off_abs_ms']:4.1f} ms swing {o['swing_ms']:+5.1f}")

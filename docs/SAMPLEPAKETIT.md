@@ -360,6 +360,11 @@ Löydökset:
 - **Time Stretch -virveli** on oma äänensä: vanhan samplerin aikavenytys tekee virvelin hännästä rakeisen, sointuvan
   surinan (painopiste 1 kHz, sekunnin mittainen).
 
+**Toteutettu (v0.19.0):** F8-ryhmä **DNB / JUNGLE** (RenderTest, -60 dB, suluissa mitattu): DNB KICK 152 (140) ja
+loppusävel 60,6 Hz (60); JUNGLE KICK 174 (176); JUMP UP KICK 138 (148), -20 dB 40 (45); SUB KICK 686 (693);
+DNB SNARE 138 (155); JUNGLE SNARE 156 (170); DNB HAT 92 (97); JUNGLE HAT 78 (83); TIME STRETCH SNARE -40 dB noin
+740 ms (~1049). Rytmilöydökset sekvensseriin ja break-generaattoriin (docs/SUUNNITELMA.md, Breakbeatit).
+
 ## Yhteenveto: genreprofiilit (3.12.2026)
 
 | | Kick -60 dB | Kickin loppusävel | Avoin hatti | Clapin purskeväli | Virvelin painopiste |

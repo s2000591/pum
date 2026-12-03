@@ -12,6 +12,7 @@ struct Start
     std::array<LayerSnap, kLayers> (*make)();
     int category = catClap;   // ladattaessa padin kategoria
     int choke = -1;           // ladattaessa padin choke-ryhmä (-1 = ei muuteta)
+    void (*padFx) (float*) = nullptr;   // MIXER-MODUULI: ladattaessa padin efektit (esim. aikavenytys), nullptr = ei muuteta
 };
 inline float startTrim (int i);
 
@@ -858,6 +859,10 @@ inline Pads ghostSnare() { return one (snare ({ { iSnTune, 220 }, { iSnBodyDecay
                                                    { iSnVelLevel, 1.0f }, { iSnVelWire, 0.7f } })); }
 inline Pads dnbHat() { return one (hatv (0, { { iHatDecay, 118 }, { iHatTune, 2 }, { iHatVelDecay, 0.4f } })); }
 inline Pads jungleHat() { return one (hatv (0, { { iHatDecay, 90 }, { iHatTune, 3 }, { iHatBits, 12 }, { iHatRomRate, 26000 }, { iHatVelDecay, 0.4f } })); }
+// aikavenytetty virveli: mitattu ~1 s, painopiste ~1 kHz (Time Stretch Snare); runko + venytys padin ketjussa
+inline Pads stretchSnare() { return one (snare ({ { iSnTune, 225 }, { iSnBodyDecay, 160 }, { iSnWireDecay, 200 }, { iSnWireHz, 2600 }, { iSnSnap, 0.4f },
+                                                     { iSnBits, 12 }, { iSnRate, 22000 }, { iSnLp, 8000 }, { iSnVelLevel, 1.0f } })); }
+inline void stretchSnareFx (float* p) { p[pStretch] = 6.0f; p[pGrainMs] = 38.0f; p[pStretchMix] = 1.0f; p[pStretchJit] = 0.05f; }
 inline Pads jungleRide() { return one (hatv (3, { { iHatDecay, 900 }, { iHatTune, 1 } })); }
 } // namespace st
 
@@ -933,7 +938,7 @@ inline const std::vector<Start>& starts()
         { "JUMP UP KICK", "DNB / JUNGLE", jumpUpKick, catKick, 0 }, { "SUB KICK", "DNB / JUNGLE", subKick, catKick, 0 },
         { "DNB SNARE", "DNB / JUNGLE", dnbSnare, catSnare, 0 }, { "JUNGLE SNARE", "DNB / JUNGLE", jungleSnare, catSnare, 0 },
         { "GHOST SNARE", "DNB / JUNGLE", ghostSnare, catSnare, 0 }, { "DNB HAT", "DNB / JUNGLE", dnbHat, catHat, 1 },
-        { "JUNGLE HAT", "DNB / JUNGLE", jungleHat, catHat, 1 }, { "JUNGLE RIDE", "DNB / JUNGLE", jungleRide, catCymbal, 0 },
+        { "JUNGLE HAT", "DNB / JUNGLE", jungleHat, catHat, 1 }, { "TIME STRETCH SNARE", "DNB / JUNGLE", stretchSnare, catSnare, 0, stretchSnareFx }, { "JUNGLE RIDE", "DNB / JUNGLE", jungleRide, catCymbal, 0 },
         { "PSY KICK 47", "PSY (MEASURED)", psyKick47, catKick, 0 }, { "PSY KICK HEAD", "PSY (MEASURED)", psyKickHead, catKick, 0 },
         { "TECHNO KICK", "TECHNO HITS", tkKick, catKick, 0 }, { "TECHNO SNARE", "TECHNO HITS", tkSnare, catSnare, 0 }, { "TECHNO CLAP", "TECHNO HITS", tkClap },
         { "TECHNO CLOSED HAT", "TECHNO HITS", tkClosedHat, catHat, 1 }, { "TECHNO OPEN HAT", "TECHNO HITS", tkOpenHat, catHat, 1 },

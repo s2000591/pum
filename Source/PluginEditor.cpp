@@ -1151,12 +1151,12 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
         juce::String::fromUTF8 ("F2 RAND     satunnaistaa kerroksen rumpualueen sisällä (lukitut pysyvät)"),
         juce::String::fromUTF8 ("            oikea klikkaus / Shift+F2 = tyyli: FREE tai 80S ROM (mitattujen 80-luvun koneiden alueet)"),
         juce::String::fromUTF8 ("F3 VAR x8   kahdeksan pientä muunnelmaa suoraan WAVeiksi"),
-        juce::String::fromUTF8 ("F5 SEQ      sekvensseri: klikkaus = isku, oikea klikkaus / shift = aksentti; F9 = play"),
+        juce::String::fromUTF8 ("F5 SEQ      sekvensseri: klikkaus = isku, Shift = aksentti, Alt = haamu, oikea klikkaus = valikko (rullat); STEPS 16/32, GROOVE, VARY, BREAK; F9 = play"),
         juce::String::fromUTF8 ("            LOGIC-välilehti: rytmit Boolen logiikalla (jakajat, AND / XOR -matriisi, laskuri); EXAMPLES"),
         juce::String::fromUTF8 ("SAMPLE      pudota tiedosto padille; Ctrl+B = selain (nuolet selaavat ja soittavat); [ ] = kansion edellinen / seuraava"),
         juce::String::fromUTF8 ("F6/F7       kopioi / liitä koko padi"),
-        juce::String::fromUTF8 ("F8 INIT     lähtöpisteet genreittäin (158): classic, acoustic, 80s, chip, techno, house, goa/psy, trap, experimental, cymbal, hat, kick, snare, perc, rom 80s"),
-        juce::String::fromUTF8 ("F10 SAVE    tallentaa juuri kuullun iskun: <kansio>/<kategoria><nnn>.wav, ei dialogeja"),
+        juce::String::fromUTF8 ("F8 INIT     lähtöpisteet genreittäin: classic, acoustic, 80s, chip, techno, house, goa/psy, trap, experimental, cymbal, hat, kick, snare, perc, rom 80s, trance, psy, techno, dnb / jungle"),
+        juce::String::fromUTF8 ("F10 SAVE    tallentaa juuri kuullun iskun: <kansio>/<kategoria><nnn>.wav; sekvensserissä (F5) kuvion luupiksi loopNNN_BPMbpm.wav"),
         juce::String::fromUTF8 ("F11 SETUP   tallennuskansio, normalisointi, teema"),
         juce::String::fromUTF8 ("F12 MIX     padin EQ (vedä pisteitä), kompressori, clip ja sendit; kaiku, viive ja master. Mukana WAV-tallennuksessa"),
         juce::String::fromUTF8 ("SPACE       soita valittu padi"),
@@ -1284,6 +1284,10 @@ void PumEditor::buildMixRows()
         padD.push_back ({ pDisperse, "PHASE", "DISPERSE", 0, 32, 0, 8, uInt, 0, 16, nullptr, 0, "All-pass-asteet (0 = pois): ryhmäviive kasautuu taajuudelle FREQ, isku venyy chirpiksi (Disperser)." });
         padD.push_back ({ pDispHz, "PHASE", "FREQ", 20, 5000, 150, 150, uHz, 60, 800, nullptr, 0, "Dispersion keskitaajuus." });
         padD.push_back ({ pPhaseBand, "PHASE", "BAND", 0, 2000, 0, 250, uHz, 0, 400, nullptr, 0, "Vain tämän alapuoli käsitellään (0 = koko signaali). Esim. 250 Hz: kiertää alapään, isku pysyy." });
+        padD.push_back ({ pStretch, "STRETCH", "STRETCH", 1, 8, 1, 2, uRatio, 1, 6, nullptr, 0, "Vanhan samplerin aikavenytys (jungle-virveli): häntä venyy tämän verran, sävel pysyy. 1 = pois. Jokainen isku venytetään alusta. Ketjun alussa." });
+        padD.push_back ({ pGrainMs, "STRETCH", "GRAIN", 5, 200, 40, 40, uMs, 20, 80, nullptr, 0, "Jyvän pituus: määrää hännän pörinän (noin 2000 / GRAIN Hz, esim. 40 ms = 50 Hz). Lyhyt = metallinen, pitkä = kaikuisa." });
+        padD.push_back ({ pStretchMix, "STRETCH", "MIX", 0, 1, 1, 0, uPct, 0.5f, 1, nullptr, 0, "Venytetyn osuus." });
+        padD.push_back ({ pStretchJit, "STRETCH", "JITTER", 0, 1, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Jyvien paikan hajonta: pehmeämpi, vähemmän sointuva häntä." });
         padD.push_back ({ pClip, "CLIP", "DRIVE", 0, 24, 0, 0, uDb, 0, 6, nullptr, 0, "Clipperin ajo (0 = pois). Katto 0 dBFS." });
         // kitin mikseri
         mixD.push_back ({ mRevType, "REVERB", "TYPE", 0, 2, 0, 0, uChoice, 0, 0, revTypeNames(), 3, "ROOM (kuvalähdehuone), PLATE (Dattorro), HALL (FDN)." });
@@ -1310,7 +1314,7 @@ void PumEditor::buildMixRows()
     // sarakkeet: { osiot }, alku-y
     struct Col { std::vector<const char*> secs; int y; bool pad; };
     const std::vector<Col> cols = {
-        { { "EQ 1", "EQ 2" }, y0 + 180, true }, { { "EQ 3", "SENDS" }, y0 + 180, true }, { { "COMP", "CLIP", "PHASE" }, y0, true },
+        { { "EQ 1", "EQ 2" }, y0 + 180, true }, { { "EQ 3", "SENDS" }, y0 + 180, true }, { { "COMP", "CLIP", "PHASE", "STRETCH" }, y0, true },
         { { "REVERB", "DELAY" }, y0, false }, { { "MASTER COMP", "MULTIBAND", "LIMITER" }, y0, false } };
     for (int ci = 0; ci < (int) cols.size(); ++ci)
     {
@@ -1716,6 +1720,11 @@ void PumEditor::applyStart()
         auto& pp = e.proc.kit.pad[(size_t) e.ctx.pad].p;
         if (st.category != catClap) pp[pCategory].store ((float) st.category);
         if (st.choke >= 0) pp[pChoke].store ((float) st.choke);
+        if (st.padFx != nullptr)   // MIXER-MODUULI
+        {
+            float f[kPadFloats]; for (int i = 0; i < kPadFloats; ++i) f[i] = pp[(size_t) i].load();
+            st.padFx (f); for (int i = pFxFirst; i <= pFxLast; ++i) pp[(size_t) i].store (f[i]);
+        }
         e.ctx.layer = 0;
         e.ctx.dataChanged();
         e.refreshAll();
@@ -1790,6 +1799,12 @@ void PumEditor::applyBreak (int style, double variation)
     seq.repaint();
     ctx.status (juce::String ("GENERATED ") + steps::breakStyleName (style) + " (32 STEPS, BREAK > UNDO restores)");
 }
+void PumEditor::saveLoopNow()
+{
+    const auto f = proc.saveLoop();
+    ctx.status (f.existsAsFile() ? "SAVED LOOP " + f.getFileName() + " (" + juce::String (proc.lastLoopCues) + " CUES, LOOP MARKERS)" : juce::String ("SAVE FAILED: check folder (F11)"));
+    refreshAll();
+}
 void PumEditor::breakMenu()
 {
     juce::PopupMenu m, gen;
@@ -1799,6 +1814,7 @@ void PumEditor::breakMenu()
     m.addSubMenu ("GENERATE", gen);
     m.addSubMenu ("GENERATE + VARIATION", var);
     m.addSeparator();
+    m.addItem (3, "SAVE LOOP WAV (F10)");
     m.addItem (1, "LOAD DNB SOUNDS TO PADS 1-6");
     m.addItem (2, "UNDO " + (seqUndo.valid ? seqUndo.what : juce::String()), seqUndo.valid);
     juce::Component::SafePointer<PumEditor> sp (this);
@@ -1809,6 +1825,7 @@ void PumEditor::breakMenu()
         if (r >= 100 && r < 200) e.applyBreak (r - 100, 0.0);
         else if (r >= 200) e.applyBreak (r - 200, 0.6);
         else if (r == 1) e.loadDnbSounds();
+        else if (r == 3) e.saveLoopNow();
         else if (r == 2 && e.seqUndo.valid)
         {
             auto& u = e.seqUndo;
@@ -1866,6 +1883,7 @@ void PumEditor::fkey (int k)
         case 9: if (! proc.lite) { proc.seqPlaying.store (! proc.seqPlaying.load()); showMode (mode); } break;
         case 10:
         {
+            if (mode == 1 && ! proc.lite) { saveLoopNow(); break; }   // sekvensserinäkymässä: kuvio luupiksi
             const auto f = proc.saveWav (ctx.pad);
             ctx.status (f.existsAsFile() ? "SAVED " + f.getFileName() : juce::String ("SAVE FAILED: check folder (F11)"));
             refreshAll();

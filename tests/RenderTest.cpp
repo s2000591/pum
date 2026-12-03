@@ -200,6 +200,51 @@ int main (int argc, char** argv)
             check (S::level (v) == S::lvGhost && S::hits (v) == 3 && S::crescendo (v) && b.kit.seqLen.load() == 32 && std::abs (b.kit.groove.load() - 0.5f) < 1e-4f && std::abs (b.kit.vary.load() - 0.25f) < 1e-4f,
                    "sekvensseri: tila (haamu, rulla, crescendo, 32 askelta, groove, vary)");
         }
+        {   // SAVE LOOP: DNB-äänet padeille 1-6, generoitu break, 32 askelta 174 BPM -> WAV kuvion mittaisena, cue-pisteet ja luuppi
+            PumProcessor pr;
+            if (auto* v = pr.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+            const char* nm[] = { "DNB KICK", "DNB SNARE", "GHOST SNARE", "DNB HAT", "JUNGLE RIDE", "TIME STRETCH SNARE" };
+            for (int p = 0; p < 6; ++p)
+                for (int i = 0; i < (int) pum::starts().size(); ++i)
+                    if (String (pum::starts()[(size_t) i].name) == nm[p])
+                    {
+                        const auto L = pum::makeStart (i);
+                        for (int l = 0; l < pum::kLayers; ++l) pum::writeLayer (pr.kit.pad[(size_t) p].layer[(size_t) l], L[(size_t) l]);
+                        pr.kit.pad[(size_t) p].p[pum::pCategory].store ((float) pum::starts()[(size_t) i].category);
+                        pr.padNames.set (p, nm[p]);
+                        if (auto fx = pum::starts()[(size_t) i].padFx)
+                        { float f2[pum::kPadFloats]; for (int k = 0; k < pum::kPadFloats; ++k) f2[k] = pr.kit.pad[(size_t) p].p[(size_t) k].load();
+                          fx (f2); for (int k = pum::pFxFirst; k <= pum::pFxLast; ++k) pr.kit.pad[(size_t) p].p[(size_t) k].store (f2[k]); }
+                    }
+            for (int p = 0; p < pum::kPads; ++p) { pr.kit.pad[(size_t) p].p[pum::pCategory].store ((float) (p < 6 ? (int) pr.kit.pad[(size_t) p].p[pum::pCategory].load() : pum::catFx)); for (auto& c : pr.kit.seq[(size_t) p]) c.store (0); }
+            const auto pt = S::generate (S::bsAmen, 0.5, 11);
+            for (int st = 0; st < 32; ++st)
+            {
+                pr.kit.seq[0][(size_t) st].store (pt.kick[(size_t) st]); pr.kit.seq[1][(size_t) st].store (pt.snare[(size_t) st]);
+                pr.kit.seq[2][(size_t) st].store (pt.ghost[(size_t) st]); pr.kit.seq[3][(size_t) st].store (pt.hat[(size_t) st]);
+            }
+            pr.kit.seq[5][30].store (S::make (S::lvOn));   // aikavenytetty virveli toisen tahdin loppuun
+            pr.kit.seqLen.store (32); pr.kit.bpm.store (174.0f); pr.kit.groove.store (0.5f);
+            pr.kit.mix[pum::mRevLevel].store (-14.0f); pr.kit.pad[1].p[pum::pSendRev].store (0.15f);
+            render (pr, {}, 0.1);   // valmistelu (näytetaajuus)
+            pr.tempoNow.store (174.0);
+            const auto out = dir.getChildFile ("loops"); out.deleteRecursively(); out.createDirectory();
+            pr.setOutputFolder (out);
+            const auto f = pr.saveLoop();
+            WavAudioFormat wf;
+            std::unique_ptr<AudioFormatReader> rd (wf.createReaderFor (new FileInputStream (f), true));
+            const int expect = (int) std::lround (32 * 60.0 / 174.0 / 4.0 * SR);
+            if (rd)
+            {
+                const auto md = rd->metadataValues;
+                const int nc = md.getValue ("NumCuePoints", "0").getIntValue();
+                check (std::abs ((int) rd->lengthInSamples - expect) <= 1 && nc >= 12 && md.getValue ("Loop0End", "0").getIntValue() == expect - 1,
+                       String::formatted ("SAVE LOOP: %s, %d näytettä (odotus %d), %d cue-pistettä, luuppi %s",
+                                          f.getFileName().toRawUTF8(), (int) rd->lengthInSamples, expect, nc, md.getValue ("Loop0End", "-").toRawUTF8()));
+                f.copyFileTo (dir.getChildFile ("dnb_break_demo.wav"));
+            }
+            else check (false, "SAVE LOOP: WAV ei aukea (" + f.getFullPathName() + ")");
+        }
         for (int st = 0; st < S::bsCount; ++st)
         {
             const auto pt = S::generate (st, 0.6, 7);
@@ -570,6 +615,23 @@ int main (int argc, char** argv)
             const float r2 = di.getRMSLevel (0, 0, di.getNumSamples());
             check (std::abs (20 * std::log10 (r2 / r0)) < 0.5 && finitePk (di) < 1.5f, String::formatted ("mikseri: DISPERSE 24 säilyttää energian (%.2f dB)", 20 * std::log10 (r2 / r0)));
             P[pum::pDisperse].store (0.0f);
+        }
+        // aikavenytys: TIME STRETCH SNARE (lähtöpiste + padin STRETCH) soi mitatun pituisena (~1 s, painopiste ~1 kHz)
+        {
+            PumProcessor ps;
+            if (auto* v = ps.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+            int si = -1; for (int i = 0; i < (int) pum::starts().size(); ++i) if (String (pum::starts()[(size_t) i].name) == "TIME STRETCH SNARE") si = i;
+            const auto L = pum::makeStart (jmax (0, si));
+            for (int l = 0; l < pum::kLayers; ++l) pum::writeLayer (ps.kit.pad[2].layer[(size_t) l], L[(size_t) l]);
+            const auto dryS = render (ps, { { 0.05, pum::kFirstNote + 2, 127 } }, 2.0);
+            float f[pum::kPadFloats]; for (int i = 0; i < pum::kPadFloats; ++i) f[i] = ps.kit.pad[2].p[(size_t) i].load();
+            if (si >= 0 && pum::starts()[(size_t) si].padFx) pum::starts()[(size_t) si].padFx (f);
+            for (int i = pum::pFxFirst; i <= pum::pFxLast; ++i) ps.kit.pad[2].p[(size_t) i].store (f[i]);
+            const auto wetS = render (ps, { { 0.05, pum::kFirstNote + 2, 127 } }, 2.0);
+            auto t40 = [] (const AudioBuffer<float>& x) { float pk = x.getMagnitude (0, 0, x.getNumSamples()); int last = 0;
+                for (int i = 0; i < x.getNumSamples(); ++i) if (std::abs (x.getSample (0, i)) > pk * 0.01f) last = i; return last * 1000.0 / SR - 50.0; };
+            check (si >= 0 && t40 (wetS) > 3.0 * t40 (dryS) && t40 (wetS) > 600 && finitePk (wetS) < 1.5f,
+                   String::formatted ("mikseri: TIME STRETCH SNARE venyy (-40 dB %.0f -> %.0f ms, mitattu ~1049)", t40 (dryS), t40 (wetS)));
         }
         // kompressorimallit: kaikki soivat äärellisinä ja vaimentavat
         bool allOk = true; float worstGr = 99;

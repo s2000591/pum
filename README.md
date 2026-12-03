@@ -172,7 +172,9 @@ Jokainen padi kulkee oman ketjunsa läpi, ja padit summautuvat väylien kautta m
 - **Padin ketju** (valitun padin): parametrinen **EQ** kolmella kaistalla (LOW CUT, LOW SHELF, PEAK, HIGH SHELF,
   HIGH CUT). Käyrää muokataan vetämällä pisteitä: vaaka = taajuus, pysty = vahvistus, rulla = Q, tuplaklikkaus =
   0 dB, oikea klikkaus = tyyppi. Käyrä lasketaan samoista kertoimista kuin ääni. Sen jälkeen **kompressori** ja
-  **clipperi**, ja lopuksi **sendit** kaiku- ja viiveväylälle.
+  **clipperi**, ja lopuksi **sendit** kaiku- ja viiveväylälle. Ketjun alussa **STRETCH** (vanhan samplerin rakeinen
+  aikavenytys: jungle-virvelin surisevan sointuva häntä; STRETCH 1–8, GRAIN, MIX, JITTER; jokainen isku venytetään
+  alusta) ja EQ:n jälkeen **PHASE** (ROTATE, DISPERSE, BAND).
 - **Kompressorin mallit:** CLEAN, FET (1176-henkinen), FET ALL (1176:n kaikki napit), OPTO (LA-2A-henkinen,
   kaksivaiheinen palautuminen ja muisti), VCA BUS (SSL-väylä-henkinen, auto-release) ja VARI-MU (Fairchild-henkinen,
   suhde kasvaa tason mukana). Samat nupit kaikissa; vaimennus näkyy otsikon GR-lukemana.
@@ -195,6 +197,23 @@ mallin mukaan, lisäksi kohinapurske ja sävelverho. Mallit: **KLOP** (puupalikk
 MARIMBA, TRIANGLE ja SHAKER. Säätimet: sävel, decay, sävy, hajonta (materiaali), vaimennus, kapulan kovuus,
 lyöntikohta, sävelverho, kohina, **ROLL** (2-5 iskua: klop-klop-klop), **LIFE** (käsin soitettu vaihtelu), leveys,
 särö ja suotimet. Oikean yläkulman kuva näyttää mallin moodit. 21 lähtöpistettä PERC-valikossa.
+
+## Sekvensseri ja breakbeatit (F5)
+
+Askeleella on neljä tilaa: isku, **aksentti** (Shift+klikkaus), **haamu** (Alt+klikkaus; noin 10–14 dB hiljaisempi)
+ja tyhjä. Oikea klikkaus avaa valikon: voimakkuus ja **rullat** x2–x4 (myös voimistuva). **STEPS 16 / 32**: kaksi
+tahtia (DnB- ja jungle-breakit ovat yleensä kahden tahdin mittaisia). **GROOVE**: mikroajoitus mitatuista
+nopeutetuista funk-breakeistä. **VARY**: soitto vaihtelee tahti kerrallaan (haamut, virvelin tuplaiskut, joka
+neljännen tahdin fill-rulla) padin kategorian mukaan; itse kuvio ei muutu.
+
+**BREAK**-nappi: kuvion generointi tyyleillä TWO-STEP, JUNGLE, JUMP UP, AMEN-STYLE ja ROLLER (padit kategorian
+mukaan: kick, virveli tai taputus, toinen virveli = haamut, hatti, symbaali), DNB-äänet padeille 1–6, **SAVE LOOP**
+ja yhden tason kumoa. **F10 sekvensserinäkymässä** tallentaa kuvion luupiksi (`loopNNN_174bpm.wav`): tarkalleen
+kuvion mittainen, hännät kiertyvät alkuun, cue-pisteet iskujen kohdalla ja luuppimerkit. Renoisessa tasajako 16 tai
+32 osaan osuu suoraan askeliin.
+
+Esimerkki: [AMEN-STYLE, 174 BPM, DNB-äänet](samples/159_dnb_break_amen.mp3) (generoitu, groove 50 %, viimeisenä
+aikavenytetty virveli).
 
 ## Logiikkasekvensseri (LOGIC)
 
@@ -229,6 +248,7 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 - **ACOUSTIC**: [CROWD](samples/04_crowd.mp3) · [SOLO HAND](samples/12_solo_hand.mp3) · [CUPPED](samples/13_cupped.mp3) · [FLAT SLAP](samples/14_flat_slap.mp3) · [STADIUM](samples/15_stadium.mp3) · [FINGER SNAP](samples/16_finger_snap.mp3)
 - **80S**: [GATED 80S](samples/17_gated_80s.mp3) · [REVERSE](samples/18_reverse.mp3) · [POWER CLAP](samples/19_power_clap.mp3)
 - **CHIP**: [CHIP NES](samples/05_chip_nes.mp3) · [GAME BOY](samples/20_game_boy.mp3) · [C64](samples/21_c64.mp3) · [AMIGA](samples/22_amiga.mp3)
+- **DNB / JUNGLE** (mitattu, docs/SAMPLEPAKETIT.md): DNB KICK, JUNGLE KICK, JUMP UP KICK, SUB KICK, DNB SNARE, JUNGLE SNARE, GHOST SNARE, TIME STRETCH SNARE (lataa myös padin STRETCH-asetukset), DNB HAT, JUNGLE HAT, JUNGLE RIDE
 - **TECHNO**: [TECHNO METAL](samples/06_techno_metal.mp3) · [WAREHOUSE](samples/23_warehouse.mp3) · [MINIMAL CLICK](samples/24_minimal_click.mp3) · [INDUSTRIAL](samples/25_industrial.mp3) · [HARD TECHNO](samples/26_hard_techno.mp3)
 - **HOUSE**: [GARAGE](samples/27_garage.mp3) · [DEEP HOUSE](samples/28_deep_house.mp3) · [DISCO](samples/29_disco.mp3)
 - **GOA / PSY**: [GOA](samples/08_goa.mp3) · [PSY TIGHT](samples/30_psy_tight.mp3) · [FULL-ON](samples/31_full-on.mp3) · [DARK PSY](samples/32_dark_psy.mp3)
@@ -245,6 +265,12 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **3.12.2026, v0.19.0:** drum & bass ja breakbeatit (SampleRadarin "Drum & Bass Essentials" -mittaukset).
+  - F8: ryhmä **DNB / JUNGLE** (11) ja F2-tyyli **DNB / JUNGLE**.
+  - Sekvensseri: **haamuiskut**, **rullat** x2–x4 (voimistuva), **32 askelta**, **GROOVE** (mitattu break-ajoitus),
+    **VARY** (tahtikohtainen muunnelma), **BREAK**-generaattori viidellä tyylillä, DNB-äänet padeille ja kumoa.
+  - F10 sekvensserissä: **SAVE LOOP** (kuvion mittainen WAV, cue-pisteet ja luuppimerkit).
+  - F12: padin ketjun alkuun **STRETCH** (rakeinen aikavenytys, kirjaston `kfx::Venytys`).
 - **3.12.2026, v0.18.0:** psytrance-videon (kick + basso) ideat.
   - F12 MIX, padin ketju: uusi osio **PHASE** (EQ:n jälkeen, ennen kompressoria). ROTATE 0–360° kiertää vaihetta
     kaikilla taajuuksilla tasoa muuttamatta (kickin ja basson yhteensovitus), DISPERSE + FREQ venyttää iskun

@@ -158,34 +158,17 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
         const double a = seqPos, b = seqPos + sps * total;
         const double swing = kit.swing.load(), groove = kit.groove.load(), varyAmt = kit.vary.load();
         const int len = kit.seqLen.load() > 16 ? 32 : 16;
-        int roles[kPads];
-        for (int p = 0; p < kPads; ++p)
-        {
-            const int c = (int) kit.pad[(size_t) p].p[pCategory].load();
-            roles[p] = c == catKick ? pum::steps::roKick : (c == catSnare || c == catClap) ? pum::steps::roSnare
-                     : c == catHat ? pum::steps::roHat : c == catCymbal ? pum::steps::roRide : pum::steps::roNone;
-        }
+        int roles[kPads]; seqRoles (kit, roles);
         for (long k = (long) std::floor (a) - 2; k <= (long) std::floor (b) + 1; ++k)
         {
             if (k < 0) continue;
-            const int step = (int) (k % len);
-            const double tk = (double) k + ((k & 1) ? swing * 0.5 : 0.0) + groove * pum::steps::grooveBreak ((int) (k % 16));
-            if (tk >= a && tk < b) seqStepUi.store (step);
-            for (int p = 0; p < kPads; ++p)
+            const double tk = seqStepEvents (kit, k, len, swing, groove, varyAmt, roles, [&] (double ti, int p, float vel, float db)
             {
-                uint8_t st = kit.seq[(size_t) p][(size_t) step].load();
-                if (varyAmt > 0.0f) st = pum::steps::vary (st, roles[p], p, step, k / 16, len, varyAmt, 0x51u);
-                const int lvl = pum::steps::level (st);
-                if (lvl == 0) continue;
-                const int n = pum::steps::hits (st);
-                for (int i = 0; i < n; ++i)
-                {
-                    const double ti = tk + (double) i / n;
-                    if (ti < a || ti >= b || nEv >= (int) evs.size()) continue;
-                    const int at = juce::jlimit (0, total - 1, (int) ((ti - a) / sps));
-                    evs[(size_t) nEv++] = { at, p, pum::steps::rollVel (pum::steps::velocity (lvl), i, n, pum::steps::crescendo (st)), pum::steps::levelDb (lvl) };
-                }
-            }
+                if (ti < a || ti >= b || nEv >= (int) evs.size()) return;
+                const int at = juce::jlimit (0, total - 1, (int) ((ti - a) / sps));
+                evs[(size_t) nEv++] = { at, p, vel, db };
+            });
+            if (tk >= a && tk < b) seqStepUi.store ((int) (k % len));
         }
         // LOGIC-MODUULI: logiikkasekvensseri omalla tahdillaan (RATE), swing vain 1/16:lla
         if (logic.get (pum::logic::lOn) > 0.5f)
@@ -502,7 +485,7 @@ juce::File PumProcessor::nextFileFor (int pad) const
     return folder.getChildFile (prefix + juce::String (maxN + 1).paddedLeft ('0', 3) + ".wav");
 }
 
-bool PumProcessor::writeWavFile (const juce::File& f, std::vector<float>& L, std::vector<float>& R, int n)
+bool PumProcessor::writeWavFile (const juce::File& f, std::vector<float>& L, std::vector<float>& R, int n, const std::unordered_map<juce::String, juce::String>* meta)
 {
     if (n <= 0) return false;
     if (normalizeOn())
@@ -517,6 +500,7 @@ bool PumProcessor::writeWavFile (const juce::File& f, std::vector<float>& L, std
     if (! static_cast<juce::FileOutputStream*> (out.get())->openedOk()) return false;
     juce::WavAudioFormat wav;
     auto opts = juce::AudioFormatWriterOptions().withSampleRate (currentSampleRate()).withNumChannels (2).withBitsPerSample (24);
+    if (meta != nullptr) opts = opts.withMetadataValues (*meta);
     auto writer = wav.createWriterFor (out, opts);
     if (! writer) return false;
     const float* chans[2] = { L.data(), R.data() };
@@ -533,6 +517,108 @@ void PumProcessor::renderLayersToWav (int pad, const std::array<LayerSnap, kLaye
     readMix (mixOff); offline.setMix (mixOff);   // MIXER-MODUULI: WAV sisältää padin ketjun, väylät ja masterin
     const int n = renderHit (offline, layers, pd.p[pLevel].load(), pd.p[pPan].load(), vel, seed, L, R, 6.0, pad);
     writeWavFile (f, L, R, n);
+}
+
+// ---------------------------------------------------------------------------
+// Sekvensserin askeleen iskut (reaaliaika ja SAVE LOOP): swing, groove, VARY ja rullat. Palauttaa askeleen ajan
+// (16-osina). f (aika 16-osina, padi, velocity, lisätaso dB).
+void PumProcessor::seqRoles (const Kit& kit, int* roles)
+{
+    for (int p = 0; p < kPads; ++p)
+    {
+        const int c = (int) kit.pad[(size_t) p].p[pCategory].load();
+        roles[p] = c == catKick ? pum::steps::roKick : (c == catSnare || c == catClap) ? pum::steps::roSnare
+                 : c == catHat ? pum::steps::roHat : c == catCymbal ? pum::steps::roRide : pum::steps::roNone;
+    }
+}
+template <typename F>
+double PumProcessor::seqStepEvents (const Kit& kit, long k, int len, double swing, double groove, double varyAmt, const int* roles, F&& f)
+{
+    const int step = (int) (k % len);
+    const double tk = (double) k + ((k & 1) ? swing * 0.5 : 0.0) + groove * pum::steps::grooveBreak ((int) (k % 16));
+    for (int p = 0; p < kPads; ++p)
+    {
+        uint8_t st = kit.seq[(size_t) p][(size_t) step].load();
+        if (varyAmt > 0.0) st = pum::steps::vary (st, roles[p], p, step, k / 16, len, varyAmt, 0x51u);
+        const int lvl = pum::steps::level (st);
+        if (lvl == 0) continue;
+        const int n = pum::steps::hits (st);
+        for (int i = 0; i < n; ++i)
+            f (tk + (double) i / n, p, pum::steps::rollVel (pum::steps::velocity (lvl), i, n, pum::steps::crescendo (st)), pum::steps::levelDb (lvl));
+    }
+    return tk;
+}
+
+// SAVE LOOP: kuvio (16 tai 32 askelta) WAViksi tarkalleen kuvion mittaisena. Kuvio soitetaan kahdesti ja talteen
+// otetaan toinen kierros, jolloin hännät kiertyvät alkuun (saumaton luuppi). WAVissa: cue-pisteet jokaisen iskun
+// kohdalla (nimet: askel ja padit), smpl-luuppi koko pituudelta. Renoisessa: Slices > tasajako 16 / 32 osaan osuu
+// suoraan askeliin (ilman groovea), tai cue-pisteet ohjelmissa, jotka lukevat ne.
+juce::File PumProcessor::saveLoop()
+{
+    const juce::ScopedLock sl (offlineLock);
+    const double fsr = currentSampleRate();
+    auto eng = std::make_unique<pum::Engine> (32, 16, 8, 8, 16, 16);
+    eng->prepare (fsr);
+    const double bpm = juce::jlimit (30.0, 300.0, (double) tempoNow.load());
+    eng->setTempo (bpm);
+    pum::MixSnap ms; readMix (ms); eng->setMix (ms);
+    const int len = kit.seqLen.load() > 16 ? 32 : 16;
+    const double spx = 60.0 / bpm / 4.0 * fsr;   // näytettä / 16-osa
+    const int loopN = (int) std::lround (len * spx);
+    struct E { int at; int pad; float vel, db; };
+    std::vector<E> ev;
+    int roles[kPads]; seqRoles (kit, roles);
+    const double swing = kit.swing.load(), groove = kit.groove.load(), varyAmt = kit.vary.load();
+    for (long k = 0; k < 2L * len; ++k)
+        seqStepEvents (kit, k, len, swing, groove, varyAmt, roles, [&] (double t, int p, float vel, float db)
+        { ev.push_back ({ (int) std::lround (t * spx), p, vel, db }); });
+    std::stable_sort (ev.begin(), ev.end(), [] (const E& x, const E& y) { return x.at < y.at; });
+    std::vector<float> L ((size_t) (2 * loopN), 0.0f), R ((size_t) (2 * loopN), 0.0f);
+    juce::Random rnd (1234);
+    size_t e = 0;
+    for (int pos = 0; pos < 2 * loopN; )
+    {
+        while (e < ev.size() && ev[e].at <= pos) { eng->triggerFromKit (kit, ev[e].pad, ev[e].vel, (uint32_t) rnd.nextInt(), ev[e].db); ++e; }
+        int next = 2 * loopN;
+        if (e < ev.size()) next = juce::jmin (next, ev[e].at);
+        const int m = juce::jmin (256, juce::jmax (1, next - pos));
+        eng->render (L.data() + pos, R.data() + pos, m);
+        pos += m;
+    }
+    std::vector<float> oL (L.begin() + loopN, L.end()), oR (R.begin() + loopN, R.end());
+    // cue-pisteet: toisen kierroksen iskut kuvion alusta laskettuna, yksi per isku-ajankohta
+    std::unordered_map<juce::String, juce::String> md;
+    int nc = 0;
+    for (size_t i = 0; i < ev.size(); )
+    {
+        if (ev[i].at < loopN || ev[i].at >= 2 * loopN) { ++i; continue; }
+        const int at = ev[i].at - loopN;
+        juce::String names;
+        size_t j = i;
+        for (; j < ev.size() && ev[j].at == ev[i].at; ++j) names << (names.isEmpty() ? "" : "+") << padNames[ev[j].pad];
+        const juce::String c = "Cue" + juce::String (nc);
+        md[c + "Identifier"] = juce::String (nc + 1);
+        md[c + "Offset"] = juce::String (at); md[c + "BlockStart"] = "0"; md[c + "ChunkStart"] = "0";
+        const juce::String lb = "CueLabel" + juce::String (nc);
+        md[lb + "Identifier"] = juce::String (nc + 1);
+        md[lb + "Text"] = juce::String (at / spx + 1.0, 2) + " " + names;
+        ++nc; i = j;
+    }
+    md["NumCuePoints"] = juce::String (nc); md["NumCueLabels"] = juce::String (nc);
+    md["NumSampleLoops"] = "1"; md["Loop0Identifier"] = "0"; md["Loop0Type"] = "0";
+    md["Loop0Start"] = "0"; md["Loop0End"] = juce::String (loopN - 1);
+    md["MidiUnityNote"] = "60";
+    const auto folder = outputFolder();
+    int maxN = 0;
+    if (folder.isDirectory())
+        for (const auto& de : juce::RangedDirectoryIterator (folder, false, "loop*.wav", juce::File::findFiles))
+        {
+            const auto num = de.getFile().getFileNameWithoutExtension().substring (4).upToFirstOccurrenceOf ("_", false, false);
+            if (num.containsOnly ("0123456789") && num.isNotEmpty()) maxN = juce::jmax (maxN, num.getIntValue());
+        }
+    const auto f = folder.getChildFile ("loop" + juce::String (maxN + 1).paddedLeft ('0', 3) + "_" + juce::String (juce::roundToInt (bpm)) + "bpm.wav");
+    lastLoopCues = nc;
+    return writeWavFile (f, oL, oR, loopN, &md) ? f : juce::File();
 }
 
 juce::File PumProcessor::saveWav (int pad)

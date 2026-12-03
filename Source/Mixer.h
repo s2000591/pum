@@ -13,6 +13,7 @@
 #include "Reverbs.h"
 #include "Delays.h"
 #include "Phase.h"
+#include "Stretch.h"
 
 namespace pum
 {
@@ -25,7 +26,8 @@ enum PadFxIdx
     pOut = 26,                       // lähtö: 0 = MAIN, 1..7 = OUT 2..8 (multi-out)
     pFxBypass = 27,                  // 1 = padin ketju ja sendit ohi (äänen suunnittelu kuivana)
     pRotate = 28, pDisperse = 29, pDispHz = 30, pPhaseBand = 31,   // vaiheenkiertäjä (EQ:n jälkeen, ennen kompressoria)
-    pFxFirst = pEqBase, pFxLast = pPhaseBand,
+    pStretch = 32, pGrainMs = 33, pStretchMix = 34, pStretchJit = 35,   // aikavenytys (ketjun alussa); 36..39 vapaita
+    pFxFirst = pEqBase, pFxLast = pStretchJit,
 };
 constexpr int kAuxOuts = 7;
 inline const char* const* outNames() { static const char* n[] = { "MAIN", "OUT 2", "OUT 3", "OUT 4", "OUT 5", "OUT 6", "OUT 7", "OUT 8" }; return n; }
@@ -82,6 +84,7 @@ inline void padFxDefaults (float* p)
     p[pCompModel] = 0; p[pCompThr] = -18; p[pCompRatio] = 1; p[pCompAtk] = 5; p[pCompRel] = 150; p[pCompMakeup] = 0; p[pCompMix] = 1;
     p[pClip] = 0; p[pSendRev] = 0; p[pSendDly] = 0; p[pOut] = 0; p[pFxBypass] = 0;
     p[pRotate] = 0; p[pDisperse] = 0; p[pDispHz] = 150; p[pPhaseBand] = 0;
+    p[pStretch] = 1; p[pGrainMs] = 40; p[pStretchMix] = 1; p[pStretchJit] = 0;
 }
 inline void mixDefaults (float* m)
 {
@@ -96,7 +99,7 @@ inline void mixDefaults (float* m)
 // tilannekuva äänisäikeelle
 struct MixSnap
 {
-    std::array<std::array<float, 32>, 16> pad {};   // padin taulukko (kPadFloats)
+    std::array<std::array<float, kPadFloats>, 16> pad {};   // padin taulukko
     std::array<float, kMixFloats> mix {};
 };
 
@@ -119,7 +122,7 @@ public:
     void prepare (double sampleRate)
     {
         fs = sampleRate;
-        for (auto& c : pads) { c.eq.prepare (fs); c.ph.prepare (fs); c.comp.prepare (fs); c.tail = 0; }
+        for (auto& c : pads) { c.eq.prepare (fs); c.ph.prepare (fs); c.st.prepare (fs, 4.0); c.comp.prepare (fs); c.tail = 0; }
         room.prepare (fs); plate.prepare (fs); hall.prepare (fs);
         dly.prepare (fs, 4.0);
         mComp.prepare (fs); mb.prepare (fs); lim.prepare (fs);
@@ -148,10 +151,14 @@ public:
             vp.rotateDeg = a[pRotate]; vp.stages = std::clamp ((int) std::lround (a[pDisperse]), 0, 32);
             vp.dispHz = a[pDispHz] >= 20.0f ? a[pDispHz] : 150.0; vp.bandHz = a[pPhaseBand] >= 20.0f ? a[pPhaseBand] : 0.0;
             c.ph.set (vp);
+            kfx::Venytys::Params sp;
+            sp.stretch = std::clamp (a[pStretch], 1.0f, 8.0f); sp.grainMs = std::clamp (a[pGrainMs], 5.0f, 200.0f);
+            sp.mix = std::clamp (a[pStretchMix], 0.0f, 1.0f); sp.jitter = std::clamp (a[pStretchJit], 0.0f, 1.0f);
+            c.st.set (sp);
             c.clipOn = a[pClip] > 0.01f; c.clipG = std::pow (10.0f, a[pClip] / 20.0f);
             c.sRev = std::max (0.0f, a[pSendRev]); c.sDly = std::max (0.0f, a[pSendDly]);
             c.out = std::clamp ((int) std::lround (a[pOut]), 0, kAuxOuts);
-            c.fx = c.eq.active() || c.ph.active() || c.comp.active() || c.clipOn;
+            c.fx = c.st.active() || c.eq.active() || c.ph.active() || c.comp.active() || c.clipOn;
             if (a[pFxBypass] > 0.5f || s.mix[mBypass] > 0.5f) { c.fx = false; c.sRev = c.sDly = 0.0f; }   // ohitus
         }
         const auto& m = s.mix;
@@ -197,7 +204,7 @@ public:
     void mixPad (int p, const float* inL, const float* inR, float* L, float* R, int n, bool used)
     {
         auto& c = pads[(size_t) p];
-        if (used) c.tail = (int) (0.5 * fs);
+        if (used) c.tail = (int) ((c.st.active() ? 2.5 : 0.5) * fs);   // venytetty häntä soi pidempään
         else if (c.tail <= 0) return;
         else c.tail -= n;
         const bool sends = c.sRev > 0.0f || c.sDly > 0.0f;
@@ -211,6 +218,7 @@ public:
             double l = inL[i], r = inR[i];
             if (c.fx)
             {
+                c.st.process (l, r);
                 c.eq.process (l, r);
                 c.ph.process (l, r);
                 c.comp.process (l, r);
@@ -286,7 +294,7 @@ public:
     }
     void silence()
     {
-        for (auto& c : pads) { c.eq.prepare (fs); c.ph.reset(); c.comp.reset(); c.tail = 0; }
+        for (auto& c : pads) { c.eq.prepare (fs); c.ph.reset(); c.st.reset(); c.comp.reset(); c.tail = 0; }
         room.prepare (fs); plate.prepare (fs); hall.prepare (fs); dly.prepare (fs, 4.0); set (cur, bpm);
         mComp.reset(); mb.prepare (fs); lim.reset(); revTail = dlyTail = 0;
     }
@@ -299,7 +307,7 @@ private:
     static double clip (double x) { const double a = std::abs (x); return x / std::pow (1.0 + std::pow (a, 8.0), 0.125); }
     struct PadChain
     {
-        kfx::ParamEq eq; kfx::Vaihekierto ph; kfx::KompMalli comp;
+        kfx::ParamEq eq; kfx::Vaihekierto ph; kfx::Venytys st; kfx::KompMalli comp;
         bool clipOn = false, fx = false; float clipG = 1, sRev = 0, sDly = 0; int tail = 0, out = 0;
     };
     double fs = 48000, bpm = 120;

@@ -4,6 +4,7 @@
 #include <juce_data_structures/juce_data_structures.h>
 #include <array>
 #include <atomic>
+#include <unordered_map>
 #include "Layout.h"
 #include "Engine.h"
 #include "Presets.h"
@@ -102,6 +103,8 @@ public:
     // --- WAV-tallennus (viestisäie). Palauttaa tallennetun tiedoston tai tyhjän.
     juce::File nextFileFor (int pad) const;
     juce::File saveWav (int pad);
+    juce::File saveLoop();   // sekvensserin kuvio WAViksi (cue-pisteet, luuppi)
+    int lastLoopCues = 0;
     juce::Array<juce::File> saveVariations (int pad, int count);
     // esikatselu: sama isku kuin viimeksi soitettu (editorin aaltomuoto)
     int renderPreview (int pad, std::vector<float>& L, std::vector<float>& R);
@@ -116,7 +119,9 @@ public:
     std::atomic<double> tempoNow { 120.0 };                      // isännän tai sekvensserin tempo (kickin 1/16-decay)                        // lopun kompressorin vaimennus (näyttö)
 
 private:
-    bool writeWavFile (const juce::File& f, std::vector<float>& L, std::vector<float>& R, int n);
+    bool writeWavFile (const juce::File& f, std::vector<float>& L, std::vector<float>& R, int n, const std::unordered_map<juce::String, juce::String>* meta = nullptr);
+    static void seqRoles (const pum::Kit& kit, int* roles);
+    template <typename F> static double seqStepEvents (const pum::Kit& kit, long k, int len, double swing, double groove, double varyAmt, const int* roles, F&& f);
     void renderLayersToWav (int pad, const std::array<pum::LayerSnap, pum::kLayers>& layers, uint32_t seed, float vel, const juce::File& f);
     void trigger (int pad, float vel, float extraDb = 0.0f);
     uint32_t newSeed() { hitCounter = hitCounter * 1664525u + 1013904223u; return hitCounter >> 4; }

@@ -20,7 +20,7 @@
 
 namespace pum
 {
-constexpr int kPads = 16, kLayers = 4, kLayerFloats = 512, kPadFloats = 32, kSteps = 32;   // sekvensseri: enintään 32 askelta (2 tahtia), pituus Kit::seqLen
+constexpr int kPads = 16, kLayers = 4, kLayerFloats = 512, kPadFloats = 40, kSteps = 32;   // sekvensseri: enintään 32 askelta (2 tahtia), pituus Kit::seqLen
 constexpr int kMaxClappers = 8, kMaxBursts = 8, kEnvPoints = kdrum::kBpMax, kNumEnvs = 3;
 constexpr int kFirstNote = 36; // C1 = pad 1
 
@@ -706,7 +706,7 @@ inline LayerSnap emptyLayer() { auto s = defaultLayer (gClap); s[iGen] = gOff; r
 #include "Mixer.h"
 namespace pum
 {
-static_assert (kPadFloats == 32 && pFxLast < kPadFloats, "padin efektit eivät mahdu");
+static_assert (kPadFloats == 40 && pFxLast < kPadFloats, "padin efektit eivät mahdu");
 inline Kit::Kit()
 {
     for (auto& pd : pad)

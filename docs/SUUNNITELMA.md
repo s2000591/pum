@@ -212,7 +212,7 @@ kokeiltavissa:
 - **Idea:** kickin sävel nuotista (KEY TRACK): kickin TUNE seuraa MIDI-nuottia, jolloin sävellajiin viritys on helppoa.
 
 
-## Breakbeatit Pumilla (käyttäjä ja Claude, 3.12.2026; pohdinta, ei vielä toteutettu)
+## Breakbeatit Pumilla (käyttäjä ja Claude, 3.12.2026)
 
 Pohjana Drum & Bass Essentials -paketin mittaukset (docs/SAMPLEPAKETIT.md). Lähtökohta: **Renoise pilkkoo
 breakit jo hyvin** (slice-tila, 09xx-alkukohta, retrig), joten Pumiin ei rakenneta toista pilkkojaa. Pumin
@@ -239,3 +239,13 @@ vahvuus on syntetisoitu break, jossa jokainen isku on säädettävissä ja joka 
    iskukohtien merkintä (cue-pisteet), jolloin Renoise pilkkoo sen suoraan oikeista kohdista.
 
 Ehdotettu järjestys: 1 ja 2 (heti kuultava hyöty), sitten 3 ja 4, sitten 6, sitten 7, sitten 5 ja 8.
+
+**Toteutettu v0.19.0:ssa (käyttäjä: "aloita tekemään koko pakettia"):**
+1. F8 DNB / JUNGLE (11, RenderTest mittauksia vasten) ja F2-tyyli. 2. Haamu (velocity 0,45 ja -8 dB). 3. 32 askelta
+(Kit::seqLen, tila "steps" + vanha "seq"). 4. Rullat x2–x4 ja crescendo. 5. GROOVE (BREAK-taulukko nopeutetuista
+breakeistä). 6. STRETCH padin ketjussa (kirjaston `Stretch.h`), TIME STRETCH SNARE lataa padin asetukset.
+7. BREAK-generaattori (5 tyyliä, vaihtelu) ja VARY soittoon; generointi ja DNB-äänet kumottavissa. 8. SAVE LOOP:
+cue-pisteet ja smpl-luuppi. Huom: Renoise ei ilmeisesti lue WAVin cue-pisteitä slice-merkeiksi (foorumit), mutta
+luuppi on tarkalleen kuvion mittainen, joten tasajako osuu askeliin.
+
+Ei vielä: MIDI-slotit vaihtamaan break-runkoa lennossa (tarvitsisi useamman kuvion pankin), padikohtainen groove.
