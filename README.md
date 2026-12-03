@@ -134,8 +134,10 @@ Kuva oikealla ylhäällä näyttää rungon (kirkas) ja maton (himmeä) verhot d
 
 Viides generaattori: sample kerrokseen. Lataus LOAD-napilla tai pudottamalla tiedosto samplepaneeliin tai padille.
 Paneelissa aaltomuoto vedettävine alku-, loppu- ja jakokohtineen sekä analyysi (perussävel nuottina, huippu, RMS,
-transientin loppu). Pääominaisuus on **iskun ja rungon jako**: isku ja runko omilla tasoillaan, iskulla oma sävel ja
-ajoitus, ja kummankin voi kuunnella erikseen. Lisäksi sävel ja sävelverho, AHD-verho, suodin verhoineen, särö ja lo-fi.
+transientin loppu). Pääominaisuus on **iskun ja rungon jako** ajan (TIME) tai taajuuden (FREQ) mukaan: isku ja runko
+omilla tasoillaan, kummallakin oma ketju (**HIT CHAIN**, **BODY CHAIN**: kolmikaistainen EQ, kompressori ja clipperi),
+TIME-jaossa iskulla oma sävel ja ajoitus, ja kummankin voi kuunnella erikseen. Lisäksi sävel ja sävelverho,
+interpoloinnin **laatukytkin** (PITCH > QUALITY: NORMAL, HQ, VINTAGE), AHD-verho, suodin verhoineen, särö ja lo-fi.
 Samplet ja synteesi toimivat samassa padissa eri kerroksissa. Tarkemmin ja moduulin rajat:
 [docs/SAMPLERI.md](docs/SAMPLERI.md) (Toteutettu).
 
@@ -203,6 +205,17 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 - **EXPERIMENTAL**: [PHASER](samples/36_phaser.mp3) · [VOWEL](samples/37_vowel.mp3) · [METAL BELL](samples/38_metal_bell.mp3) · [RADIO](samples/39_radio.mp3) · [SERGE PING](samples/40_serge_ping.mp3) · [RUST](samples/41_rust.mp3)
 
 ## Muutokset
+
+- **3.12.2026, v0.10.0:** samplerin iskun ja rungon ketjut ja laatukytkin.
+  - **HIT CHAIN ja BODY CHAIN:** kummallekin osalle oma EQ (low shelf, peak Q:lla, high shelf), kompressori
+    (threshold, ratio, attack, release, makeup; stereolinkki, pehmeä polvi) ja clipperi (katto 0 dBFS). Ketjut ovat
+    käytössä, kun HIT / BODY on päällä; neutraalina ketju ohitetaan kokonaan.
+  - **Jako taajuuden mukaan** (SPLIT > MODE: FREQ, CROSSOVER): Linkwitz-Riley-jakosuodin, ylä = isku, ala = runko.
+  - **Laatukytkin** (PITCH > QUALITY): NORMAL = Hermite (ennallaan), HQ = ikkunoitu sinc, jonka rajataajuus seuraa
+    sävelsiirtoa (ylös viritetty kirkas sample ei laskostu, raskaampi), VINTAGE = näytteen toisto ilman interpolointia.
+  - Kerroksen taulukko 448 -> 512 arvoa. Vanhat kitit avautuvat ja soivat kuten ennen (neutraalit oletukset).
+  - Kirjaston testit: 15 uutta (HQ:n laskostuminen alle -40 dB, ketjut, FREQ-jako); RenderTest: ketju, tallennus ja
+    vanhan kitin lataus.
 
 - **2.12.2026 (12), v0.9.0:** samplepaketin mittausten hyödyntäminen (docs/SAMPLEPAKETIT.md).
   - **Samplerin analyysi** seuraa säveltä: loppusävel, alkusävel ja liuku, sävelkorkeisuus, jako vain iskulle ja

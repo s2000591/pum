@@ -1148,7 +1148,7 @@ void PumEditor::setLayerValue (int idx, float v)
     {
         auto s = ctx.snap();
         for (auto& d : sampleDescs()) s[(size_t) d.idx] = d.def;
-        for (int i = iSmFirst; i <= iSmLast; ++i) ctx.at (i).store (s[(size_t) i]);
+        for (int i = 0; i < kLayerFloats; ++i) if (isSampleIdx (i)) ctx.at (i).store (s[(size_t) i]);
         ctx.dataChanged();
     }
     if (idx == iGen && (int) v == gSnare && ! snareParamsValid (ctx.snap()))
@@ -1179,7 +1179,7 @@ void PumEditor::buildRows()
     static const std::vector<std::vector<juce::String>> percCols = {
         { "LAYER", "PERC" }, { "STRIKE", "ROLL" }, { "NOISE" }, { "OUT" } };
     static const std::vector<std::vector<juce::String>> sampleCols = {   // SAMPLER-MODUULI
-        { "LAYER", "SAMPLE" }, { "PITCH", "AMP" }, { "SPLIT" }, { "FILTER" }, { "DRIVE", "LO-FI" } };
+        { "LAYER", "SAMPLE" }, { "PITCH", "AMP", "DRIVE", "LO-FI" }, { "SPLIT", "FILTER" }, { "HIT CHAIN" }, { "BODY CHAIN" } };
     static const std::vector<std::vector<juce::String>> snareCols = {
         { "LAYER", "SNARE" }, { "BODY", "BURSTS", "ROM" }, { "WIRES" }, { "OUT" } };
     for (int gview : { gClap, gHat, gKick, gSnare, gSample, gPerc })

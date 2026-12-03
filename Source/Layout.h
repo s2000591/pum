@@ -20,7 +20,7 @@
 
 namespace pum
 {
-constexpr int kPads = 16, kLayers = 4, kLayerFloats = 448, kPadFloats = 16, kSteps = 16;
+constexpr int kPads = 16, kLayers = 4, kLayerFloats = 512, kPadFloats = 16, kSteps = 16;
 constexpr int kMaxClappers = 8, kMaxBursts = 8, kEnvPoints = kdrum::kBpMax, kNumEnvs = 3;
 constexpr int kFirstNote = 36; // C1 = pad 1
 
@@ -130,6 +130,7 @@ enum PercIdx
     iPcFirst = iPcModel, iPcLast = iPcVelTone,
 };
 static_assert ((int) iSmLast < (int) iPcFirst && (int) iPcLast < kLayerFloats, "oheisrummut eivät mahdu");
+static_assert ((int) iPcLast < (int) iSm2First && (int) iSm2Last < kLayerFloats, "samplerin jatko ei mahdu");   // SAMPLER-MODUULI
 inline bool isPercIdx (int idx) { return idx >= iPcFirst && idx <= iPcLast; }
 inline const char* const* percModelNames()
 {

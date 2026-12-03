@@ -161,7 +161,7 @@ void SamplePanel::paint (juce::Graphics& g)
     {
         const double si = a + (b - a) * (x + 0.5) / W;
         const bool in = si >= st && si <= en;
-        const bool hit = ctx.get (iSmSplit) > 0.5f && in && (ctx.get (iSmReverse) > 0.5f ? si >= sp : si <= sp);
+        const bool hit = ctx.get (iSmSplit) > 0.5f && ctx.get (iSmSplitMode) < 0.5f && in && (ctx.get (iSmReverse) > 0.5f ? si >= sp : si <= sp);
         g.setColour (! in ? c.dim.withAlpha (0.5f) : hit ? c.bright : c.mid);
         g.drawVerticalLine (w.getX() + x, cy - cacheMax[(size_t) x] * sc, cy - cacheMin[(size_t) x] * sc + 1.0f);
     }
@@ -181,7 +181,7 @@ void SamplePanel::paint (juce::Graphics& g)
     };
     mark (st, "START", false, drag == 0, 0);
     mark (en, "END", false, drag == 1, 1);
-    if (ctx.get (iSmSplit) > 0.5f) mark (sp, "SPLIT " + juce::String (ctx.get (iSmSplitMs), 1) + " ms", true, drag == 2, 2);
+    if (ctx.get (iSmSplit) > 0.5f && ctx.get (iSmSplitMode) < 0.5f) mark (sp, "SPLIT " + juce::String (ctx.get (iSmSplitMs), 1) + " ms", true, drag == 2, 2);
     if (ctx.get (iSmReverse) > 0.5f) { g.setColour (c.mid); g.setFont (mono (11.5f)); g.drawText ("REVERSED", w.getRight() - 72, w.getY() + 2, 68, 12, juce::Justification::right); }
     // analyysi
     g.setFont (mono (12.5f)); g.setColour (c.mid);
@@ -273,7 +273,7 @@ void SamplePanel::mouseDown (const juce::MouseEvent& e)
     const float x = (float) p.x;
     float best = 8.0f;
     auto tryM = [&] (int m, double s) { const float dx = std::abs (sampleToX (s, a, b) - x); if (dx < best) { best = dx; drag = m; } };
-    if (ctx.get (iSmSplit) > 0.5f) tryM (2, sp);
+    if (ctx.get (iSmSplit) > 0.5f && ctx.get (iSmSplitMode) < 0.5f) tryM (2, sp);
     tryM (0, st); tryM (1, en);
     repaint();
 }

@@ -249,6 +249,32 @@ int main (int argc, char** argv)
         PumProcessor proc2; proc2.setStateInformation (mb.getData(), (int) mb.getSize());
         const auto* d2 = proc2.sampleBank.get ((int) proc2.kit.pad[0].layer[1].v[pum::iSmId].load());
         check (d2 != nullptr && d2->length == d->length, "sampleri: tila tallentuu ja sample latautuu uudelleen");
+        {   // v0.10.0: rungon ketju ja laatukytkin tallentuvat; vanha (448 arvon) kerros saa neutraalit oletukset
+            auto& L = proc.kit.pad[0].layer[1].v;
+            L[pum::iSmListen].store (0.0f);
+            L[pum::iSmBodyCh + pum::cClip].store (18.0f); L[pum::iSmInterp].store (1.0f);
+            auto c = render (proc, { { 0.05, pum::kFirstNote + 0, 127 } }, 0.8);
+            const float pc = c.getMagnitude (0, c.getNumSamples());
+            auto rmsOf = [] (const AudioBuffer<float>& x, double t0, double t1) { return x.getRMSLevel (0, (int) (t0 * SR), (int) ((t1 - t0) * SR)); };
+            check (rmsOf (c, 0.2, 0.4) > 1.5f * rmsOf (a, 0.2, 0.4) && pc < 1.3f, String::formatted ("sampleri: rungon clipperi tiheyttää (rms %.3f -> %.3f)", rmsOf (a, 0.2, 0.4), rmsOf (c, 0.2, 0.4)));
+            MemoryBlock m2; proc.getStateInformation (m2);
+            PumProcessor p3; p3.setStateInformation (m2.getData(), (int) m2.getSize());
+            check (p3.kit.pad[0].layer[1].v[pum::iSmBodyCh + pum::cClip].load() == 18.0f && p3.kit.pad[0].layer[1].v[pum::iSmInterp].load() == 1.0f, "sampleri: ketju ja laatukytkin tallentuvat");
+            // vanha tila: katkaistaan kerrokset 448 arvoon
+            auto x = AudioProcessor::getXmlFromBinary (m2.getData(), (int) m2.getSize());
+            for (auto* pe : x->getChildWithTagNameIterator ("PAD"))
+                for (auto* le : pe->getChildWithTagNameIterator ("LAYER"))
+                {
+                    auto t = StringArray::fromTokens (le->getStringAttribute ("v"), " ,", ""); t.removeEmptyStrings();
+                    t.removeRange (448, t.size()); le->setAttribute ("v", t.joinIntoString (","));
+                }
+            MemoryBlock m3; AudioProcessor::copyXmlToBinary (*x, m3);
+            PumProcessor p4; p4.setStateInformation (m3.getData(), (int) m3.getSize());
+            const auto& V = p4.kit.pad[0].layer[1].v;
+            check (V[pum::iSmInterp].load() == 0.0f && V[pum::iSmBodyCh + pum::cClip].load() == 0.0f && V[pum::iSmBodyCh + pum::cRatio].load() == 1.0f
+                   && V[pum::iSmHitCh + pum::cMidQ].load() == 1.0f,
+                   "sampleri: vanha kitti (448 arvoa) saa neutraalit oletukset");
+        }
         writeWav (dir.getChildFile ("sample_body.wav"), b);
     }
     { // editori

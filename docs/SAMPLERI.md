@@ -56,7 +56,44 @@ ilman pituuden muutosta, jäädytys.
   (`tonal`) ja `splitFound` (isku + runko). Kohinaäänillä AUTO SPLIT kytkee jaon pois. Mittaukset 331 iskulla:
   docs/SAMPLEPAKETIT.md.
 - **LO-FI-konehahmot:** paneelin LO-FI-nappi asettaa RATE- ja BITS-palkit mitatun koneen mukaan.
-- Interpoloinnin laatukytkin (HQ / NORMAL / VINTAGE) on yhä ehdotus, ei toteutettu.
+- Interpoloinnin laatukytkin (HQ / NORMAL / VINTAGE): toteutettu v0.10.0:ssa.
+
+### Päivitys v0.10.0 (3.12.2026)
+
+- **Iskun ja rungon ketjut** (HIT CHAIN, BODY CHAIN): EQ (low shelf, peak + Q, high shelf) -> kompressori (threshold,
+  ratio, attack, release, makeup; stereolinkki, 6 dB:n pehmeä polvi) -> clipperi (ajo dB, katto 0 dBFS). Vain jaon
+  ollessa päällä; neutraali ketju ohitetaan. Ketju on ennen amp-verhoa, joten se käsittelee osaa kuin omaa samplea.
+- **Taajuusjako** (MODE: FREQ, CROSSOVER): LR4, ylä = isku, ala = runko, summa tasainen. HIT TUNE ja HIT OFFSET
+  koskevat vain TIME-jakoa. Molemmat yhtä aikaa (aika + taajuus) on yhä suunnitelmaa.
+- **Laatukytkin** (PITCH > QUALITY): NORMAL (Hermite), HQ (Kaiser-ikkunoitu sinc 32 näytettä, rajataajuus
+  min(1, 1/nopeus), suodatus 3 oktaaviin ylös asti), VINTAGE (näytteen toisto). HQ maksaa noin 6x NORMALin sävel 0:lla
+  ja enemmän ylös viritettäessä (mittaus: noin 80 stereoääntä jaon kanssa reaaliajassa sävel 0:lla, noin 11 +36:lla),
+  rummuille riittävä. Toteutus kirjaston `Sampler.h`:ssa (`ksamp::PartChain`, `ksamp::Crossover`, `ksamp::SincTable`).
+- Indeksit 448–476 (`SampleIdx2` SampleParams.h:ssa), kerroksen taulukko 448 -> 512. Vanha kitti saa oletukset.
+
+Seuraavaksi: upotus (samplet kitin sisään), velocity-kerrokset ja round robin, padin yhteinen verho ja ketju,
+aika- ja taajuusjako yhtä aikaa, GR-mittari ketjuihin.
+
+## Kevyt sampleriversio (käyttäjä, 3.12.2026)
+
+Pumista tehdään myös **kevyempi, pelkkä sampleriversio** silloin, kun halutaan välttää liikaa monimutkaisuutta.
+
+Vaatimukset:
+- **Kitit yhteensopivia:** kevyellä versiolla tallennetut kitit pitää saada auki täysversiolla. Tämä on pakollinen.
+- Sama tilamuoto (XML: `PAD`, `LAYER` ja kerroksen arvotaulukko, `SAMPLES`), samat indeksit ja samat oletukset, joten
+  täysversio avaa kevyen kitin sellaisenaan. Kevyt versio ei saa koskaan keksiä omia indeksejä tai tilan osia.
+
+Ehdotus toteutukseksi (ei vielä päätetty):
+- Sama koodipohja, oma CMake-kohde (esim. `PumSampler`, käännösvalitsin `PUM_LITE`), eri pluginin tunniste, jotta
+  molemmat voivat olla asennettuina yhtä aikaa. SAMPLER-MODUULIn rajat (`SampleGen.h`, `SampleParams.h`,
+  `SampleView`, kirjaston `Sampler.h`) ovat jo valmiina tähän.
+- Kevyessä versiossa vain SAMPLE-generaattori: ei synteesigeneraattoreita, sekvensseriä, logiikkaa eikä tyylejä.
+  Näkyvissä padit, kerrokset, samplepaneeli, selain ja samplerin rivit.
+- **Toiseen suuntaan** (täysversion kitti kevyessä): synteesikerrosten tiedot säilytetään koskemattomina, jotta kitti
+  ei rikkoudu tallennettaessa uudelleen. Avoin kysymys: soitetaanko ne (moottori on sama kirjasto) mutta näytetään
+  lukittuina, vai ovatko ne hiljaa merkinnällä "vaatii täyden Pumin"?
+- Testi: kevyellä tallennettu tila avataan täysversiolla ja soi samoin (RenderTest), ja täysversion kitti kulkee
+  kevyen kautta muuttumattomana.
 
 ## Käyttäjän tarpeet (2.12.2026)
 

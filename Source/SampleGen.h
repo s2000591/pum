@@ -69,6 +69,16 @@ inline ksamp::Params sampleParams (const LayerSnap& s, float vel)
     p.fenvOct = P (iSmFEnv); p.fenvMs = P (iSmFEnvT); p.velCutoff = P (iSmVelCut);
     p.drive = std::clamp ((int) std::lround (P (iSmDrive)), 0, 3); p.driveAmt = P (iSmDriveAmt);
     p.bits = P (iSmBits); p.lofiRate = P (iSmRate);
+    p.interp = std::clamp ((int) std::lround (P (iSmInterp)), 0, (int) ksamp::inCount - 1);
+    p.splitMode = P (iSmSplitMode) > 0.5 ? ksamp::smFreq : ksamp::smTime; p.xoverHz = std::clamp (P (iSmXover), 20.0, 20000.0);
+    auto chain = [&] (int b) {
+        ksamp::ChainParams c;
+        c.lowHz = P (b + cLowHz); c.lowDb = P (b + cLow); c.midHz = P (b + cMidHz); c.midDb = P (b + cMid);
+        c.midQ = std::max (0.1, P (b + cMidQ)); c.highHz = P (b + cHighHz); c.highDb = P (b + cHigh);
+        c.thrDb = P (b + cThr); c.ratio = std::max (1.0, P (b + cRatio)); c.attackMs = P (b + cAtk); c.releaseMs = P (b + cRel);
+        c.makeupDb = P (b + cMakeup); c.clipDb = P (b + cClip);
+        return c; };
+    p.hitChain = chain (iSmHitCh); p.bodyChain = chain (iSmBodyCh);
     p.vel = vel;
     return p;
 }
