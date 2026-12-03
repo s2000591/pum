@@ -239,3 +239,50 @@ Luvut: `docs/mittaukset/trance_basics.json`. Kaista loppuu noin 16 kHz:iin (tode
    (mittaus samalla työkalulla: purskeet 1,5 / 9 / 17,5 / 21,5 / 27 / 31 ms ...). Pitkät "kaiulliset" clapit
    (yksi 1,9 s) saa ROOM- tai kaikuväylällä.
 
+## Ghosthack: 20 Free Psy Kicks (Advent Calendar 2017, mitattu 3.12.2026)
+
+20 kickiä (stereo 44,1 kHz). Luvut: `docs/mittaukset/ghosthack_psy_kicks.json`.
+
+| Mitta | Mediaani (20.–80. persentiili) | Trance Basics -kick |
+|---|---|---|
+| Loppusävel (150 ms) | 38 Hz (32–45) | 54 Hz |
+| Sävel 2 / 10 / 30 / 80 / 150 ms | 208 / 129 / 72 / 44 / 38 Hz | 193 / 170 / 106 / 54 / 51 Hz |
+| -20 dB / -60 dB | 69 ms (55–93) / 308 ms (281–372) | 77 / 228 ms |
+| Painopiste | 48 Hz | 78 Hz |
+
+**Havainnot:**
+- Psykickit ovat **matalia ja subivoittoisia**, ja pyyhkäisy on pitkä: aikavakio noin 28 ms ja 29 puolisäveltä
+  (208 -> 38 Hz). Trancekickeistä poiketen sävel ei "pysy" alussa, vaan putoaa heti tasaisesti.
+- **Pumin vanha PSY KICK on paljon tiukempi** (aikavakio 6 ms: 10 ms:n kohdalla 68 Hz, mitatuissa 129 Hz).
+  Molemmat ovat käyttökelpoisia, mutta mitattu on "pyöreämpi" ja klassisempi.
+- **Tiedostonimien sävellajit eivät vastaa mitattua loppusäveltä** (sama sävelluokka 4 / 20). Pumin analyysi ja
+  riippumaton Hilbert-vertailu ovat keskenään yhtä mieltä (15 / 20 alle puolisävelen), joten nimet tarkoittavat
+  jotain muuta (ehkä tarkoitettua sävellajia). Nimiä ei käytetä.
+
+**Toteutettu (v0.16.0):** F8-ryhmä **PSY (MEASURED)**: PSY KICK DEEP (mediaani: -60 dB 324 ms, sävel 38,7 Hz;
+mitattu 308 / 38), PSY KICK LOW (364 ms / 34 Hz; 80. persentiili 372 ms, matalimmat 32 Hz) ja PSY KICK HIGH
+(284 ms / 46 Hz; 20. persentiili 281 ms, 45 Hz). Tarkistettu RenderTestissä.
+
+## MIDI Klowd: Trance Drum Kit (mitattu 3.12.2026)
+
+954 yksittäistä iskua (stereo 44,1 kHz) kansioittain: kick 433, snare 149, hi-hat 133 (avoimia ja suljettuja ei
+eroteltu), clap 100, perkussio 93, crash 46. Luvut: `docs/mittaukset/midiklowd_trance_drum_kit.json`. Kaista
+loppuu 12,7 kHz:iin (todennäköisesti mp3-lähde), joten yläpäätä ei kannata sovittaa tähän.
+
+| Kategoria | n | -20 dB (ms) | -60 dB (ms) | Painopiste (Hz) |
+|---|---|---|---|---|
+| kick | 433 | 114 (38–274) | 354 (206–788) | 98 (59–431) |
+| snare | 149 | 101 (59–184) | 229 (145–413) | 2722 (930–6613) |
+| hi-hat | 133 | 72 (39–182) | 172 (80–428) | 8518 (6072–12841) |
+| clap | 100 | 98 (46–202) | 304 (176–506) | 2679 (1731–4240) |
+| crash | 46 | 664 (459–957) | 2012 (911–4007) | 6396 (4983–7921) |
+
+**Havainnot:**
+- **Vahvistaa Trance Basicsin kickin muodon:** sävel pysyy noin 150 Hz:ssä noin 10 ms (2 / 10 / 30 / 80 / 150 ms:
+  148 / 152 / 112 / 67 / 53 Hz) ja loppusävel on noin 53 Hz (43–68). Kickit ovat pidempiä (-60 dB 354 ms).
+- Clapien purskeväli 6,5 ms (5–8), virvelit kirkkaampia kuin Trance Basicsissa (2,7 vs 1,2 kHz).
+- Säveltunnistus: kickien loppusävel vain 128 / 433. Suuressa osassa ei ole selvää pysyvää loppusäveltä
+  (kerrostetut ja käsitellyt kickit), joten tämä ei kerro paljon analyysin tarkkuudesta.
+
+**Toteutettu (v0.16.0):** F2 TRANCE -tyylin kickin pituuden yläraja 300 -> 360 ms.
+

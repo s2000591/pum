@@ -245,6 +245,11 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **3.12.2026, v0.16.0:** Ghosthack Psy Kicks ja MIDI Klowd Trance Drum Kit mitattu.
+  - F8: uusi ryhmä **PSY (MEASURED)**: PSY KICK DEEP, LOW ja HIGH (matala loppusävel 31–45 Hz, pitkä noin 28 ms:n
+    pyyhkäisy). Vanha PSY KICK on paljon tiukempi (6 ms) ja säilyy ennallaan.
+  - F2 TRANCE: kickin pituuden yläraja 300 -> 360 ms (MIDI Klowd -kickit ovat pidempiä).
+
 - **3.12.2026, v0.15.0:** "Trance Basics" -paketin mittaukset käyttöön.
   - F8: uusi ryhmä **TRANCE** (7): TRANCE KICK, KICK LONG ja KICK SHORT (viritetty noin 54 Hz, punch-muoto),
     TRANCE SNARE (lyhyt, runkoa), TRANCE CLAP (kaksi taputtajaa: epätasaiset 4–9 ms välit), TRANCE OPEN HAT

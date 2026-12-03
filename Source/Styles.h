@@ -86,7 +86,7 @@ inline const std::vector<StyleRange>& styleRanges (int style)
         { iHatDecay, 900, 1800, StyleRange::hatType, 2 }, { iHatDecay, 900, 1800, StyleRange::hatType, 3 },
         { iHatTune, 0, 2 }, { iHatLp, 14000, 16500 },
         // kick: viritetty, iso pudotus, punch
-        { iKTune, 50, 61 }, { iKPitch, 20, 24 }, { iKPitchT, 18, 32 }, { iKDecay, 120, 300 }, { iKCurve, 0.3f, 0.65f },
+        { iKTune, 50, 61 }, { iKPitch, 20, 24 }, { iKPitchT, 18, 32 }, { iKDecay, 120, 360 }, { iKCurve, 0.3f, 0.65f },
         // virveli: lyhyt, runkoa enemmän kuin mattoa
         { iSnTune, 150, 205 }, { iSnBodyDecay, 90, 150 }, { iSnWireDecay, 90, 150 }, { iSnWireHz, 2500, 4500 },
         { iSnBits, 16, 16 }, { iSnRate, 44100, 48000 }, { iSnLp, 14000, 16500 },

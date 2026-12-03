@@ -803,6 +803,15 @@ inline Pads trClap()   // kerrostettu: epätasaiset välit, kirkas runko, lyhyt 
     s[iRoomMix] = 0.05f; s[iLpHz] = 7000;
     return one (s);
 }
+// --- Psykickit: sovitettu Ghosthackin "20 Free Psy Kicks" -paketin mittauksiin. Loppusävel matala (32-45 Hz, mediaani 38),
+// pitkä pyyhkäisy 208 -> 129 -> 72 -> 44 Hz (2 / 10 / 30 / 80 ms, aikavakio ~28 ms), -60 dB ~310 ms, painopiste ~48 Hz.
+// Huom: Pumin vanha PSY KICK on paljon tiukempi (aikavakio 6 ms).
+inline Pads psyKickDeep() { return one (kick (KM::mSine, { { iKTune, 37 }, { iKPitch, 30 }, { iKPitchT, 28 }, { iKDecay, 370 }, { iKCurve, 0.0f },
+                                                             { iKClickType, KM::cImpulse }, { iKClick, 0.2f }, { iKClickHz, 3000 }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.15f } })); }
+inline Pads psyKickLow() { return one (kick (KM::mSine, { { iKTune, 31 }, { iKPitch, 32 }, { iKPitchT, 30 }, { iKDecay, 400 }, { iKCurve, 0.2f },
+                                                            { iKClickType, KM::cImpulse }, { iKClick, 0.2f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.15f } })); }
+inline Pads psyKickHigh() { return one (kick (KM::mSine, { { iKTune, 45 }, { iKPitch, 27 }, { iKPitchT, 24 }, { iKDecay, 290 }, { iKCurve, 0.3f },
+                                                             { iKClickType, KM::cImpulse }, { iKClick, 0.25f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.2f } })); }
 inline Pads trOpenHat() { return one (hatv (1, { { iHatDecay, 660 }, { iHatTune, 1 } })); }     // välikahdeksasosien tiukka avoin
 inline Pads trClosedHat() { return one (hatv (0, { { iHatDecay, 150 }, { iHatTune, 1 } })); }
 inline Pads kickGb() { return one (kick (KM::mGb)); }
@@ -874,6 +883,8 @@ inline const std::vector<Start>& starts()
         { "TR-8 KICK", "HARDWARE", hwTr8Kick, catKick, 0 }, { "DRUMBRUTE KICK", "HARDWARE", hwBruteKick, catKick, 0 }, { "NORD KICK", "HARDWARE", hwNordKick, catKick, 0 },
         { "JOMOX SNARE", "HARDWARE", hwJomoxSnare, catSnare, 0 }, { "DRUMBRUTE SNARE", "HARDWARE", hwBruteSnare, catSnare, 0 }, { "TR-8 SNARE", "HARDWARE", hwTr8Snare, catSnare, 0 },
         { "DRUMBRUTE CLAP", "HARDWARE", hwBruteClap }, { "JOMOX CLAP", "HARDWARE", hwJomoxClap },
+        { "PSY KICK DEEP", "PSY (MEASURED)", psyKickDeep, catKick, 0 }, { "PSY KICK LOW", "PSY (MEASURED)", psyKickLow, catKick, 0 },
+        { "PSY KICK HIGH", "PSY (MEASURED)", psyKickHigh, catKick, 0 },
         { "TRANCE KICK", "TRANCE", trKick, catKick, 0 }, { "TRANCE KICK LONG", "TRANCE", trKickLong, catKick, 0 }, { "TRANCE KICK SHORT", "TRANCE", trKickShort, catKick, 0 },
         { "TRANCE SNARE", "TRANCE", trSnare, catSnare, 0 }, { "TRANCE CLAP", "TRANCE", trClap }, { "TRANCE OPEN HAT", "TRANCE", trOpenHat, catHat, 1 },
         { "TRANCE CLOSED HAT", "TRANCE", trClosedHat, catHat, 1 },

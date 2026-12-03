@@ -1,0 +1,402 @@
+[
+{
+"machine": "Ghosthack",
+"name": "Kick 1 G#",
+"cat": "kick",
+"len": 321,
+"t20": 59,
+"t40": 273,
+"cen": 44,
+"top": 0,
+"root": 37.6,
+"split": 3.0,
+"kp": [
+149,
+112,
+77,
+41,
+41
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 10 G",
+"cat": "kick",
+"len": 303,
+"t20": 91,
+"t40": 239,
+"cen": 72,
+"top": 0,
+"root": 38.5,
+"split": 15.5,
+"kp": [
+136,
+248,
+110,
+60,
+46
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 11 C",
+"cat": "kick",
+"len": 380,
+"t20": 45,
+"t40": 326,
+"cen": 38,
+"top": 0,
+"root": 33.5,
+"split": 5.5,
+"kp": [
+169,
+124,
+53,
+36,
+33
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 12 D",
+"cat": "kick",
+"len": 317,
+"t20": 62,
+"t40": 211,
+"cen": 41,
+"top": 0,
+"root": 47.6,
+"split": 5.5,
+"kp": [
+138,
+89,
+34,
+39,
+45
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 13 A",
+"cat": "kick",
+"len": 414,
+"t20": 78,
+"t40": 376,
+"cen": 51,
+"top": 0,
+"root": 28.4,
+"split": 6.0,
+"kp": [
+105,
+118,
+69,
+47,
+39
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 14 F",
+"cat": "kick",
+"len": 428,
+"t20": 40,
+"t40": 272,
+"cen": 44,
+"top": 0,
+"root": 27.4,
+"split": 2.5,
+"kp": [
+155,
+98,
+60,
+43,
+35
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 15 C",
+"cat": "kick",
+"len": 294,
+"t20": 64,
+"t40": 237,
+"cen": 45,
+"top": 0,
+"root": 32.4,
+"split": 10.0,
+"kp": [
+259,
+151,
+58,
+39,
+32
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 16 B",
+"cat": "kick",
+"len": 423,
+"t20": 85,
+"t40": 305,
+"cen": 55,
+"top": 0,
+"root": 30.3,
+"split": 5.5,
+"kp": [
+213,
+118,
+93,
+46,
+31
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 17 A",
+"cat": "kick",
+"len": 345,
+"t20": 107,
+"t40": 329,
+"cen": 57,
+"top": 0,
+"root": 33.1,
+"split": 6.5,
+"kp": [
+225,
+163,
+90,
+47,
+44
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 18 F#",
+"cat": "kick",
+"len": 288,
+"t20": 73,
+"t40": 261,
+"cen": 64,
+"top": 0,
+"root": 43.5,
+"split": 11.5,
+"kp": [
+221,
+134,
+94,
+57,
+47
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 19 D",
+"cat": "kick",
+"len": 370,
+"t20": 104,
+"t40": 209,
+"cen": 46,
+"top": 0,
+"root": 35.7,
+"split": 6.5,
+"kp": [
+274,
+153,
+76,
+37,
+38
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 2 F#",
+"cat": "kick",
+"len": 296,
+"t20": 36,
+"t40": 274,
+"cen": 42,
+"top": 0,
+"root": 31.1,
+"split": 5.5,
+"kp": [
+205,
+96,
+41,
+42,
+33
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 20 C",
+"cat": "kick",
+"len": 248,
+"t20": 112,
+"t40": 219,
+"cen": 33,
+"top": 0,
+"root": 31.1,
+"split": 3.5,
+"kp": [
+192,
+88,
+35,
+35,
+32
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 3 A",
+"cat": "kick",
+"len": 334,
+"t20": 56,
+"t40": 247,
+"cen": 61,
+"top": 0,
+"root": 29.0,
+"split": 7.0,
+"kp": [
+0,
+198,
+107,
+46,
+30
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 4 B",
+"cat": "kick",
+"len": 292,
+"t20": 65,
+"t40": 235,
+"cen": 44,
+"top": 0,
+"root": 28.4,
+"split": 6.5,
+"kp": [
+48,
+189,
+53,
+37,
+30
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 5 E",
+"cat": "kick",
+"len": 285,
+"t20": 100,
+"t40": 170,
+"cen": 66,
+"top": 0,
+"root": 37.2,
+"split": 5.5,
+"kp": [
+271,
+155,
+88,
+64,
+48
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 6 G",
+"cat": "kick",
+"len": 267,
+"t20": 82,
+"t40": 238,
+"cen": 60,
+"top": 0,
+"root": 45.4,
+"split": 2.5,
+"kp": [
+212,
+178,
+83,
+50,
+50
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 7 A",
+"cat": "kick",
+"len": 219,
+"t20": 64,
+"t40": 164,
+"cen": 60,
+"top": 0,
+"root": 47.0,
+"split": 8.5,
+"kp": [
+276,
+172,
+81,
+53,
+45
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 8 A",
+"cat": "kick",
+"len": 247,
+"t20": 78,
+"t40": 197,
+"cen": 52,
+"top": 0,
+"root": 41.8,
+"split": 3.5,
+"kp": [
+221,
+94,
+65,
+47,
+40
+],
+"bursts": null
+},
+{
+"machine": "Ghosthack",
+"name": "Kick 9 D",
+"cat": "kick",
+"len": 314,
+"t20": 50,
+"t40": 228,
+"cen": 41,
+"top": 0,
+"root": 35.3,
+"split": 7.0,
+"kp": [
+284,
+115,
+59,
+38,
+36
+],
+"bursts": null
+}
+]
