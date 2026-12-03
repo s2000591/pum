@@ -817,7 +817,7 @@ int main (int argc, char** argv)
                 if (t == 4) { pe->testMode (6); shot ("theme_neon_mix.png"); pe->testMode (1); shot ("theme_neon_seq.png"); pe->testMode (0); }
             }
             proc.setSetting ("crt", crt0); pe->testTheme (th0);
-            check (ui::numThemes() == 10, String::formatted ("teemat: %d (uusina NEON, MIAMI, VECTOR, VGA, AMIGA, GAME BOY)", ui::numThemes()));
+            check (ui::numThemes() == 17, String::formatted ("teemat: %d", ui::numThemes()));
         }
         // käyttöliittymän skaalaus (esim. 1080p-näyttö): 75 %
         ed->setSize (930, 605);

@@ -36,8 +36,28 @@ static const Pal kThemes[] = {
       { C (0xffff8800), C (0xffffffff), C (0xffffcc66), C (0xffa8d8ff), C (0xffff8800), C (0xffffffff) }, true },
     // Game Boy (DMG): neljä vihreää
     { C (0xff0f380f), C (0xff306230), C (0xff8bac0f), C (0xffc4dc5a), juce::Colour() },
+    // Windows 3.1 "Hot Dog Stand": punainen, keltainen, musta, valkoinen (vitsi, kuten alkuperäinenkin)
+    { C (0xffff0000), C (0xff000000), C (0xffffff00), C (0xffffffff), juce::Colour() },
+    // CGA paletti 1: musta, syaani, magenta, valkoinen
+    { C (0xff000000), C (0xff555555), C (0xffaaaaaa), C (0xffffffff), juce::Colour(),
+      { C (0xffff55ff), C (0xff55ffff), C (0xffffffff), C (0xffff55ff), C (0xff55ffff), C (0xffffffff) }, true },
+    // ZX Spectrum: musta pohja, kirkkaat perusvärit
+    { C (0xff000000), C (0xff3a3a3a), C (0xffd7d7d7), C (0xffffffff), juce::Colour(),
+      { C (0xffff3030), C (0xff00d7d7), C (0xffffff00), C (0xff00ff00), C (0xffff40ff), C (0xff4060ff) }, true },
+    // TR-808: tumma harmaa paneeli, näppäinten punainen, oranssi, keltainen ja kermanvalkoinen
+    { C (0xff1a1a1c), C (0xff4a4a4e), C (0xffd8d2c4), C (0xfffff8e8), juce::Colour(),
+      { C (0xffe03a22), C (0xffef7a1a), C (0xfff2c81a), C (0xfff1ead8), C (0xffe03a22), C (0xffef7a1a) }, true },
+    // LCD: vanhan samplerin vihertävänharmaa nestekidenäyttö, tumma teksti (vaalea teema)
+    { C (0xffb4c2a0), C (0xff7f8e6c), C (0xff2c3a20), C (0xff0c1406), juce::Colour() },
+    // Solarized dark: silmille lempeä, hillityt korostusvärit
+    { C (0xff002b36), C (0xff2f5560), C (0xff93a1a1), C (0xfffdf6e3), juce::Colour(),
+      { C (0xffd33682), C (0xff2aa198), C (0xff6c71c4), C (0xffb58900), C (0xff859900), C (0xffcb4b16) }, true },
+    // Nord: viileä siniharmaa, pastellit
+    { C (0xff2e3440), C (0xff4c566a), C (0xffd8dee9), C (0xffeceff4), juce::Colour(),
+      { C (0xffb48ead), C (0xff88c0d0), C (0xff81a1c1), C (0xffebcb8b), C (0xffa3be8c), C (0xffd08770) }, true },
 };
-static const char* kThemeNames[] = { "AMBER", "GREEN", "WHITE", "C64", "NEON", "MIAMI", "VECTOR", "VGA", "AMIGA", "GAME BOY" };
+static const char* kThemeNames[] = { "AMBER", "GREEN", "WHITE", "C64", "NEON", "MIAMI", "VECTOR", "VGA", "AMIGA", "GAME BOY",
+                                     "HOT DOG", "CGA", "SPECTRUM", "TR-808", "LCD", "SOLAR", "NORD" };
 constexpr int kNumThemes = (int) (sizeof (kThemes) / sizeof (kThemes[0]));
 static int themeIdx = 0, curArea = -1;
 static Pal tinted[6];

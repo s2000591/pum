@@ -795,7 +795,8 @@ inline Pads trKickLong() { return one (kick (KM::m909, { { iKTune, 52 }, { iKPit
                                                            { iKClickType, KM::cImpulse }, { iKClick, 0.25f } })); }
 inline Pads trKickShort() { return one (kick (KM::m909, { { iKTune, 58 }, { iKPitch, 21 }, { iKPitchT, 18 }, { iKDecay, 110 }, { iKCurve, 0.65f },
                                                             { iKClickType, KM::cImpulse }, { iKClick, 0.35f } })); }
-inline Pads trSnare() { return one (snare ({ { iSnTune, 176 }, { iSnBodyDecay, 140 }, { iSnWireDecay, 155 }, { iSnWireHz, 3000 }, { iSnSnap, 0.45f } })); }
+// (3.12.2026 tarkennus, analyze_deep.py: matto tummempi ja kapeampi, napsahdus pienempi; trance-paketin virveli on runkovoittoinen)
+inline Pads trSnare() { return one (snare ({ { iSnTune, 176 }, { iSnBodyDecay, 160 }, { iSnWireDecay, 160 }, { iSnWireHz, 1500 }, { iSnWireTone, 0.3f }, { iSnSnap, 0.1f } })); }
 inline Pads trClap()   // kerrostettu: epätasaiset välit, kirkas runko, lyhyt häntä
 {
     auto s = tr808()[0];
@@ -807,24 +808,26 @@ inline Pads trClap()   // kerrostettu: epätasaiset välit, kirkas runko, lyhyt 
 // --- Psykickit: sovitettu Ghosthackin "20 Free Psy Kicks" -paketin mittauksiin. Loppusävel matala (32-45 Hz, mediaani 38),
 // pitkä pyyhkäisy 208 -> 129 -> 72 -> 44 Hz (2 / 10 / 30 / 80 ms, aikavakio ~28 ms), -60 dB ~310 ms, painopiste ~48 Hz.
 // Huom: Pumin vanha PSY KICK on paljon tiukempi (aikavakio 6 ms).
+// (3.12.2026 tarkennus: psy-paketin iskun yläpää on -3 dB rungosta ja kestää 2,4 ms; aiemmin -9..-13 dB ja 1,1 ms)
 inline Pads psyKickDeep() { return one (kick (KM::mSine, { { iKTune, 37 }, { iKPitch, 30 }, { iKPitchT, 28 }, { iKDecay, 370 }, { iKCurve, 0.0f },
-                                                             { iKClickType, KM::cImpulse }, { iKClick, 0.2f }, { iKClickHz, 3000 }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.15f } })); }
+                                                             { iKClickType, KM::cImpulse }, { iKClick, 0.5f }, { iKClickLen, 3 }, { iKClickHz, 3000 }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.15f } })); }
 inline Pads psyKickLow() { return one (kick (KM::mSine, { { iKTune, 31 }, { iKPitch, 32 }, { iKPitchT, 30 }, { iKDecay, 400 }, { iKCurve, 0.2f },
-                                                            { iKClickType, KM::cImpulse }, { iKClick, 0.2f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.15f } })); }
+                                                            { iKClickType, KM::cImpulse }, { iKClick, 0.5f }, { iKClickLen, 3 }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.15f } })); }
 inline Pads psyKickHigh() { return one (kick (KM::mSine, { { iKTune, 45 }, { iKPitch, 27 }, { iKPitchT, 24 }, { iKDecay, 290 }, { iKCurve, 0.3f },
-                                                             { iKClickType, KM::cImpulse }, { iKClick, 0.25f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.2f } })); }
+                                                             { iKClickType, KM::cImpulse }, { iKClick, 0.5f }, { iKClickLen, 3 }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.2f } })); }
 // Videon (psytrance kick + basso) "sweet spot": häntä 45-50 Hz kappaleen sävellajissa (47 Hz ~ F#1 +32 snt).
 // Vertailukohta mitatuille 31-45 Hz:n psy-kickeille. HEAD: sama isku lyhyenä, häntä jätetään bassolle.
 inline Pads psyKick47() { return one (kick (KM::mSine, { { iKTune, 47 }, { iKPitch, 28 }, { iKPitchT, 25 }, { iKDecay, 300 }, { iKCurve, 0.25f },
-                                                            { iKClickType, KM::cImpulse }, { iKClick, 0.25f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.2f } })); }
+                                                            { iKClickType, KM::cImpulse }, { iKClick, 0.5f }, { iKClickLen, 3 }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.2f } })); }
 inline Pads psyKickHead() { return one (kick (KM::mSine, { { iKTune, 47 }, { iKPitch, 28 }, { iKPitchT, 25 }, { iKDecay, 120 }, { iKCurve, 0.5f },
-                                                              { iKClickType, KM::cImpulse }, { iKClick, 0.3f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.2f } })); }
+                                                              { iKClickType, KM::cImpulse }, { iKClick, 0.5f }, { iKClickLen, 3 }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.2f } })); }
 // --- Tekno: sovitettu SampleRadarin "Techno Drum and FX" -paketin mittauksiin. Kick lyhyt ja tiukka (-60 dB ~141 ms,
 // -20 dB ~57 ms), 174 -> 109 -> 81 -> 56 Hz, loppusävel ~53 Hz; hatit hyvin lyhyitä (57 / 196 ms); clap pärisee
 // tasaisesti ~4,5 ms välein ja häntä on pitkä (~300 ms); virveli kirkas (~3,2 kHz), ~178 ms.
 inline Pads tkKick() { return one (kick (KM::m909, { { iKTune, 53 }, { iKPitch, 14 }, { iKPitchT, 9 }, { iKPitch2, 7 }, { iKPitch2T, 40 }, { iKDecay, 160 },
                                                        { iKClick, 0.35f }, { iKDriveType, KM::dSoft }, { iKOutDrive, 0.2f } })); }
-inline Pads tkSnare() { return one (snare ({ { iSnTune, 200 }, { iSnBodyDecay, 100 }, { iSnWireDecay, 190 }, { iSnWireHz, 6000 }, { iSnSnap, 0.6f } })); }
+inline Pads tkSnare() { return one (snare ({ { iSnTune, 200 }, { iSnBody, 0.5f }, { iSnBodyDecay, 180 }, { iSnWire, 1.0f }, { iSnWireDecay, 210 }, { iSnWireHz, 2600 }, { iSnWireTone, 0.15f },
+                                                { iSnSnap, 0.45f }, { iSnLp, 10000 } })); }
 inline Pads tkClap()
 {
     auto s = tr808()[0];
@@ -832,10 +835,10 @@ inline Pads tkClap()
     s[iTailLen] = 230; s[iTailLevel] = 0.45f; s[iRoomMix] = 0.1f;
     return one (s);
 }
-inline Pads tkClosedHat() { return one (hatv (0, { { iHatDecay, 65 }, { iHatTune, 2 } })); }
-inline Pads tkOpenHat() { return one (hatv (1, { { iHatDecay, 290 }, { iHatTune, 1 } })); }
-inline Pads trOpenHat() { return one (hatv (1, { { iHatDecay, 660 }, { iHatTune, 1 } })); }     // välikahdeksasosien tiukka avoin
-inline Pads trClosedHat() { return one (hatv (0, { { iHatDecay, 150 }, { iHatTune, 1 } })); }
+inline Pads tkClosedHat() { return one (hatv (0, { { iHatDecay, 85 }, { iHatTune, 2 }, { iHatHp, 1500 } })); }   // HP: pakettien hatit alkavat 2,5-4 kHz:stä
+inline Pads tkOpenHat() { return one (hatv (1, { { iHatDecay, 330 }, { iHatTune, 1 }, { iHatHp, 4000 } })); }
+inline Pads trOpenHat() { return one (hatv (1, { { iHatDecay, 462 }, { iHatLinear, 1 }, { iHatTune, 1 }, { iHatHp, 4000 } })); }     // välikahdeksasosien tiukka avoin
+inline Pads trClosedHat() { return one (hatv (0, { { iHatDecay, 260 }, { iHatTune, 1 }, { iHatHp, 800 } })); }
 inline Pads kickGb() { return one (kick (KM::mGb)); }
 // --- Drum & bass / jungle: sovitettu SampleRadarin "Drum & Bass Essentials" -paketin mittauksiin (docs/SAMPLEPAKETIT.md).
 // D&B-kick lyhyt (-60 dB ~140 ms), 195 -> 120 -> 70 -> 60 Hz; jungle-kick breakista: lyhyempi runko, kohinainen isku ja
@@ -850,14 +853,14 @@ inline Pads jumpUpKick() { return one (kick (KM::m909, { { iKTune, 66 }, { iKPit
                                                            { iKClickType, KM::cImpulse }, { iKClick, 0.45f }, { iKDriveType, KM::dHard }, { iKOutDrive, 0.3f } })); }
 inline Pads subKick() { return one (kick (KM::m808, { { iKTune, 45 }, { iKPitch, 14 }, { iKPitchT, 25 }, { iKDecay, 820 }, { iKCurve, 0.1f },
                                                         { iKClick, 0.15f } })); }
-inline Pads dnbSnare() { return one (snare ({ { iSnTune, 214 }, { iSnBodyDecay, 95 }, { iSnWireDecay, 150 }, { iSnWireHz, 5500 }, { iSnSnap, 0.6f },
+inline Pads dnbSnare() { return one (snare ({ { iSnTune, 214 }, { iSnBody, 0.5f }, { iSnBodyDecay, 160 }, { iSnWire, 1.0f }, { iSnWireDecay, 160 }, { iSnWireHz, 5000 }, { iSnWireTone, 0.15f }, { iSnSnap, 0.12f },
                                                  { iSnVelLevel, 1.0f }, { iSnVelWire, 0.6f } })); }
-inline Pads jungleSnare() { return one (snare ({ { iSnTune, 218 }, { iSnBodyDecay, 120 }, { iSnWireDecay, 165 }, { iSnWireHz, 3200 }, { iSnSnap, 0.45f },
-                                                    { iSnBits, 12 }, { iSnRate, 26000 }, { iSnLp, 11000 }, { iSnDrive, 0.2f },
+inline Pads jungleSnare() { return one (snare ({ { iSnTune, 218 }, { iSnBody, 0.5f }, { iSnBodyDecay, 200 }, { iSnWire, 1.0f }, { iSnWireDecay, 185 }, { iSnWireHz, 1500 }, { iSnWireTone, 0.7f }, { iSnSnap, 0.1f },
+                                                    { iSnBits, 12 }, { iSnRate, 26000 }, { iSnLp, 13000 }, { iSnDrive, 0.2f },
                                                     { iSnVelLevel, 1.0f }, { iSnVelWire, 0.6f } })); }
 inline Pads ghostSnare() { return one (snare ({ { iSnTune, 220 }, { iSnBodyDecay, 60 }, { iSnWireDecay, 90 }, { iSnWireHz, 5000 }, { iSnSnap, 0.3f },
                                                    { iSnVelLevel, 1.0f }, { iSnVelWire, 0.7f } })); }
-inline Pads dnbHat() { return one (hatv (0, { { iHatDecay, 118 }, { iHatTune, 2 }, { iHatVelDecay, 0.4f } })); }
+inline Pads dnbHat() { return one (hatv (0, { { iHatDecay, 160 }, { iHatTune, 2 }, { iHatHp, 1500 }, { iHatVelDecay, 0.4f } })); }
 inline Pads jungleHat() { return one (hatv (0, { { iHatDecay, 90 }, { iHatTune, 3 }, { iHatBits, 12 }, { iHatRomRate, 26000 }, { iHatVelDecay, 0.4f } })); }
 // aikavenytetty virveli: mitattu ~1 s, painopiste ~1 kHz (Time Stretch Snare); runko + venytys padin ketjussa
 inline Pads stretchSnare() { return one (snare ({ { iSnTune, 225 }, { iSnBodyDecay, 160 }, { iSnWireDecay, 200 }, { iSnWireHz, 2600 }, { iSnSnap, 0.4f },

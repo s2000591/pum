@@ -197,6 +197,7 @@ Ehdotettu järjestys:
 **Tehty v0.20.0:** teemat NEON, MIAMI, VECTOR, VGA, AMIGA ja GAME BOY. Väriteemoissa kuusi korostusväriä alueille
 (`ui::PalScope`: vasen sarake, parametrisarakkeet 1–5, näkymät; padit ja sekvensserin rivit kategorian mukaan) ja
 hehkuvat paneelien reunat (CRT GLOW). Yksiväriteemat ennallaan. Leveä asettelu ultrawidelle odottaa (ei vielä).
+**v0.21.0:** HOT DOG (Windows 3.1:n Hot Dog Stand, vitsi), CGA, SPECTRUM, TR-808, LCD (vaalea), SOLAR ja NORD; yhteensä 17.
 
 **Kellon äänet rumpusyntikkaan (käyttäjä 3.12.2026, harkinnassa):** Kello-syntikan (s2000591/kello) muodot Pumiin
 rumpuääniksi, esim. PERC-malleiksi tai omaksi generaattoriksi, ja tarvittaessa hattien metallikäsittely (909-tyyppinen
@@ -257,3 +258,29 @@ cue-pisteet ja smpl-luuppi. Huom: Renoise ei ilmeisesti lue WAVin cue-pisteitä 
 luuppi on tarkalleen kuvion mittainen, joten tasajako osuu askeliin.
 
 Ei vielä: MIDI-slotit vaihtamaan break-runkoa lennossa (tarvitsisi useamman kuvion pankin), padikohtainen groove.
+
+
+## Uusia ideoita mittauksista ja muuten (Claude, 3.12.2026; ei toteutettu, odottaa käyttäjän päätöstä)
+
+Mittauksista (docs/SAMPLEPAKETIT.md, Syvempi mittaus):
+1. **Virvelin WIRE DAMP:** maton suotimen taajuus laskee iskun jälkeen, jolloin häntä tummenee kuten oikeissa
+   virveleissä (nyt häntä kirkastuu, kun runko sammuu ja kohina jää).
+2. **Tiivis virveli / taputus (BODY HOLD tai DENSITY):** oikeissa moderneissa virveleissä ensimmäiset 5 ms ovat
+   5–10 % energiasta, Pumissa vähintään noin 25 %. Lyhyt pito tai pehmeä kyllästys ennen vaimenemista; vaihtoehtona
+   lähtöpiste lataa padin kompressorin (kuten TIME STRETCH SNARE lataa venytyksen).
+3. **Hatin DECAY CURVE** jatkuvana (kupera … eksponentti … kovera) EXP / LINEAR -valinnan tilalle tai rinnalle.
+4. **Hatin ja symbaalin WIDTH:** osasävelet hajautetaan vasemmalle ja oikealle, isku pysyy keskellä (häntä leveämpi).
+5. **Taputuksen SMEAR:** purskeiden välit täyttyvät (lyhyt diffuusio), jolloin taputus on "märempi" ilman huonetta.
+6. **PHASE AUTO:** etsii vaihekierron, jolla huippu on pienin (epäsymmetrinen aaltomuoto vie tilaa; trance-paketin
+   kickeissä huippujen suhde jopa 1 : 2). Sopii sampleriin ja F12:n PHASE-osioon; näyttää säästetyt desibelit.
+7. **MATCH (uudelleensynteesi):** pudota sample padille, Pum hakee generaattorin parametrit, joilla mitat osuvat
+   lähimmäs (sama koordinaattihaku kuin tämän päivän sovituksissa). Ensin komentorivityökaluna, sitten napiksi.
+8. **Kickin tasainen runko:** lähtöpisteisiin HOLD 20–30 ms -versiot (PSY, TRANCE, DNB) kuunneltavaksi.
+
+Muuta:
+9. **Kuviopankit A–H** ja MIDI-nuotilla vaihto (runko, fill, breakdown); breakbeat-paketista jäänyt.
+10. **Oma teema asetustiedostosta:** neljä perusväriä ja kuusi korostusväriä heksakoodeina, ei editoria.
+11. **Vertailukuuntelu (REF):** samplerikerroksen ja syntetisoidun kerroksen A / B samalla padilla tasot täsmäten,
+    jotta sovituksen kuulee eikä vain mittaa.
+12. **Ghost-automaatti virvelille:** haamuiskun voimakkuus vaikuttaa myös SNAPiin ja maton pituuteen (hiljainen
+    haamu on myös lyhyempi ja pehmeämpi), nyt vain taso ja VEL > WIRES.

@@ -365,6 +365,38 @@ loppusävel 60,6 Hz (60); JUNGLE KICK 174 (176); JUMP UP KICK 138 (148), -20 dB 
 DNB SNARE 138 (155); JUNGLE SNARE 156 (170); DNB HAT 92 (97); JUNGLE HAT 78 (83); TIME STRETCH SNARE -40 dB noin
 740 ms (~1049). Rytmilöydökset sekvensseriin ja break-generaattoriin (docs/SUUNNITELMA.md, Breakbeatit).
 
+## Syvempi mittaus kaikista paketeista ja vertailu Pumin omiin ääniin (3.12.2026)
+
+Uusi työkalu `tools/samplepack/analyze_deep.py` (1788 iskua: hardware, techno, trance basics, MIDI Klowd, psy, D&B) ja
+sama mittaus Pumin 198 lähtöpisteestä (`tools/render.cpp --single`). Mitattu: iskun osuus energiasta (5 ms), kirkkauden
+kulku ajassa (painopiste 0–5, 20–60 ja 100–200 ms), verhon muoto (t40 / t20: 2 = eksponentti, alle 2 = kupera),
+stereoleveys, aaltomuodon epäsymmetria, kickin iskun yläpää ja harmoniset, virvelin runko / matto, hatin alaraja.
+Yhteenveto: `docs/mittaukset/syvamittaus_yhteenveto.json` (20 / 50 / 80 %).
+
+Menetelmähuomio: kickin harmoniset mitataan vasta, kun sävel on asettunut (alle 4 % loppusävelestä). Ensimmäinen
+versio mittasi kiinteästä 60 ms:n kohdasta, jolloin sävelpyyhkäisy vuoti 2. harmonisen kaistalle ja psy-kickit
+näyttivät säröisiltä (-15 dB). Oikeasti psy-kickien häntä on lähes puhdas sini (H2 -30 dB, H3 -45 dB).
+
+| Löydös | Paketit | Pum ennen | Tehty / idea |
+|---|---|---|---|
+| Virvelin häntä tummenee tai pysyy (painopiste 20–60 ms 2,6–3,2 kHz, 100–200 ms 1,4–3,0 kHz) | techno, D&B, jungle | kirkastui: 6,7–7,6 kHz → 8,6–9,0 kHz | lähtöpisteet sovitettu (alla); idea WIRE DAMP |
+| Virvelin iskun osuus energiasta 5–23 % | kaikki | 39–47 % | SNAP alas; alle noin 25 %:n ei päästä: idea (tiivis runko) |
+| Trance-virveli on runkovoittoinen (runko / matto +11 dB, painopiste 0,9 kHz) | trance basics | +3,9 dB, 2,9 kHz | sovitettu: +9,8 dB, 1,0 kHz |
+| Hattien alaraja (5 % energiasta) 2,5–3,9 kHz | techno, trance, D&B, MIDI Klowd | 1,4–1,8 kHz | HP FREQ ylös lähtöpisteissä |
+| Suljettujen hattien verho on kupera (t40 / t20 = 1,3–1,7) | techno, trance, D&B | 2,0–2,5 (eksponentti) | idea: jatkuva DECAY CURVE (nyt vain EXP / LINEAR) |
+| Psy-kickin iskun yläpää -3 dB rungosta, 2,4 ms | Ghosthack | -9…-13 dB, 1,1 ms | CLICK 50 %, 3 ms |
+| Modernin kickin runko on tasainen: verhon huippu vasta 24–38 ms | psy, MIDI Klowd, D&B | 3–5 ms | kokeiltavaksi: HOLD 20–30 ms |
+| Techno-kickeissä pariton särö (H3 -15 dB > H2 -21 dB) | techno | H2 ≈ H3 ≈ -28 dB | idea: TAPE / BODY DRIVE -versio |
+| Hatit ja taputukset stereona (sivu / keski -14 dB, häntä leveämpi kuin isku) | vain MIDI Klowd (muut monoa) | hatit, symbaalit ja kickit monoa | idea: hatin WIDTH |
+| Taputuksen purskeiden välit eivät tyhjene (yläpää -20 dB vasta 35–64 ms) | hardware, trance, MIDI Klowd | 8 ms (purskeiden väli putoaa yli 20 dB) | idea: SMEAR |
+| Epäsymmetrinen aaltomuoto (huippujen suhde jopa 1 : 2) | trance basics: kick, virveli, tom | – | idea: PHASE AUTO (kierto, joka minimoi huipun) |
+
+**Sovitetut lähtöpisteet** (koordinaattihaku renderöimällä, `analyze_deep.analyze`; RenderTestin pituustavoitteet ennallaan):
+DNB SNARE (painopiste 20–60 ms 6671 → 3191 Hz, mitattu 3214), JUNGLE SNARE (häntä 5653 → 3316 Hz, mitattu 3016),
+TECHNO SNARE (7640 → 1980 Hz, mitattu 2838; häntä 8992 → 2850, mitattu 1515), TRANCE SNARE (2911 → 1045 Hz, mitattu 929),
+TECHNO CLOSED / OPEN HAT, TRANCE CLOSED / OPEN HAT ja DNB HAT (alaraja noin 2,9–3,7 kHz, mitattu 2,5–3,9),
+PSY KICK DEEP / LOW / HIGH / 47 / HEAD (isku -13…-9 → noin -6 dB, 2,9 ms).
+
 ## Yhteenveto: genreprofiilit (3.12.2026)
 
 | | Kick -60 dB | Kickin loppusävel | Avoin hatti | Clapin purskeväli | Virvelin painopiste |

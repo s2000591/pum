@@ -13,6 +13,10 @@ mukaan, parametrisarakkeet, näkymät, sekvensserin rivit), ja paneelien reunat 
 
 ![MIAMI, VECTOR, VGA ja AMIGA](samples/teemat.png)
 
+Lisäksi HOT DOG (Windows 3.1:n Hot Dog Stand), CGA, SPECTRUM, TR-808, LCD (vaalea), SOLAR ja NORD:
+
+![Lisää teemoja](samples/teemat2.png)
+
 ![Käyttöliittymä](samples/kayttoliittyma.png)
 
 Suunnitelma: [docs/SUUNNITELMA.md](docs/SUUNNITELMA.md)
@@ -272,6 +276,11 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **3.12.2026, v0.21.0:** seitsemän uutta teemaa (HOT DOG, CGA, SPECTRUM, TR-808, LCD, SOLAR, NORD; yhteensä 17).
+  Samplepakettien syvempi mittaus ja vertailu Pumin omiin ääniin (docs/SAMPLEPAKETIT.md): sen perusteella
+  tarkennettu lähtöpisteet DNB / JUNGLE / TECHNO / TRANCE SNARE (tummempi, kapeampi matto, pienempi napsahdus),
+  TECHNO-, TRANCE- ja DNB-hatit (ylipäästö 0,8–4 kHz) ja PSY KICK -sarja (kovempi, pidempi isku).
+  **Huom: nämä lähtöpisteet kuulostavat nyt erilaisilta kuin v0.20:ssa.** Uudet ideat: docs/SUUNNITELMA.md.
 - **3.12.2026, v0.20.0:** teemat ja ulkoasu. Uudet teemat NEON, MIAMI, VECTOR, VGA, AMIGA ja GAME BOY (yhteensä 10).
   Väriteemoissa paneeleilla omat värit ja hehkuvat reunat: padit ja sekvensserin rivit kategorian värillä,
   parametrisarakkeet ja mikserin osiot kukin omalla värillään. Korjattu: ikkunan koko tallentui avattaessa 50 %:ksi

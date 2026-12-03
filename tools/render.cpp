@@ -1,5 +1,6 @@
 // Komentorivityökalu: renderöi lähtöpisteet WAVeiksi ja tulostaa tasot (testaus ilman JUCEa).
 //   g++ -O2 -std=c++17 -I Source -I lib/kirjasto/include tools/render.cpp -o /tmp/pum_render
+//   /tmp/pum_render out/ --single   (yksi isku per lähtöpiste: <kategoria>_<nimi>.wav, analyze_deep.py:n vertailuun)
 //   /tmp/pum_render out/   [nimi]  [indeksi=arvo ...]   (arvot korvaavat kerroksen 0 parametreja: sovitus ilman käännöstä)
 #include <cstdio>
 #include <cstring>
@@ -33,9 +34,26 @@ int main (int argc, char** argv)
     int idx = 0;
     const bool trims = only && std::strcmp (only, "--trims") == 0;
     std::string trimList;
+    const bool single = only && std::strcmp (only, "--single") == 0;
+    static const char* catN[] = { "clap", "kick", "snare", "hat", "tom", "perc", "fx", "cymbal" };
     for (auto& s : pum::starts())
     {
         ++idx;
+        if (single)
+        {
+            if (argc > 3 && std::strcmp (argv[3], s.name) != 0) continue;   // --single NIMI [indeksi=arvo ...]
+            auto lay = pum::makeStart (idx - 1);
+            for (int a = 4; a < argc; ++a)
+            {
+                int k = -1; float v = 0;
+                if (std::sscanf (argv[a], "%d=%f", &k, &v) == 2 && k >= 0 && k < pum::kLayerFloats) lay[0][(size_t) k] = v;
+            }
+            pum::renderHit (eng, lay, 0.0f, 0.0f, 1.0f, 1000u, L, R);
+            std::string fn = std::string (catN[std::clamp (s.category, 0, 7)]) + "_" + s.name + ".wav";
+            for (auto& c : fn) if (c == ' ' || c == '/') c = '-';
+            writeWav (out + fn, L, R, fs);
+            continue;
+        }
         if (only && ! trims && std::strcmp (only, s.name) != 0) continue;
         auto layers = trims ? s.make() : pum::makeStart (idx - 1);
         for (int a = 3; a < argc && ! trims; ++a)
