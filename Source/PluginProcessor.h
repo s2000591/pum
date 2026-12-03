@@ -60,6 +60,12 @@ public:
     std::atomic<int> seqStepUi { -1 };
     // LOGIC-MODUULI: logiikkasekvensserin asetukset ja soittokohta (askel alusta, -1 = pysähdyksissä)
     pum::logic::Data logic;
+    // LOGIC-MODUULI: MIDI-paikat (isännän nuotti aktivoi tallennetun logiikka-asetuksen)
+    std::array<pum::logic::Data, pum::logic::kSlots> logicSlots;
+    std::array<std::atomic<bool>, pum::logic::kSlots> logicSlotUsed {};
+    std::atomic<int> logicSlotUi { -1 };   // soiva paikka (käyttöliittymä)
+    void storeLogicSlot (int k);           // nykyinen logiikka paikkaan k (viestisäie)
+    void recallLogicSlot (int k);          // paikka k editoriin (paikkojen asetukset säilyvät)
     // SAMPLER-MODUULI: samplet tunnisteella (kerros tallentaa tunnisteen iSmId). loadSample lukee tiedoston, analysoi
     // sen ja kytkee kerrokseen (generaattoriksi SAMPLE, jos ei jo ollut). Palauttaa virheen tai tyhjän.
     pum::SampleBank sampleBank;
@@ -105,6 +111,8 @@ private:
 
     void timerCallback() override { refreshRoms(); sampleBank.collect (juce::Time::getMillisecondCounterHiRes() * 0.001); }
     pum::logic::Player logicPlayer;   // LOGIC-MODUULI
+    pum::logic::SlotPlayer slotPlayer;
+    double freePos = 0.0;             // paikkojen kello, kun isäntä ja sekvensseri eivät soi
     pum::HatRomBank romBank;
     pum::Engine engine { 24 };
     pum::Engine offline { 8 };

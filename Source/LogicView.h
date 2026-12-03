@@ -34,7 +34,7 @@ public:
     std::function<void (const juce::String&)> status;
 
 private:
-    enum Style { sRow, sValue, sBox, sBit, sButton };
+    enum Style { sRow, sValue, sBox, sBit, sButton, sSlot };
     struct Cell { juce::Rectangle<int> r; int idx; int bit; Style style; const char* label; };
     void layout();
     int cellAt (juce::Point<int> p) const;
@@ -52,5 +52,6 @@ private:
     float dragValue = 0; bool dragged = false;
     long shownStep = -2;
     int exampleShown = -1;
+    int shownSlot = -2;
 };
 } // namespace ui

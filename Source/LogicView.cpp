@@ -35,10 +35,18 @@ void PageTabs::mouseDown (const juce::MouseEvent& e)
 // asettelu (paikalliset koordinaatit, 964 × 428)
 namespace
 {
-constexpr int rowH = 17, xA = 0, wA = 178, xB = 192, wB = 286, xC = 492;
+constexpr int rowH = 17, xA = 0, wA = 178, xB = 192, wB = 286, xC = 486;
 constexpr int matLabelW = 92, matColW = 48;
-constexpr int laneX[] = { 0, 22, 94, 146, 218, 274, 316, 362, 436 };   // #, A, OP, B, MODE, PAD, VEL, ACCENT, M (xC:stä)
-constexpr int laneW[] = { 20, 70, 50, 70, 54, 40, 44, 72, 20 };
+// #, A, OP, B, MODE, PAD, VEL, ACCENT, PROB, VEL+-, M (xC:stä)
+constexpr int laneX[] = { 0, 22, 84, 130, 192, 242, 280, 320, 378, 418, 456 };
+constexpr int laneW[] = { 20, 62, 46, 62, 50, 38, 40, 58, 40, 38, 20 };
+constexpr int kLaneCols = 11;
+constexpr int slotY = 216, slotW = 32, cfgY = 234;
+bool isFrac (int idx)
+{
+    return (idx >= lLane0 && idx < lLane0 + kLanes * kLaneStride && (idx - lLane0) % kLaneStride == fVel)
+        || (idx >= lChance0 && idx < lHum0 + kLanes);
+}
 constexpr int patX = 74, patCols = 64;
 enum Btn { bExamples = 0, bClear, bRandom, bUndo, bCount };
 }
@@ -79,12 +87,21 @@ void LogicView::layout()
     for (int k = 0; k < kLanes; ++k)
     {
         const int y = 35 + k * rowH;
-        const int f[] = { fA, fOp, fB, fEdge, fPad, fVel, fAcc };
-        for (int i = 0; i < 7; ++i) add ({ xC + laneX[i + 1], y, laneW[i + 1] - 2, rowH - 1 }, laneIdx (k, f[i]), -1, sValue);
-        add ({ xC + laneX[8] + 3, y + 1, 14, 14 }, laneIdx (k, fMute), -1, sBox);
+        const int f[] = { laneIdx (k, fA), laneIdx (k, fOp), laneIdx (k, fB), laneIdx (k, fEdge), laneIdx (k, fPad), laneIdx (k, fVel), laneIdx (k, fAcc),
+                          laneChance (k), laneHum (k) };
+        for (int i = 0; i < 9; ++i) add ({ xC + laneX[i + 1], y, laneW[i + 1] - 2, rowH - 1 }, f[i], -1, sValue);
+        add ({ xC + laneX[10] + 3, y + 1, 14, 14 }, laneIdx (k, fMute), -1, sBox);
     }
     const int bx[] = { 0, 116, 192, 284 }, bw[] = { 110, 70, 86, 64 };
     for (int b = 0; b < bCount; ++b) add ({ xC + bx[b], 182, bw[b], 18 }, -1, b, sButton);
+    // satunnaisuus: mutaatio
+    add ({ xC + 354, 182, 66, 18 }, lMutate, -1, sValue, "MUT");
+    add ({ xC + 424, 182, 50, 18 }, lMutDepth, -1, sValue, "DEPTH");
+    // MIDI-paikat ja niiden asetukset
+    for (int k = 0; k < kSlots; ++k) add ({ xB + k * (slotW + 3), slotY, slotW, 16 }, -1, k, sSlot);
+    add ({ xB, cfgY, 102, rowH - 1 }, lSlotBase, -1, sValue);
+    add ({ xB + 106, cfgY, 74, rowH - 1 }, lSlotMode, -1, sValue);
+    add ({ xB + 184, cfgY, 94, rowH - 1 }, lSlotStart, -1, sValue);
 }
 
 int LogicView::cellAt (juce::Point<int> p) const
@@ -104,7 +121,7 @@ void LogicView::stepValue (int idx, int delta, bool wrap)
 {
     const auto d = desc (idx);
     const float v = get (idx);
-    if (idx == laneIdx ((idx - lLane0) / kLaneStride, fVel) && idx >= lLane0) { set (idx, v + 0.05f * (float) delta); return; }
+    if (isFrac (idx)) { set (idx, v + 0.05f * (float) delta); return; }
     if (idx >= lDiv0 && idx < lDiv0 + kCols && ri (get (lDivMode0 + idx - lDiv0)) == klogic::dBin)
     {
         int n = 1; while (n * 2 <= ri (v)) n *= 2;
@@ -124,12 +141,16 @@ juce::String LogicView::valueText (int idx) const
     const int n = ri (v);
     if (idx == lOn) return n ? "ON" : "OFF";
     if (idx == lLength) return n == 0 ? juce::String ("FREE") : juce::String (n);
+    if (idx >= lChance0 && idx < lChance0 + kLanes) return juce::String (juce::roundToInt (v * 100.0f)) + "%";
+    if (idx >= lHum0 && idx < lHum0 + kLanes) return v < 0.005f ? juce::String ("--") : juce::String::fromUTF8 ("±") + juce::String (juce::roundToInt (v * 100.0f));
+    if (idx == lMutate) { static const char* m[] = { "OFF", "1B", "2B", "4B", "8B" }; return m[juce::jlimit (0, 4, n)]; }
+    if (idx == lSlotBase) return juce::String ("NOTE ") + noteName (n) + "-" + noteName (n + kSlots - 1);
     if (idx >= lDiv0 && idx < lDiv0 + kCols)
     {
         if (ri (get (lDivMode0 + idx - lDiv0)) == klogic::dBin) { int b = 1; while (b * 2 <= juce::jlimit (1, 128, n)) b *= 2; return "/" + juce::String (b); }
         return "/" + juce::String (juce::jlimit (1, 16, n));
     }
-    if (idx >= lLane0)
+    if (idx >= lLane0 && idx < lLane0 + kLanes * kLaneStride)
     {
         const int f = (idx - lLane0) % kLaneStride;
         if (f == fPad) return "P" + juce::String (n + 1).paddedLeft ('0', 2);
@@ -148,6 +169,7 @@ void LogicView::paint (juce::Graphics& g)
     lhead (g, { xA, 124, wA, 16 }, "WORD");
     lhead (g, { xB, 0, wB, 16 }, "MATRIX");
     lhead (g, { xC, 0, 300, 16 }, "OUTPUTS");
+    lhead (g, { xB, 198, wB, 16 }, "MIDI SLOTS");
     g.setFont (mono (12.5f));
     g.setColour (c.mid);
     g.drawText ("INVERT", xA, 214, 52, 15, juce::Justification::centredLeft);
@@ -159,9 +181,9 @@ void LogicView::paint (juce::Graphics& g)
     const char* rl[] = { "OP", "MODE", "DIV", "NOT", "FREE" };
     for (int i = 0; i < 5; ++i) g.drawText (rl[i], xB, 112 + i * rowH, matLabelW - 6, rowH, juce::Justification::centredLeft);
     // kaistojen otsikot
-    const char* lh[] = { "#", "A", "OP", "B", "MODE", "PAD", "VEL", "ACCENT", "M" };
+    const char* lh[] = { "#", "A", "OP", "B", "MODE", "PAD", "VEL", "ACCENT", "PROB", "VEL+-", "M" };
     g.setColour (c.dim);
-    for (int i = 0; i < 9; ++i) g.drawText (lh[i], xC + laneX[i], 18, laneW[i], 16, juce::Justification::centredLeft);
+    for (int i = 0; i < kLaneCols; ++i) g.drawText (lh[i], xC + laneX[i], 18, laneW[i], 16, juce::Justification::centredLeft);
     g.setColour (c.mid);
     for (int k = 0; k < kLanes; ++k) g.drawText (juce::String (k + 1), xC + laneX[0], 35 + k * rowH, laneW[0], rowH, juce::Justification::centredLeft);
 
@@ -208,6 +230,16 @@ void LogicView::paint (juce::Graphics& g)
                 if (v) { g.setColour (c.mid); g.fillRect (r.reduced (2.0f)); }
                 g.setColour (v ? c.bg : c.dim); g.setFont (mono (11.0f));
                 g.drawText (juce::String (cl.bit), cl.r, juce::Justification::centred);
+                break;
+            }
+            case sSlot:
+            {
+                const bool used = proc.logicSlotUsed[(size_t) cl.bit].load(), playing = proc.logicSlotUi.load() == cl.bit;
+                if (playing) { g.setColour (c.bright); g.fillRect (r); }
+                else if (used) { g.setColour (c.mid.withAlpha (hot ? 0.8f : 0.55f)); g.fillRect (r); }
+                else { g.setColour (hot ? c.mid : c.dim); g.drawRect (r, 1.0f); }
+                g.setColour (playing || used ? c.bg : c.dim); g.setFont (mono (12.0f, true));
+                g.drawText (juce::String (cl.bit + 1), cl.r, juce::Justification::centred);
                 break;
             }
             case sButton:
@@ -300,6 +332,8 @@ void LogicView::poll()
 {
     const long j = proc.logicStepUi.load();
     if (j != shownStep) { shownStep = j; repaint (patternArea()); }
+    const int sl = proc.logicSlotUi.load();
+    if (sl != shownSlot) { shownSlot = sl; repaint (xB, slotY, wB, 16); }
 }
 
 void LogicView::mouseMove (const juce::MouseEvent& e)
@@ -312,7 +346,10 @@ void LogicView::mouseMove (const juce::MouseEvent& e)
         if (h >= 0)
         {
             const auto& cl = cells[(size_t) h];
-            if (cl.style == sButton)
+            if (cl.style == sSlot)
+                tip = juce::String::fromUTF8 ("MIDI-paikka ") + juce::String (cl.bit + 1) + " (" + noteName (ri (get (lSlotBase)) + cl.bit) + juce::String::fromUTF8 ("): klikkaus = lataa editoriin, "
+                      "shift- tai oikea klikkaus = tallenna nykyinen logiikka tähän, ctrl-klikkaus = tyhjennä. Isännän nuotti soittaa paikan kaiken muun rinnalla.");
+            else if (cl.style == sButton)
             {
                 static const char* bt[] = { "Valmiita esimerkkejä. Kaistat soittavat oletuskitin rumpuja: 1 = 909 KICK (P09), 2 = 909 CLAP (P02), 3 = suljettu hatti (P13), 4 = avoin hatti (P14).", "Tyhjennä logiikka (kaistat säilyvät).",
                                             "Satunnainen logiikka: matriisi, jakajat ja laskuri arvotaan, kaistat säilyvät.", "Palauta tila ennen viimeisintä EXAMPLES-, CLEAR- tai RANDOM-painallusta." };
@@ -340,6 +377,16 @@ void LogicView::mouseDown (const juce::MouseEvent& e)
     if (h < 0) return;
     const auto& cl = cells[(size_t) h];
     if (cl.style == sButton) { button (cl.bit); return; }
+    if (cl.style == sSlot)
+    {
+        const int k = cl.bit;
+        if (e.mods.isCommandDown()) { proc.logicSlotUsed[(size_t) k].store (false); if (status) status ("LOGIC SLOT " + juce::String (k + 1) + " CLEARED"); }
+        else if (e.mods.isPopupMenu() || e.mods.isShiftDown()) { proc.storeLogicSlot (k); if (status) status ("LOGIC STORED TO SLOT " + juce::String (k + 1) + " (" + noteName (ri (get (lSlotBase)) + k) + ")"); }
+        else if (proc.logicSlotUsed[(size_t) k].load()) { proc.recallLogicSlot (k); exampleShown = -1; if (status) status ("LOGIC SLOT " + juce::String (k + 1) + " LOADED"); }
+        else if (status) status ("SLOT " + juce::String (k + 1) + " IS EMPTY: shift-click stores the current logic");
+        repaint();
+        return;
+    }
     if (cl.style == sBox) { set (cl.idx, get (cl.idx) > 0.5f ? 0.0f : 1.0f); return; }
     if (cl.style == sBit) { set (cl.idx, (float) (ri (get (cl.idx)) ^ (1 << cl.bit))); return; }
     dragCell = h; dragStart = e.y; dragValue = get (cl.idx);
@@ -353,7 +400,7 @@ void LogicView::mouseDrag (const juce::MouseEvent& e)
     dragged = true;
     const int idx = cells[(size_t) dragCell].idx;
     const auto d = desc (idx);
-    if (idx >= lLane0 && (idx - lLane0) % kLaneStride == fVel) { set (idx, dragValue + (float) dy * 0.01f); return; }
+    if (isFrac (idx)) { set (idx, dragValue + (float) dy * 0.01f); return; }
     if (idx >= lDiv0 && idx < lDiv0 + kCols && ri (get (lDivMode0 + idx - lDiv0)) == klogic::dBin)
     {
         set (idx, juce::jlimit (1.0f, 128.0f, dragValue * std::exp2 ((float) (dy / 12))));
@@ -406,7 +453,9 @@ void LogicView::button (int which)
                          {
                              if (sp == nullptr || r <= 0) return;
                              keep();
-                             sp->proc.logic.load (makeExample (r - 1));
+                             auto ex = makeExample (r - 1);
+                             for (int i : { lSlotBase, lSlotMode, lSlotStart }) ex[(size_t) i] = sp->get (i);   // paikkojen asetukset säilyvät
+                             sp->proc.logic.load (ex);
                              sp->exampleShown = r - 1;
                              sp->repaint();
                              if (sp->status) sp->status ("LOGIC EXAMPLE: " + juce::String (examples()[(size_t) (r - 1)].name));

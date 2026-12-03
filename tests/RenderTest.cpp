@@ -277,6 +277,58 @@ int main (int argc, char** argv)
         }
         writeWav (dir.getChildFile ("sample_body.wav"), b);
     }
+    { // LOGIC-MODUULI: MIDI-paikat, todennäköisyys, mutaatio
+        namespace lg = pum::logic;
+        auto rmsAt = [] (const AudioBuffer<float>& x, double t0, double t1) { return x.getRMSLevel (0, (int) (t0 * SR), (int) ((t1 - t0) * SR)); };
+        PumProcessor proc;
+        if (auto* v = proc.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+        auto ex = lg::makeExample (0); ex[lg::lOn] = 0.0f;   // DIVIDERS; pää-LOGIC pois
+        proc.logic.load (ex); proc.storeLogicSlot (0);
+        proc.logic.load (lg::defaults());                    // editori tyhjäksi: paikka soi silti
+        const int base = 24;
+        auto none = render (proc, {}, 2.0);
+        auto hold = render (proc, { { 0.05, base, 100 } }, 2.0);
+        check (rmsAt (none, 0, 2) < 1e-6f && rmsAt (hold, 0.1, 2.0) > 0.01f, String::formatted ("logiikka: MIDI-paikka soi ilman sekvensseriä (rms %.3f)", rmsAt (hold, 0.1, 2.0)));
+        auto rel = render (proc, { { 0.05, base, 100 }, { 0.6, base, 0 } }, 2.5);
+        check (rmsAt (rel, 1.6, 2.5) < 1e-4f && rmsAt (rel, 0.1, 0.6) > 0.01f, "logiikka: HOLD, nuotin vapautus pysäyttää");
+        proc.logic.set (lg::lSlotMode, 1.0f);   // LATCH
+        auto lat = render (proc, { { 0.05, base, 100 }, { 0.6, base, 0 } }, 2.0);
+        check (rmsAt (lat, 1.2, 2.0) > 0.01f, "logiikka: LATCH jatkuu nuotin vapautuksen jälkeen");
+        auto lat2 = render (proc, { { 0.05, base, 100 }, { 0.6, base, 100 } }, 2.5);
+        check (rmsAt (lat2, 1.6, 2.5) < 1e-4f, "logiikka: LATCH, sama nuotti uudelleen pysäyttää");
+        // paikan nuotti ei soita padia; tyhjä paikka ei tee mitään
+        auto empty = render (proc, { { 0.05, base + 3, 100 } }, 1.0);
+        check (rmsAt (empty, 0, 1) < 1e-6f, "logiikka: tyhjä paikka on hiljaa");
+        // isännän nuotti ja paikka yhtä aikaa
+        proc.logic.set (lg::lSlotMode, 0.0f);
+        auto both = render (proc, { { 0.05, base, 100 }, { 0.3, pum::kFirstNote + 4, 127 } }, 1.0);
+        check (both.getMagnitude (0, (int) (0.3 * SR), (int) (0.05 * SR)) > hold.getMagnitude (0, (int) (0.3 * SR), (int) (0.05 * SR)) + 1e-3f, "logiikka: isännän nuotit soivat paikan rinnalla");
+        // todennäköisyys 0 = hiljaa
+        auto zero = ex; for (int k = 0; k < lg::kLanes; ++k) zero[(size_t) lg::laneChance (k)] = 0.0f;
+        proc.logic.load (zero); proc.storeLogicSlot (1);
+        auto z = render (proc, { { 0.05, base + 1, 100 } }, 1.5);
+        check (rmsAt (z, 0, 1.5) < 1e-6f, "logiikka: PROB 0 % = ei iskuja");
+        // tila: paikat tallentuvat
+        MemoryBlock mb; proc.getStateInformation (mb);
+        PumProcessor p2; p2.setStateInformation (mb.getData(), (int) mb.getSize());
+        check (p2.logicSlotUsed[0].load() && p2.logicSlotUsed[1].load() && ! p2.logicSlotUsed[2].load()
+               && p2.logicSlots[1].get (lg::laneChance (0)) == 0.0f, "logiikka: MIDI-paikat tallentuvat");
+        // mutaatio: kuvio muuttuu, tallennettu asetus ei; todennäköisyys 50 %
+        {
+            auto base0 = lg::makeExample (1);
+            auto run = [] (const lg::Snap& s, int n) { lg::Player pl; std::vector<int> hits; for (long j = 0; j < n; ++j) { int h = 0; pl.stepAt (j, s, [&] (int pad, float) { h += 1 << (pad % 16); }); hits.push_back (h); } return hits; };
+            auto plain = run (base0, 512);
+            auto mut = base0; mut[lg::lMutate] = 1.0f; mut[lg::lMutDepth] = 3.0f;
+            const auto copy = mut;
+            auto m = run (mut, 512);
+            int diff = 0; for (size_t i = 0; i < plain.size(); ++i) diff += plain[i] != m[i];
+            check (diff > 20 && std::equal (copy.begin(), copy.end(), mut.begin()), String::formatted ("logiikka: MUTATE muuttaa kuviota (%d / 512 askelta eri)", diff));
+            auto half = base0; for (int k = 0; k < lg::kLanes; ++k) half[(size_t) lg::laneChance (k)] = 0.5f;
+            int full = 0, part = 0;
+            { lg::Player a1, a2; for (long j = 0; j < 4096; ++j) { a1.stepAt (j, base0, [&] (int, float) { ++full; }); a2.stepAt (j, half, [&] (int, float) { ++part; }); } }
+            check (part > 0.4 * full && part < 0.6 * full, String::formatted ("logiikka: PROB 50 %% soittaa noin puolet (%d / %d)", part, full));
+        }
+    }
     { // MIXER-MODUULI: padin ketju, sendit, väylät, master, WAV ja tila
         auto tailMs = [] (const AudioBuffer<float>& x) { int last = 0; for (int i = 0; i < x.getNumSamples(); ++i) if (std::abs (x.getSample (0, i)) > 1e-4f) last = i; return last * 1000.0 / SR; };
         auto finitePk = [] (const AudioBuffer<float>& x) { float pk = 0; for (int ch = 0; ch < 2; ++ch) for (int i = 0; i < x.getNumSamples(); ++i) { const float v = x.getSample (ch, i); if (! std::isfinite (v)) return 99.0f; pk = jmax (pk, std::abs (v)); } return pk; };

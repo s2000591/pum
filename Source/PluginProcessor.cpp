@@ -55,6 +55,7 @@ void PumProcessor::prepareToPlay (double sampleRate, int)
 {
     sr = sampleRate;
     engine.prepare (sampleRate);
+    slotPlayer.stop(); logicPlayer.stop(); freePos = 0.0;   // LOGIC-MODUULI
     safety.prepare (sampleRate);
     comp.prepare (sampleRate);
     comp.setMakeup (true);
@@ -93,16 +94,26 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     // --- tapahtumat: MIDI + sekvensseri, näytetarkasti
     struct Ev { int at; int pad; float vel; };
     std::array<Ev, 128> evs; int nEv = 0;
+    // LOGIC-MODUULI: MIDI-paikkojen nuotit (eivät soita padia)
+    const int slotBase = pum::logic::ri (logic.get (pum::logic::lSlotBase)), slotMode = pum::logic::ri (logic.get (pum::logic::lSlotMode));
+    auto loadSlot = [this] (int k, pum::logic::Snap& out)
+    {
+        if (! logicSlotUsed[(size_t) k].load()) return false;
+        out = logicSlots[(size_t) k].snap();
+        return true;
+    };
     for (const auto meta : midi)
     {
         const auto m = meta.getMessage();
+        if (m.isNoteOn() && slotPlayer.noteOn (m.getNoteNumber(), slotBase, slotMode, loadSlot)) continue;
+        if (m.isNoteOff() && slotPlayer.noteOff (m.getNoteNumber(), slotBase, slotMode)) continue;
         if (m.isNoteOn() && nEv < (int) evs.size())
         {
             const int pad = m.getNoteNumber() - kFirstNote;
             if (juce::isPositiveAndBelow (pad, kPads)) evs[(size_t) nEv++] = { juce::jlimit (0, total - 1, meta.samplePosition), pad, m.getFloatVelocity() };
         }
         else if (m.isAllSoundOff())
-            engine.allOff();
+        { engine.allOff(); slotPlayer.stop(); }
     }
 
     double bpm = kit.bpm.load();
@@ -163,6 +174,28 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
         seqPos = 0.0;
         logicPlayer.stop(); logicStepUi.store (-1);   // LOGIC-MODUULI
     }
+    // LOGIC-MODUULI: aktiivinen MIDI-paikka soi kaiken muun rinnalla. Kello: isäntä, sekvensseri tai oma.
+    if (slotPlayer.active() >= 0)
+    {
+        const double bpmC = juce::jlimit (30.0, 300.0, bpm), sps = bpmC / 60.0 * 4.0 / sr;
+        const double a = hostPlaying ? hostPpq * 4.0 : seqPlaying.load() ? seqPos - sps * total : freePos;
+        const double b = a + sps * total;
+        const auto& ls = slotPlayer.current();
+        const double r = pum::logic::rateSixteenths (pum::logic::ri (ls[pum::logic::lRate]));
+        const bool sw = std::abs (r - 1.0) < 1e-9;
+        const double swing = kit.swing.load();
+        const bool restart = pum::logic::ri (logic.get (pum::logic::lSlotStart)) == 0;
+        for (long j = (long) std::floor (a / r) - 1; j <= (long) std::floor (b / r) + 1; ++j)
+        {
+            if (j < 0) continue;
+            const double tj = (double) j * r + ((sw && (j & 1)) ? swing * 0.5 : 0.0);
+            if (tj < a || tj >= b) continue;
+            const int at = juce::jlimit (0, total - 1, (int) ((tj - a) / sps));
+            slotPlayer.stepAt (j, restart, [&] (int pad, float vel) { if (nEv < (int) evs.size()) evs[(size_t) nEv++] = { at, pad, vel }; });
+        }
+    }
+    freePos += juce::jlimit (30.0, 300.0, bpm) / 60.0 * 4.0 / sr * total;
+    logicSlotUi.store (slotPlayer.active());
     wasHostPlaying = hostPlaying;
     std::sort (evs.begin(), evs.begin() + nEv, [] (const Ev& x, const Ev& y) { return x.at < y.at; });
 
@@ -264,6 +297,15 @@ void PumProcessor::getStateInformation (juce::MemoryBlock& destData)
         float m[kMixFloats]; for (int i = 0; i < kMixFloats; ++i) m[i] = kit.mix[(size_t) i].load();
         root.createNewChildElement ("MIX")->setAttribute ("v", floatsToString (m, kMixFloats));
     }
+    {   // LOGIC-MODUULI: MIDI-paikat
+        auto* se = root.createNewChildElement ("LOGICSLOTS");
+        for (int k = 0; k < pum::logic::kSlots; ++k)
+            if (logicSlotUsed[(size_t) k].load())
+            {
+                const auto s = logicSlots[(size_t) k].snap();
+                auto* e = se->createNewChildElement ("S"); e->setAttribute ("i", k); e->setAttribute ("v", floatsToString (s.data(), pum::logic::kLogicFloats));
+            }
+    }
     {   // LOGIC-MODUULI
         const auto ls = logic.snap();
         root.createNewChildElement ("LOGIC")->setAttribute ("v", floatsToString (ls.data(), pum::logic::kLogicFloats));
@@ -327,6 +369,15 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
         auto ls = pum::logic::defaults();
         if (auto* le = xml->getChildByName ("LOGIC")) stringToFloats (le->getStringAttribute ("v"), ls.data(), pum::logic::kLogicFloats);
         logic.load (ls);
+        for (int k = 0; k < pum::logic::kSlots; ++k) { logicSlotUsed[(size_t) k].store (false); logicSlots[(size_t) k].load (pum::logic::defaults()); }
+        if (auto* se = xml->getChildByName ("LOGICSLOTS"))
+            for (auto* e : se->getChildWithTagNameIterator ("S"))
+            {
+                const int k = e->getIntAttribute ("i", -1);
+                if (! juce::isPositiveAndBelow (k, pum::logic::kSlots)) continue;
+                auto s = pum::logic::defaults(); stringToFloats (e->getStringAttribute ("v"), s.data(), pum::logic::kLogicFloats);
+                logicSlots[(size_t) k].load (s); logicSlotUsed[(size_t) k].store (true);
+            }
     }
     ++dataVersion;
 }
@@ -512,4 +563,19 @@ void PumProcessor::releaseIfUnused (int id)
         for (auto& l : pd.layer)
             if ((int) l.v[pum::iGen].load() == pum::gSample && (int) std::lround (l.v[pum::iSmId].load()) == id) return;
     sampleBank.put (id, nullptr, {}, juce::Time::getMillisecondCounterHiRes() * 0.001);
+}
+
+// LOGIC-MODUULI: MIDI-paikat
+void PumProcessor::storeLogicSlot (int k)
+{
+    if (! juce::isPositiveAndBelow (k, pum::logic::kSlots)) return;
+    logicSlots[(size_t) k].load (logic.snap());
+    logicSlotUsed[(size_t) k].store (true);
+}
+void PumProcessor::recallLogicSlot (int k)
+{
+    if (! juce::isPositiveAndBelow (k, pum::logic::kSlots) || ! logicSlotUsed[(size_t) k].load()) return;
+    auto s = logicSlots[(size_t) k].snap();
+    for (int i : { pum::logic::lSlotBase, pum::logic::lSlotMode, pum::logic::lSlotStart, pum::logic::lOn }) s[(size_t) i] = logic.get (i);
+    logic.load (s);
 }

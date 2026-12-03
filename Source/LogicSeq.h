@@ -8,6 +8,8 @@
 #include <atomic>
 #include <climits>
 #include <cmath>
+#include <cstdio>
+#include <cstdint>
 #include <vector>
 #include "LogicRhythm.h"
 
@@ -25,8 +27,16 @@ enum Idx
     lOp0 = 28, lDivMode0 = 32, lDiv0 = 36, lNot0 = 40, lFree0 = 44,   // + sarake (4 kutakin)
     lLane0 = 48,                                 // + kaista * kLaneStride + kenttä
     kLaneStride = 8,
-    kLogicFloats = lLane0 + kLanes * kLaneStride
+    // v0.12.0: satunnaisuus ja MIDI-paikat (lisätty loppuun: vanhat tilat saavat oletukset)
+    lChance0 = lLane0 + kLanes * kLaneStride,    // + kaista: iskun todennäköisyys
+    lHum0 = lChance0 + kLanes,                   // + kaista: velocityn satunnaisvaihtelu
+    lMutate = lHum0 + kLanes, lMutDepth,         // mutaatio: tahti, enimmäismäärä
+    lSlotBase, lSlotMode, lSlotStart,            // MIDI-paikkojen asetukset (eivät kuulu paikkaan itseensä)
+    kLogicFloats
 };
+constexpr int kSlots = 8;
+constexpr int laneChance (int lane) { return lChance0 + lane; }
+constexpr int laneHum (int lane) { return lHum0 + lane; }
 enum LaneField { fA = 0, fOp, fB, fEdge, fPad, fVel, fAcc, fMute };
 constexpr int laneIdx (int lane, int field) { return lLane0 + lane * kLaneStride + field; }
 
@@ -55,6 +65,21 @@ inline const char* const* divModeNames() { static const char* n[] = { "BIN", "DI
 inline const char* const* laneOpNames() { static const char* n[] = { "A", "AND", "OR", "XOR", "A&!B" }; return n; }
 inline const char* const* edgeNames() { static const char* n[] = { "LEVEL", "EDGE" }; return n; }
 inline const char* const* dirNames() { static const char* n[] = { "UP", "DOWN" }; return n; }
+inline const char* const* mutateNames() { static const char* n[] = { "OFF", "1 BAR", "2 BARS", "4 BARS", "8 BARS" }; return n; }
+inline int mutateSteps (int m) { static const int v[] = { 0, 16, 32, 64, 128 }; return v[std::clamp (m, 0, 4)]; }
+inline const char* const* slotModeNames() { static const char* n[] = { "HOLD", "LATCH" }; return n; }
+inline const char* const* slotStartNames() { static const char* n[] = { "RESTART", "SYNC" }; return n; }
+inline const char* noteName (int n)
+{
+    static char buf[128][6]; static bool init = false;
+    if (! init)
+    {
+        static const char* nm[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        for (int i = 0; i < 128; ++i) std::snprintf (buf[i], sizeof buf[i], "%s%d", nm[i % 12], i / 12 - 1);   // 36 = C2 (padien ensimmäinen)
+        init = true;
+    }
+    return buf[std::clamp (n, 0, 127)];
+}
 
 // kuvaus indeksille (näyttö, oletukset, satunnaistus)
 inline PDesc desc (int i)
@@ -85,7 +110,18 @@ inline PDesc desc (int i)
     if (i >= lDiv0 && i < lDiv0 + kCols) { static const float d[] = { 2, 4, 8, 16 }; return { "DIV", 1, 128, d[i - lDiv0], kInt, nullptr, "Jakoluku (BIN pyöristää alas kahden potenssiin, DIV ja LATCH 1-16)." }; }
     if (i >= lNot0 && i < lNot0 + kCols) return { "NOT", 0, 1, 0, kToggle, nullptr, "Sarakkeen lähtö käännetään." };
     if (i >= lFree0 && i < lFree0 + kCols) return { "FREE", 0, 1, 0, kToggle, nullptr, "Sarake laskee jokaisen kellon (rivit ja IN ALL ohitetaan)." };
-    if (i >= lLane0 && i < kLogicFloats)
+    if (i >= lChance0 && i < lChance0 + kLanes) return { "PROB", 0, 1, 1, kInt, nullptr, "Iskun todennäköisyys (100 % = aina). Satunnainen joka kerta: kuvio ei toistu täsmälleen samana." };
+    if (i >= lHum0 && i < lHum0 + kLanes) return { "VEL+-", 0, 0.5f, 0, kInt, nullptr, "Velocityn satunnaisvaihtelu (eläväisyys)." };
+    switch (i)
+    {
+        case lMutate: return { "MUTATE", 0, 4, 0, kChoice, mutateNames(), "Mutaatio: näin usein yksi logiikan asetus (solmu, OP, jakaja, NOT, ADD, ROTATE, INVERT-bitti) muuttuu satunnaisesti soiton aikana. Tallennettu asetus ei muutu." };
+        case lMutDepth: return { "DEPTH", 1, 8, 2, kInt, nullptr, "Montako mutaatiota on voimassa yhtä aikaa. Kun raja täyttyy, vanhin palautuu: kuvio vaeltaa mutta pysyy lähellä alkuperäistä." };
+        case lSlotBase: return { "SLOT NOTE", 0, 120, 24, kInt, nullptr, "Ensimmäisen MIDI-paikan nuotti (8 peräkkäistä nuottia; oletus C1-G1, padit alkavat C2:sta)." };
+        case lSlotMode: return { "SLOT MODE", 0, 1, 0, kChoice, slotModeNames(), "HOLD = paikka soi niin kauan kuin nuotti on pohjassa. LATCH = nuotti käynnistää, sama nuotti uudelleen pysäyttää, toinen nuotti vaihtaa." };
+        case lSlotStart: return { "SLOT START", 0, 1, 0, kChoice, slotStartNames(), "RESTART = kuvio alkaa alusta seuraavalla askeleella. SYNC = kuvio on tahdissa kappaleen kanssa (kuin se olisi soinut koko ajan)." };
+        default: break;
+    }
+    if (i >= lLane0 && i < lLane0 + kLanes * kLaneStride)
     {
         const int lane = (i - lLane0) / kLaneStride;
         switch ((i - lLane0) % kLaneStride)
@@ -153,9 +189,15 @@ inline klogic::Params toParams (const Snap& s)
 class Player
 {
 public:
+    explicit Player (uint32_t seed = 0x9e3779b9u) : rng (seed | 1u) {}
     template <typename Emit>
-    void stepAt (long k, const Snap& s, Emit&& emit)
+    void stepAt (long k, const Snap& src, Emit&& emit)
     {
+        // muokattu asetus nollaa mutaatiot; muuten soitetaan mutatoitua työkopiota
+        if (! std::equal (src.begin(), src.end(), last.begin())) { last = src; work = src; nMut = 0; mutClock = 0; }
+        const int every = mutateSteps (ri (src[lMutate]));
+        if (every > 0 && k == next && ++mutClock >= every) { mutClock = 0; mutate (std::clamp (ri (src[lMutDepth]), 1, 8)); }
+        const Snap& s = work;
         const auto p = toParams (s);
         m.setParams (p);
         if (k != next)
@@ -170,16 +212,102 @@ public:
         for (int lane = 0; lane < kLanes; ++lane)
         {
             if (! ((o.trig >> lane) & 1u)) continue;
+            const float chance = std::clamp (s[(size_t) laneChance (lane)], 0.0f, 1.0f);
+            if (chance < 0.999f && uni() >= chance) continue;
             const int pad = std::clamp (ri (s[(size_t) laneIdx (lane, fPad)]), 0, 15);
-            const float vel = ((o.accent >> lane) & 1u) ? 1.0f : std::clamp (s[(size_t) laneIdx (lane, fVel)], 0.05f, 1.0f);
+            float vel = ((o.accent >> lane) & 1u) ? 1.0f : std::clamp (s[(size_t) laneIdx (lane, fVel)], 0.05f, 1.0f);
+            const float hum = std::clamp (s[(size_t) laneHum (lane)], 0.0f, 0.5f);
+            if (hum > 0.001f) vel = std::clamp (vel + hum * (2.0f * uni() - 1.0f), 0.05f, 1.0f);
             emit (pad, vel);
         }
     }
     void stop() { next = LONG_MIN; }
+    int mutations() const { return nMut; }
 
 private:
+    float uni() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (float) (rng >> 8) / 16777216.0f; }
+    int pick (int n) { return std::min (n - 1, (int) (uni() * (float) n)); }
+    void mutate (int depth)
+    {
+        // vanhin palautuu, kun raja on täynnä
+        while (nMut >= depth && nMut > 0)
+        {
+            work[(size_t) mut[0].idx] = mut[0].old;
+            for (int i = 1; i < nMut; ++i) mut[i - 1] = mut[i];
+            --nMut;
+        }
+        int idx = -1; float v = 0;
+        switch (pick (7))
+        {
+            case 0: idx = lNode0 + pick (kRows * kCols); v = work[(size_t) idx] > 0.5f ? 0.0f : 1.0f; break;
+            case 1: idx = lOp0 + pick (kCols); v = (float) ((ri (work[(size_t) idx]) + 1 + pick (2)) % 3); break;
+            case 2:
+            {
+                const int c = pick (kCols); idx = lDiv0 + c;
+                const int d = ri (work[(size_t) idx]);
+                if (ri (work[(size_t) (lDivMode0 + c)]) == klogic::dBin) v = (float) std::clamp (pick (2) ? d * 2 : d / 2, 1, 128);
+                else v = (float) std::clamp (d + (pick (2) ? 1 : -1), 1, 16);
+                break;
+            }
+            case 3: idx = lNot0 + pick (kCols); v = work[(size_t) idx] > 0.5f ? 0.0f : 1.0f; break;
+            case 4: idx = lAdd; v = (float) std::clamp (ri (work[lAdd]) + (pick (2) ? 1 : -1) * (1 + pick (3)), 0, 255); break;
+            case 5: idx = lRotate; v = (float) ((ri (work[lRotate]) + (pick (2) ? 1 : 7)) % 8); break;
+            default: idx = lInvert; v = (float) (ri (work[lInvert]) ^ (1 << pick (8))); break;
+        }
+        mut[nMut++] = { idx, work[(size_t) idx] };
+        work[(size_t) idx] = v;
+    }
     klogic::Machine m;
     long next = LONG_MIN;
+    Snap last {}, work {};
+    struct Mut { int idx; float old; };
+    std::array<Mut, 8> mut {};
+    int nMut = 0, mutClock = 0;
+    uint32_t rng;
+};
+
+// MIDI-paikat: isännän nuotti aktivoi tallennetun logiikka-asetuksen, joka soi isännän nuottien, askelsekvensserin ja
+// pää-LOGICin rinnalla. Äänisäie: noteOn / noteOff lohkon alussa, sitten stepAt omalla soittimellaan.
+class SlotPlayer
+{
+public:
+    SlotPlayer() : player (0x2545f491u) {}
+    int active() const { return slot; }
+    // palauttaa true, jos nuotti kuului paikoille (padia ei soiteta)
+    template <typename Load>
+    bool noteOn (int note, int base, int mode, Load&& load)
+    {
+        const int k = note - base;
+        if (k < 0 || k >= kSlots) return false;
+        if (mode == 1 && slot == k) { slot = -1; player.stop(); return true; }
+        if (! load (k, snap)) return true;   // tyhjä paikka: ei tehdä mitään
+        slot = k; held = note; pendingStart = true; player.stop();
+        return true;
+    }
+    bool noteOff (int note, int base, int mode)
+    {
+        const int k = note - base;
+        if (k < 0 || k >= kSlots) return false;
+        if (mode == 0 && slot == k) { slot = -1; player.stop(); }
+        return true;
+    }
+    // askel j (logiikan kellossa); restart = kuvio alkaa ensimmäisestä askeleesta aktivoinnin jälkeen
+    template <typename Emit>
+    void stepAt (long j, bool restart, Emit&& emit)
+    {
+        if (slot < 0) return;
+        if (pendingStart) { startStep = j; pendingStart = false; }
+        player.stepAt (restart ? j - startStep : j, snap, emit);
+    }
+    void stop() { slot = -1; player.stop(); }
+    const Snap& current() const { return snap; }
+
+private:
+    Player player;
+    Snap snap {};
+    int slot = -1, held = -1;
+    bool pendingStart = false;
+    long startStep = 0;
 };
 
 // --- esimerkkikuviot (LogicView: EXAMPLES). Kaistat soittavat oletuskitin rumpuja (defaultPad).
