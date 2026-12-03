@@ -263,7 +263,9 @@ int main (int argc, char** argv)
         struct Target { const char* name; double t60, t20, hz; };
         const Target tg[] = { { "TRANCE KICK", 228, 77, 54 }, { "TRANCE KICK LONG", 420, 0, 0 }, { "TRANCE KICK SHORT", 121, 0, 0 },
                               { "TRANCE SNARE", 148, 0, 0 }, { "TRANCE CLAP", 208, 0, 0 }, { "TRANCE OPEN HAT", 378, 0, 0 }, { "TRANCE CLOSED HAT", 121, 0, 0 },
-                              { "PSY KICK DEEP", 308, 69, 38.5 }, { "PSY KICK LOW", 372, 0, 33 }, { "PSY KICK HIGH", 281, 0, 45 } };
+                              { "PSY KICK DEEP", 308, 69, 38.5 }, { "PSY KICK LOW", 372, 0, 33 }, { "PSY KICK HIGH", 281, 0, 45 },
+                              { "TECHNO KICK", 141, 57, 0 }, { "TECHNO SNARE", 178, 0, 0 }, { "TECHNO CLAP", 302, 0, 0 },
+                              { "TECHNO CLOSED HAT", 57, 0, 0 }, { "TECHNO OPEN HAT", 196, 0, 0 } };
         int fit = 0, n = 0;
         for (const auto& t : tg)
             for (int i = 0; i < (int) pum::starts().size(); ++i)
@@ -292,7 +294,7 @@ int main (int argc, char** argv)
                     if (good) ++fit;
                     std::printf ("        %-18s -60 dB %4.0f ms (%3.0f)  -20 dB %4.0f (%3.0f)  %5.1f Hz (%2.0f)\n", t.name, t60, t.t60, t20, t.t20, hz, t.hz);
                 }
-        check (n == 10 && fit == n, String::formatted ("TRANCE- ja PSY-lähtöpisteet vastaavat mittauksia (%d / %d)", fit, n));
+        check (n == 15 && fit == n, String::formatted ("TRANCE-, PSY- ja TECHNO-lähtöpisteet vastaavat mittauksia (%d / %d)", fit, n));
     }
     { // SAMPLER-MODUULI: sample tiedostosta, soitto, jako, tallennus ja lataus
         const File wav = dir.getChildFile ("test_kick_in.wav");

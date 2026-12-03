@@ -245,6 +245,11 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **3.12.2026, v0.17.0:** "Techno Drum and FX" -paketin mittaukset käyttöön.
+  - F8: uusi ryhmä **TECHNO HITS** (5): TECHNO KICK (lyhyt ja tiukka), SNARE (kirkas), CLAP (tiheä pärinä 4,5 ms
+    välein), CLOSED HAT ja OPEN HAT (hyvin lyhyet). Tarkistettu RenderTestissä.
+  - F2-tyyli **TECHNO**.
+
 - **3.12.2026, v0.16.0:** Ghosthack Psy Kicks ja MIDI Klowd Trance Drum Kit mitattu.
   - F8: uusi ryhmä **PSY (MEASURED)**: PSY KICK DEEP, LOW ja HIGH (matala loppusävel 31–45 Hz, pitkä noin 28 ms:n
     pyyhkäisy). Vanha PSY KICK on paljon tiukempi (6 ms) ja säilyy ennallaan.

@@ -286,3 +286,43 @@ loppuu 12,7 kHz:iin (todennäköisesti mp3-lähde), joten yläpäätä ei kannat
 
 **Toteutettu (v0.16.0):** F2 TRANCE -tyylin kickin pituuden yläraja 300 -> 360 ms.
 
+## Techno Drum and FX (SampleRadar, mitattu 3.12.2026)
+
+494 WAVia, joista **270 yksittäistä iskua**: 99 teknoiskua (Drum_Hits) ja 171 analogista bonusiskua (Jomox 79,
+Vermona 67, Amdek 25). Luupit (174) ja efektit (50) jätettiin pois. Luvut: `docs/mittaukset/techno_drum_fx.json`.
+
+| Kategoria (teknoiskut) | n | -20 dB (ms) | -60 dB (ms) | Painopiste (Hz) | Trance Basics, -60 dB |
+|---|---|---|---|---|---|
+| kick | 20 | 57 (29–93) | 141 (70–396) | 68 (56–107) | 228 ms |
+| snare | 20 | 80 (53–103) | 178 (75–410) | 3166 (548–5278) | 148 ms |
+| closed hat | 20 | 33 (20–52) | 57 (31–116) | 8714 (3827–12445) | 121 ms |
+| open hat | 10 | 94 (56–141) | 196 (119–243) | 7441 (6720–12570) | 378 ms |
+| clap | 7 | 70 (14–70) | 302 (134–582) | 2085 (1485–4677) | 208 ms |
+| tom | 4 | 216 (96–254) | 431 (390–491) | 136 (80–200) | |
+
+**Havainnot:**
+- **Kick lyhyt ja tiukka:** -60 dB 141 ms (trance 228, rumpukoneet 352). Sävel 174 / 109 / 81 / 56 Hz (2 / 10 / 30 /
+  80 ms) ja loppusävel noin 53 Hz: viritys kuin trancessa, mutta lyhyempi eikä alussa ole "pitoa".
+- **Hatit hyvin lyhyitä:** suljettu 57 ms, avoin 196 ms (puolet trancen avoimesta).
+- **Clap pärisee:** purskeet tasaisesti noin 4,5 ms välein (esim. 9,5 / 14 / 18,5 / 23,5 / 29,5 ms) ja häntä on pitkä
+  (302 ms). Trancen clapit ovat kerrostettuja ja epätasaisia, rumpukoneiden 10 ms välein.
+- **Virvelit kirkkaita** (3,2 kHz).
+- **Bonusiskut:** Jomoxin kickit 245 ms ja sävel 193 / 168 / 86 / 51 Hz, linjassa Hardware-paketin Jomoxin kanssa.
+  Vermonan ja Amdekin kaista loppuu 4–5 kHz:iin (äänitys tai käsittely), joten niitä ei käytetty sovitukseen.
+- Säveltunnistus (kaikki 60 kickiä): loppusävel 28 / 60, alkusävel 18 / 60; tomit 9 / 13.
+
+**Toteutettu (v0.17.0):** F8-ryhmä **TECHNO HITS** (RenderTest, -60 dB, suluissa mitattu): KICK 138 (141), -20 dB
+50 (57); SNARE 176 (178); CLAP 272 (302); CLOSED HAT 58 (57); OPEN HAT 210 (196). F2-tyyli **TECHNO** (Styles.h).
+
+## Yhteenveto: genreprofiilit (3.12.2026)
+
+| | Kick -60 dB | Kickin loppusävel | Avoin hatti | Clapin purskeväli | Virvelin painopiste |
+|---|---|---|---|---|---|
+| 80S ROM (Obscure) | 207 ms | 50–75 Hz | 618 ms | ~11 ms | 1,5 kHz |
+| MODERN HW (Hardware) | 352 ms | ~55 Hz | 642 ms | ~10 ms | 2,6 kHz |
+| TRANCE (Trance Basics, MIDI Klowd) | 228–354 ms | ~54 Hz, sävel pysyy alussa ~10 ms | 378 ms | 5–11 ms epätasainen | 1,2–2,7 kHz |
+| PSY (Ghosthack) | 308 ms | ~38 Hz, pitkä pyyhkäisy | – | – | – |
+| TECHNO (Techno Drum and FX) | 141 ms | ~53 Hz | 196 ms | ~4,5 ms tasainen | 3,2 kHz |
+
+Puuttuu vielä: psytrancen muut rummut (hatit, clapit) PSY-tyyliä varten.
+

@@ -812,6 +812,21 @@ inline Pads psyKickLow() { return one (kick (KM::mSine, { { iKTune, 31 }, { iKPi
                                                             { iKClickType, KM::cImpulse }, { iKClick, 0.2f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.15f } })); }
 inline Pads psyKickHigh() { return one (kick (KM::mSine, { { iKTune, 45 }, { iKPitch, 27 }, { iKPitchT, 24 }, { iKDecay, 290 }, { iKCurve, 0.3f },
                                                              { iKClickType, KM::cImpulse }, { iKClick, 0.25f }, { iKDriveType, KM::dTube }, { iKOutDrive, 0.2f } })); }
+// --- Tekno: sovitettu SampleRadarin "Techno Drum and FX" -paketin mittauksiin. Kick lyhyt ja tiukka (-60 dB ~141 ms,
+// -20 dB ~57 ms), 174 -> 109 -> 81 -> 56 Hz, loppusävel ~53 Hz; hatit hyvin lyhyitä (57 / 196 ms); clap pärisee
+// tasaisesti ~4,5 ms välein ja häntä on pitkä (~300 ms); virveli kirkas (~3,2 kHz), ~178 ms.
+inline Pads tkKick() { return one (kick (KM::m909, { { iKTune, 53 }, { iKPitch, 14 }, { iKPitchT, 9 }, { iKPitch2, 7 }, { iKPitch2T, 40 }, { iKDecay, 160 },
+                                                       { iKClick, 0.35f }, { iKDriveType, KM::dSoft }, { iKOutDrive, 0.2f } })); }
+inline Pads tkSnare() { return one (snare ({ { iSnTune, 200 }, { iSnBodyDecay, 100 }, { iSnWireDecay, 190 }, { iSnWireHz, 6000 }, { iSnSnap, 0.6f } })); }
+inline Pads tkClap()
+{
+    auto s = tr808()[0];
+    s[iClappers] = 1; s[iBursts] = 7; s[iSpacing] = 4.5f; s[iSpaceSkew] = 0.05f; s[iBurstLen] = 8; s[iBodyHz] = 2000; s[iTailHz] = 1900;
+    s[iTailLen] = 230; s[iTailLevel] = 0.45f; s[iRoomMix] = 0.1f;
+    return one (s);
+}
+inline Pads tkClosedHat() { return one (hatv (0, { { iHatDecay, 65 }, { iHatTune, 2 } })); }
+inline Pads tkOpenHat() { return one (hatv (1, { { iHatDecay, 290 }, { iHatTune, 1 } })); }
 inline Pads trOpenHat() { return one (hatv (1, { { iHatDecay, 660 }, { iHatTune, 1 } })); }     // välikahdeksasosien tiukka avoin
 inline Pads trClosedHat() { return one (hatv (0, { { iHatDecay, 150 }, { iHatTune, 1 } })); }
 inline Pads kickGb() { return one (kick (KM::mGb)); }
@@ -885,6 +900,8 @@ inline const std::vector<Start>& starts()
         { "DRUMBRUTE CLAP", "HARDWARE", hwBruteClap }, { "JOMOX CLAP", "HARDWARE", hwJomoxClap },
         { "PSY KICK DEEP", "PSY (MEASURED)", psyKickDeep, catKick, 0 }, { "PSY KICK LOW", "PSY (MEASURED)", psyKickLow, catKick, 0 },
         { "PSY KICK HIGH", "PSY (MEASURED)", psyKickHigh, catKick, 0 },
+        { "TECHNO KICK", "TECHNO HITS", tkKick, catKick, 0 }, { "TECHNO SNARE", "TECHNO HITS", tkSnare, catSnare, 0 }, { "TECHNO CLAP", "TECHNO HITS", tkClap },
+        { "TECHNO CLOSED HAT", "TECHNO HITS", tkClosedHat, catHat, 1 }, { "TECHNO OPEN HAT", "TECHNO HITS", tkOpenHat, catHat, 1 },
         { "TRANCE KICK", "TRANCE", trKick, catKick, 0 }, { "TRANCE KICK LONG", "TRANCE", trKickLong, catKick, 0 }, { "TRANCE KICK SHORT", "TRANCE", trKickShort, catKick, 0 },
         { "TRANCE SNARE", "TRANCE", trSnare, catSnare, 0 }, { "TRANCE CLAP", "TRANCE", trClap }, { "TRANCE OPEN HAT", "TRANCE", trOpenHat, catHat, 1 },
         { "TRANCE CLOSED HAT", "TRANCE", trClosedHat, catHat, 1 },
