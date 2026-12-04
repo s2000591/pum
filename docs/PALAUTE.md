@@ -69,5 +69,8 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    WIRE TONE), sampleri: katso mikserin pikasäätimet.
 9. **Koko ohjelman tilan tallennus ja jatkaminen myöhemmin** (nappi). SETUP-sivulle SESSION: SAVE / LOAD
    (.pum-tiedosto: kitti, sekvenssi, mikseri, asetukset; samplet tallennuksen EMBED-asetuksen mukaan).
+   **Tehty v0.23.0:** SETUP-rivi SESSION [ SAVE ] [ LOAD ], tiedosto .pumsession (oletuskansio Dokumentit/Pum/sessions).
+   Lataus tallentaa ensin nykyisen tilan tiedostoon _ennen_latausta.pumsession. Samplet: EMBED ON = mukana tiedostossa,
+   OFF = vain polut.
 10. **Mikserinäkymän jatko (ehdotuksia, ei tehty):** LUFS-mittari masteriin, miksauksen A/B-tallenteet,
     kanavaryhmät, kompressorin threshold-viiva tulotasomittarin päällä, verhonäytön soittokohta perciin ja sampleriin.

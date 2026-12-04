@@ -99,6 +99,12 @@ public:
     struct EmbedKey { const void* p = nullptr; int len = 0; float rms = 0; juce::String b64; };
     std::array<EmbedKey, 128> embedCache {};   // sample -> koodattu (tilan tallennus on usein)   // käyttöliittymän koko (0 = sovita näyttöön ensimmäisellä avauksella)
     void setSetting (const juce::String& key, const juce::var& v);
+    // --- sessio: koko tila tiedostoon ja takaisin (SETUP: SESSION SAVE / LOAD). Lataus tekee ensin varmuuskopion
+    // nykyisestä tilasta tiedostoon sessionFolder()/_ennen_latausta.pumsession, joten mitään ei menetetä huomaamatta.
+    juce::File sessionFolder() const;
+    juce::File lastSession() const;
+    bool saveSession (const juce::File& f);
+    bool loadSession (const juce::File& f);
 
     // --- WAV-tallennus (viestisäie). Palauttaa tallennetun tiedoston tai tyhjän.
     juce::File nextFileFor (int pad) const;

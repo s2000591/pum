@@ -1083,13 +1083,14 @@ void SetupPanel::paint (juce::Graphics& g)
         juce::String ("CRT GLOW        ") + (pr.crtOn() ? "ON" : "OFF"),
         juce::String ("UI SIZE         ") + juce::String (juce::roundToInt ((pr.uiScale() > 0 ? pr.uiScale() : 1.0) * 100.0)) + " %   (click = next size, or drag the window corner)",
         juce::String ("EMBED SAMPLES   ") + (pr.embedOn() ? "ON  (samples saved inside the kit / project)" : "OFF (kit remembers file paths only)"),
+        "SESSION         [ SAVE ]   [ LOAD ]   " + (pr.lastSession().existsAsFile() ? pr.lastSession().getFileName() : juce::String ("(whole program state to a file)")),
         "FORMAT          WAV 24-bit, " + juce::String (juce::roundToInt (pr.currentSampleRate())) + " Hz, stereo",
     };
     g.setFont (mono (14.5f));
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 9; ++i)
     {
         const auto r = row (i);
-        if (r.contains (getMouseXYRelative()) && i >= 1 && i <= 6) { g.setColour (c.dim.withAlpha (0.4f)); g.fillRect (r); }
+        if (r.contains (getMouseXYRelative()) && i >= 1 && i <= 7) { g.setColour (c.dim.withAlpha (0.4f)); g.fillRect (r); }
         g.setColour (i == 0 ? c.bright : c.mid);
         g.drawText (items[i], r.reduced (6, 0), juce::Justification::centredLeft, true);
     }
@@ -1125,6 +1126,36 @@ void SetupPanel::mouseDown (const juce::MouseEvent& e)
     else if (row (4).contains (e.getPosition())) { pr.setSetting ("crt", ! pr.crtOn()); if (themeChanged) themeChanged(); }
     else if (row (5).contains (e.getPosition()) && scaleNext) scaleNext();
     else if (row (6).contains (e.getPosition())) pr.setSetting ("embed", ! pr.embedOn());
+    else if (row (7).contains (e.getPosition()) && e.x >= row (7).getX() + 130 && e.x < row (7).getX() + 360)
+    {
+        // SESSION: koko ohjelman tila tiedostoon / tiedostosta (lataus tekee varmuuskopion nykyisestä)
+        const bool save = e.x < row (7).getX() + 245;
+        const auto start = pr.lastSession().existsAsFile() ? pr.lastSession() : pr.sessionFolder().getChildFile ("pum.pumsession");
+        pr.sessionFolder().createDirectory();
+        chooser = std::make_unique<juce::FileChooser> (save ? "Save session" : "Load session", start, "*.pumsession");
+        juce::Component::SafePointer<SetupPanel> sp (this);
+        const int flags = save ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting
+                               : juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+        chooser->launchAsync (flags, [sp, save] (const juce::FileChooser& fc)
+        {
+            if (sp == nullptr) return;
+            auto f = fc.getResult();
+            if (f == juce::File()) return;
+            auto& p = sp->ctx.proc;
+            if (save)
+            {
+                if (! f.hasFileExtension ("pumsession")) f = f.withFileExtension ("pumsession");
+                const bool ok = p.saveSession (f);
+                if (sp->ctx.status) sp->ctx.status (ok ? "SESSION SAVED > " + f.getFileName() : juce::String ("SESSION SAVE FAILED"));
+            }
+            else
+            {
+                const bool ok = p.loadSession (f);
+                if (sp->ctx.status) sp->ctx.status (ok ? "SESSION LOADED < " + f.getFileName() + "   (previous state: _ennen_latausta.pumsession)" : juce::String ("NOT A PUM SESSION"));
+            }
+            sp->repaint();
+        });
+    }
     repaint();
 }
 
@@ -1282,14 +1313,15 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
         juce::String::fromUTF8 ("F2 RAND     satunnaistaa kerroksen rumpualueen sisällä (lukitut pysyvät)"),
         juce::String::fromUTF8 ("            oikea klikkaus / Shift+F2 = tyyli: FREE tai 80S ROM (mitattujen 80-luvun koneiden alueet)"),
         juce::String::fromUTF8 ("F3 VAR x8   kahdeksan pientä muunnelmaa suoraan WAVeiksi"),
-        juce::String::fromUTF8 ("F5 SEQ      sekvensseri: klikkaus = isku, Shift = aksentti, Alt = haamu, oikea klikkaus = valikko (rullat); STEPS 16/32, GROOVE, VARY, BREAK; F9 = play"),
+        juce::String::fromUTF8 ("F5 SEQ      sekvensseri: klikkaus = isku, Shift = aksentti, Alt = haamu, oikea klikkaus = valikko (rullat); nimi = soita; STEPS, GROUP, GROOVE, VARY, BREAK"),
         juce::String::fromUTF8 ("            LOGIC-välilehti: rytmit Boolen logiikalla (jakajat, AND / XOR -matriisi, laskuri); EXAMPLES"),
         juce::String::fromUTF8 ("SAMPLE      pudota tiedosto padille; Ctrl+B = selain (nuolet selaavat ja soittavat); [ ] = kansion edellinen / seuraava"),
         juce::String::fromUTF8 ("F6/F7       kopioi / liitä koko padi"),
         juce::String::fromUTF8 ("F8 INIT     lähtöpisteet genreittäin: classic, acoustic, 80s, chip, techno, house, goa/psy, trap, experimental, cymbal, hat, kick, snare, perc, rom 80s, trance, psy, techno, dnb / jungle"),
         juce::String::fromUTF8 ("F10 SAVE    tallentaa juuri kuullun iskun: <kansio>/<kategoria><nnn>.wav; sekvensserissä (F5) kuvion luupiksi loopNNN_BPMbpm.wav"),
-        juce::String::fromUTF8 ("F11 SETUP   tallennuskansio, normalisointi, teema"),
-        juce::String::fromUTF8 ("F12 MIX     padin EQ (vedä pisteitä), kompressori, clip ja sendit; kaiku, viive ja master. Mukana WAV-tallennuksessa"),
+        juce::String::fromUTF8 ("F11 SETUP   tallennuskansio, normalisointi, teema, SESSION SAVE / LOAD (koko tila tiedostoon)"),
+        juce::String::fromUTF8 ("F12 MIX     CHAIN: padin EQ (vedä pisteitä), kompressori, clip, sendit; kaiku, viive, master. Mukana WAV-tallennuksessa"),
+        juce::String::fromUTF8 ("            MIXER: kaikki padit rinnakkain: pikasäätimet, sendit, pan, fader, mittarit, MUTE / SOLO; nimen tuplaklikkaus = padi"),
         juce::String::fromUTF8 ("SPACE       soita valittu padi"),
     };
 

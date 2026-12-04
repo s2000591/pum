@@ -802,3 +802,33 @@ void PumProcessor::recallLogicSlot (int k)
     for (int i : { pum::logic::lSlotBase, pum::logic::lSlotMode, pum::logic::lSlotStart, pum::logic::lOn }) s[(size_t) i] = logic.get (i);
     logic.load (s);
 }
+
+// ---------------------------------------------------------------------------
+// Sessio: getStateInformation tiedostoon (kitti, sekvenssi, logiikka, mikseri; samplet EMBED-asetuksen mukaan)
+juce::File PumProcessor::sessionFolder() const
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Pum").getChildFile ("sessions");
+}
+juce::File PumProcessor::lastSession() const
+{
+    auto* p = const_cast<juce::ApplicationProperties&> (settings).getUserSettings();
+    return p != nullptr ? juce::File (p->getValue ("lastSession")) : juce::File();
+}
+bool PumProcessor::saveSession (const juce::File& f)
+{
+    juce::MemoryBlock mb; getStateInformation (mb);
+    f.getParentDirectory().createDirectory();
+    if (! f.replaceWithData (mb.getData(), mb.getSize())) return false;
+    setSetting ("lastSession", f.getFullPathName());
+    return true;
+}
+bool PumProcessor::loadSession (const juce::File& f)
+{
+    juce::MemoryBlock mb;
+    if (! f.loadFileAsData (mb) || mb.getSize() < 8) return false;
+    if (getXmlFromBinary (mb.getData(), (int) mb.getSize()) == nullptr) return false;   // ei Pumin tila
+    saveSession (sessionFolder().getChildFile ("_ennen_latausta.pumsession"));   // varmuuskopio
+    setStateInformation (mb.getData(), (int) mb.getSize());
+    setSetting ("lastSession", f.getFullPathName());
+    return true;
+}

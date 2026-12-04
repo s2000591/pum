@@ -276,6 +276,13 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **4.12.2026, v0.23.0:** testauspalautteen kohdat (docs/PALAUTE.md).
+  **F12 MIX -> MIXER-välilehti:** perinteinen mikserinäkymä: 16 padia, REV, DLY ja master; 2-5 pikasäädintä
+  generaattorin mukaan, FX-ledit, sendit, pan, fader, huippumittarit, MUTE / SOLO (eivät koske yksittäisen äänen
+  WAVia), masterin vaimennukset ja CLIP. CHAIN-sivulle kompressorien vaimennuspalkit.
+  **Sekvensseri:** nimen klikkaus soittaa, iskujen sarakkeet korostettu, GROUP (2-8).
+  **Taputus:** TILT (1,5 kHz:n ympäri), LEVEL TILT -> BURST DYNAMICS. **Verhonäytöt:** soittokohdan osoitin;
+  hatin VCA amplitudina (dB katkoviivana). **SETUP: SESSION SAVE / LOAD** (lataus varmuuskopioi nykyisen tilan).
 - **4.12.2026, v0.22.1:** bugikorjaus: hatin ja symbaalin verhonäyttö piirtää DECAY CURVE -säätimen vaikutuksen
   (sama kaava kuin äänessä) ja päivittyy hatin säätimiä käännettäessä.
 - **3.12.2026, v0.22.0:** generaattorien muutokset samplepakettien mittauksista (kaikki oletuksena pois, vanhat

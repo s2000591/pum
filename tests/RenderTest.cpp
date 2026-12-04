@@ -793,6 +793,19 @@ int main (int argc, char** argv)
         check (a > 0.05f && m < 1e-4f && so < 1e-4f && so2 > 0.01f && pv > 0.05f && pk > 0.05f,
                String::formatted ("mikseri: MUTE / SOLO hiljentävät (%.3f -> %.5f / %.5f, solo-padi %.3f), mittari %.2f, esikatselu ei välitä (%.3f)", a, m, so, so2, pk, pv));
     }
+    { // sessio: SETUP SESSION SAVE / LOAD (koko tila tiedostoon, lataus tekee varmuuskopion)
+        PumProcessor proc;
+        const File f = File::getSpecialLocation (File::tempDirectory).getChildFile ("pum_test.pumsession");
+        proc.kit.pad[3].p[pum::pLevel].store (-7.5f); proc.kit.seq[3][5].store (1); proc.kit.pad[3].p[pum::pSolo].store (1.0f);
+        const bool saved = proc.saveSession (f);
+        proc.kit.pad[3].p[pum::pLevel].store (0.0f); proc.kit.seq[3][5].store (0); proc.kit.pad[3].p[pum::pSolo].store (0.0f);
+        const bool loaded = proc.loadSession (f);
+        const bool bad = proc.loadSession (File::getSpecialLocation (File::tempDirectory).getChildFile ("ei_ole.pumsession"));
+        check (saved && loaded && ! bad && proc.kit.pad[3].p[pum::pLevel].load() == -7.5f && proc.kit.seq[3][5].load() == 1
+               && proc.kit.pad[3].p[pum::pSolo].load() == 1.0f && proc.sessionFolder().getChildFile ("_ennen_latausta.pumsession").existsAsFile(),
+               "sessio: tallennus ja lataus palauttavat tilan (taso, sekvenssi, solo), lataus tekee varmuuskopion");
+        f.deleteFile();
+    }
     { // editori
         PumProcessor proc;
         render (proc, { { 0.01, 36 + 4, 127 } }, 0.2);
