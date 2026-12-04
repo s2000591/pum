@@ -20,7 +20,7 @@
 
 namespace pum
 {
-constexpr int kPads = 16, kLayers = 4, kLayerFloats = 512, kPadFloats = 40, kSteps = 32;   // sekvensseri: enintään 32 askelta (2 tahtia), pituus Kit::seqLen
+constexpr int kPads = 16, kLayers = 4, kLayerFloats = 512, kPadFloats = 48, kSteps = 32;   // sekvensseri: enintään 32 askelta (2 tahtia), pituus Kit::seqLen
 constexpr int kMaxClappers = 8, kMaxBursts = 8, kEnvPoints = kdrum::kBpMax, kNumEnvs = 3;
 constexpr int kFirstNote = 36; // C1 = pad 1
 
@@ -79,6 +79,8 @@ enum Idx
     // Samplerin jatko päättyy 478:aan.
     iSnWireDamp = 480, iSnHold, iHatCurve, iHatWidth, iSmear,
     iClapTilt = 485,                 // 4.12.2026: taputuksen sävynkallistus (0 = pois)
+    iSnGhost = 486,                  // v0.24: virvelin haamuvaste (hiljainen isku lyhyempi ja pehmeämpi; 0 = pois)
+    iPcMaterial = 487,               // v0.24: PERC KELLO -mallin materiaali 0..3 (kieli, puu, kello, lasi)
 };
 enum EnvId { eBurst = 0, eTail = 1, eFilter = 2 };
 constexpr int envIdx (int e) { return iEnvBase + e * kEnvStride; }
@@ -135,7 +137,7 @@ enum PercIdx
 };
 static_assert ((int) iSmLast < (int) iPcFirst && (int) iPcLast < kLayerFloats, "oheisrummut eivät mahdu");
 static_assert ((int) iPcLast < (int) iSm2First && (int) iSm2Last < kLayerFloats, "samplerin jatko ei mahdu");   // SAMPLER-MODUULI
-inline bool isPercIdx (int idx) { return idx >= iPcFirst && idx <= iPcLast; }
+inline bool isPercIdx (int idx) { return (idx >= iPcFirst && idx <= iPcLast) || idx == iPcMaterial; }
 inline const char* const* percModelNames()
 {
     static const char* n[kdrum::Perc::mCount]; static bool init = false;
@@ -155,10 +157,10 @@ inline const char* const* bodyNames()
 {
     static const char* n[] = { "CLEAN BP", "SEM BP", "POLIVOKS BP", "MS-20 HP", "WASP BP", "STEINER BP", "SERGE BP",
                                "Z VOWEL", "Z PHASER", "Z COMB BELL", "Z PHONE AIR", "Z FAT", "Z DROPLET",
-                               "Z METAL BELL", "Z DISSONANT", "Z HARM COMB", "Z RAZOR", "Z RADIO" };
+                               "Z METAL BELL", "Z DISSONANT", "Z HARM COMB", "Z RAZOR", "Z RADIO", "MS-20 LP", "MS-20 OTA LP" };
     return n;
 }
-constexpr int kBodyTypes = 18, kBodyFirstZ = 7;
+constexpr int kBodyTypes = 20, kBodyFirstZ = 7, kBodyLastZ = 17;   // 18, 19 = MS-20 LP (Korg35, OTA; v0.24)
 inline const char* const* driveNames()
 {
     static const char* n[] = { "OFF", "RAT", "OVERDRIVE", "FUZZ", "FOLD", "CRUSH", "TS808", "BIG MUFF", "DS-1",
@@ -178,7 +180,7 @@ inline const char* const* expLin() { static const char* n[] = { "EXP", "LINEAR" 
 // kuuluuko parametri generaattorille (editorin rivit, satunnaistus, variaatiot)
 inline bool isHatIdx (int idx) { return (idx >= iHatFirst && idx <= iHatLast) || (idx >= iHatWave && idx <= iHat2Last) || idx == iHatCurve || idx == iHatWidth; }
 inline bool isKickIdx (int idx) { return (idx >= iKModel && idx <= iKKnockHz) || (idx >= iKKnockDecay && idx <= iKLast); }
-inline bool isSnareIdx (int idx) { return (idx >= iSnFirst && idx <= iSnLast) || idx == iSnWireDamp || idx == iSnHold; }
+inline bool isSnareIdx (int idx) { return (idx >= iSnFirst && idx <= iSnLast) || idx == iSnWireDamp || idx == iSnHold || idx == iSnGhost; }
 // generaattorit, joilla ei ole taputuksen purskeverhoja (oma näkymä editorissa)
 inline bool isSynthGen (int gen) { return gen == gHat || gen == gKick || gen == gSnare || gen == gSample || gen == gPerc; }
 inline bool descForGen (int idx, int gen)
@@ -293,10 +295,11 @@ inline const std::vector<Desc>& descs()
         { iVelCrowd, "CROWD", "VEL > CROWD", 0, 1, 0, 0, uPct, 0, 0.8f, nullptr, 0, "Velocity ohjaa väkijoukon kokoa: hiljainen isku on yksi käsipari, täysi isku kaikki CLAPPERS-säätimen taputtajat hajontoineen." },
         // PERC (kdrum::Perc): oheisrummut
         { iPcModel, "PERC", "MODEL", 0, kdrum::Perc::mCount - 1, 0, 0, uChoice, 0, 0, percModelNames(), kdrum::Perc::mCount,
-          "Malli. Vaihto lataa mallin sävelen, decayn, kovuuden, kohinan ja sävelverhon. KLOP = puupalikka, KLIP = klaavit, KLUP = vesipisara, KLONK = peltipurkki." },
+          "Malli. Vaihto lataa mallin sävelen, decayn, kovuuden, kohinan ja sävelverhon. KLOP = puupalikka, KLIP = klaavit, KLUP = vesipisara, KLONK = peltipurkki, KELLO = Kello-syntikan kellot (MATERIAL)." },
         { iPcTune, "PERC", "TUNE", 20, 12000, 820, 600, uHz, 100, 3000, nullptr, 0, "Perussävel." },
         { iPcDecay, "PERC", "DECAY", 5, 5000, 90, 300, uMs, 30, 1000, nullptr, 0, "Perussävelen soiton pituus (-60 dB)." },
         { iPcTone, "PERC", "TONE", -1, 1, 0, 0, uPlain, -0.5f, 0.5f, nullptr, 0, "Osasävelten kallistus: - = tumma, + = kirkas." },
+        { iPcMaterial, "PERC", "MATERIAL", 0, 3, 2, 0, uPlain, 0.5f, 3, nullptr, 0, "Vain KELLO-mallissa (Kello-syntikan materiaalit): 0 = kieli (harmoninen), 1 = puu, 2 = kirkonkello, 3 = lasi; väliarvot liukuvat. SPREAD venyttää, POSITION on iskukohta, DAMP sammuttaa ylemmät." },
         { iPcSpread, "PERC", "SPREAD", -0.5f, 0.5f, 0, 0, uPlain, -0.2f, 0.2f, nullptr, 0, "Osasävelten suhteiden venytys: muuttaa materiaalia (puu, pelti, kalvo)." },
         { iPcDamp, "PERC", "DAMP", 0, 1, 0.3f, 0, uPct, 0.1f, 0.7f, nullptr, 0, "Korkeat osasävelet vaimenevat nopeammin (pehmeä materiaali)." },
         { iPcHard, "STRIKE", "HARDNESS", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Kapulan kovuus: pehmeä = tumma ja pyöreä, kova = napsakka." },
@@ -344,6 +347,7 @@ inline const std::vector<Desc>& descs()
         { iSnLp, "OUT", "LP FREQ", 1000, 20000, 16000, 8000, uHz, 6000, 20000, nullptr, 0, "Alipäästö lähdössä." },
         { iSnWidth, "OUT", "WIDTH", 0, 1, 0.3f, 0, uPct, 0, 0.6f, nullptr, 0, "Maton stereoleveys (runko pysyy keskellä)." },
         { iSnVelLevel, "OUT", "VEL > LEVEL", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Velocityn vaikutus tasoon." },
+        { iSnGhost, "OUT", "GHOST FEEL", 0, 1, 0, 0, uPct, 0, 0.8f, nullptr, 0, "Haamuvaste: hiljainen isku (haamu) on myös lyhyempi, pehmeämpi ja tummempi, kuten oikeassa virvelissä (vähemmän napsahdusta, matto ja runko sammuvat nopeammin). 0 = vain taso muuttuu." },
         { iSnVelWire, "OUT", "VEL > WIRES", 0, 1, 0.4f, 0, uPct, 0, 0.8f, nullptr, 0, "Hiljainen isku = vähemmän mattoa (oma verho; ehdollinen matto riippuu iskusta jo itsestään)." },
         // CYMBAL (909-tyyppinen ROM-symbaali ilman näytteitä: kdrum::RomCymbal)
         { iHatType, "CYMBAL", "TYPE", 0, 3, 1, 0, uChoice, 0, 3, cymbalNames(), 4,
@@ -672,6 +676,11 @@ inline kdrum::Snare::Params snareParams (const LayerSnap& s, float vel)
     p.drive = s[iSnDrive]; p.hp = s[iSnHp]; p.lp = s[iSnLp]; p.width = s[iSnWidth]; p.velWire = s[iSnVelWire];
     p.wireDamp = s[iSnWireDamp]; p.holdMs = s[iSnHold];
     p.vel = vel;
+    if (const float gf = std::clamp (s[iSnGhost], 0.0f, 1.0f); gf > 0.0f)   // haamuvaste: hiljainen = lyhyempi, pehmeämpi, tummempi
+    {
+        const double q = 1.0 - gf * (1.0 - std::clamp (vel, 0.0f, 1.0f));
+        p.snap *= q * q; p.wireMs *= 0.4 + 0.6 * q; p.bodyMs *= 0.6 + 0.4 * q; p.wireHz *= 0.75 + 0.25 * q;
+    }
     return p;
 }
 // virvelin oletusarvot kerrokseen (generaattorin vaihto vanhassa tilassa)
@@ -696,6 +705,7 @@ inline kdrum::Perc::Params percParams (const LayerSnap& s, float vel)
     p.roll = std::clamp ((int) std::lround (P (iPcRoll)), 0, 4); p.rollMs = P (iPcRollMs);
     p.life = P (iPcLife); p.width = P (iPcWidth); p.drive = P (iPcDrive); p.hp = P (iPcHp); p.lp = P (iPcLp);
     p.velLevel = P (iPcVelLevel); p.velTone = P (iPcVelTone); p.vel = vel;
+    p.material = P (iPcMaterial);
     return p;
 }
 // oletuskerros generaattorille
@@ -718,7 +728,7 @@ inline LayerSnap emptyLayer() { auto s = defaultLayer (gClap); s[iGen] = gOff; r
 #include "Mixer.h"
 namespace pum
 {
-static_assert (kPadFloats == 40 && pFxLast < kPadFloats, "padin efektit eivät mahdu");
+static_assert (kPadFloats == 48 && pFxLast < kPadFloats && pGroup < kPadFloats, "padin efektit eivät mahdu");
 inline Kit::Kit()
 {
     for (auto& pd : pad)

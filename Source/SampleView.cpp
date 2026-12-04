@@ -1,5 +1,6 @@
 // SAMPLER-MODUULI: samplepaneeli. Katso SampleView.h ja docs/SAMPLERI.md (Toteutettu).
 #include "SampleView.h"
+#include "Uutta.h"
 
 namespace ui
 {
@@ -184,6 +185,20 @@ void SamplePanel::paint (juce::Graphics& g)
     mark (en, "END", false, drag == 1, 1);
     if (ctx.get (iSmSplit) > 0.5f && ctx.get (iSmSplitMode) < 0.5f) mark (sp, "SPLIT " + juce::String (ctx.get (iSmSplitMs), 1) + " ms", true, drag == 2, 2);
     if (ctx.get (iSmReverse) > 0.5f) { g.setColour (c.mid); g.setFont (mono (11.5f)); g.drawText ("REVERSED", w.getRight() - 72, w.getY() + 2, 68, 12, juce::Justification::right); }
+    if (newOn (ctx) && pum::uutta::key ("env.sample")) newBadge (g, { (float) w.getX() + 2.0f, (float) w.getY() + 2.0f, 28.0f, 10.0f }, false);
+    // soittokohta (v0.24): aika iskusta x näytetaajuus x sävel (sävelverhoa ei huomioida)
+    if (playMs)
+        if (const float ms = playMs(); ms >= 0.0f)
+        {
+            const double rate = d->rate * std::exp2 ((ctx.get (iSmTune) + ctx.get (iSmFine) / 100.0) / 12.0);
+            const double pos = ctx.get (iSmReverse) > 0.5f ? en - ms * 0.001 * rate : st + ms * 0.001 * rate;
+            if (pos >= st && pos <= en && pos >= a && pos <= b)
+            {
+                const float x = sampleToX (pos, a, b);
+                g.setColour (c.bright.withAlpha (0.25f)); g.fillRect (juce::Rectangle<float> (x - 2.0f, (float) w.getY(), 4.0f, (float) w.getHeight()));
+                g.setColour (c.bright); g.fillRect (juce::Rectangle<float> (x - 0.5f, (float) w.getY(), 1.5f, (float) w.getHeight()));
+            }
+        }
     // analyysi
     g.setFont (mono (12.5f)); g.setColour (c.mid);
     const juce::String l1 = juce::String (d->lengthMs(), 0) + " ms   " + juce::String (d->rate / 1000.0, 1) + " kHz " + (d->channels > 1 ? "stereo" : "mono")

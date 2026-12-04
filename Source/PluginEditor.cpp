@@ -2,6 +2,7 @@
 #include "LogicView.h"   // LOGIC-MODUULI
 #include "SampleView.h"  // SAMPLER-MODUULI
 #include "MixView.h"     // MIXER-MODUULI
+#include "Uutta.h"      // uusien ominaisuuksien NEW-merkit
 #include "Styles.h"      // TYYLI-MODUULI
 #include "BinaryData.h"
 #include "ui/Tooltip.h"
@@ -122,6 +123,20 @@ static void header (juce::Graphics& g, juce::Rectangle<int> r, const juce::Strin
 static void box (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (pal().dim); g.drawRect (r, 1.0f); }
 
 // ---------------------------------------------------------------------------
+bool newOn (const Ctx& c) { return c.proc.newMarkersOn(); }
+void newBadge (juce::Graphics& g, juce::Rectangle<float> r, bool frame)
+{
+    // kirkas korostusväri: väriteemoissa oma korostus, yksiväriteemoissa kirkkain sävy
+    const auto& p = pal();
+    const auto col = p.colored ? p.acc[5].interpolatedWith (p.bright, 0.3f) : p.bright;
+    if (frame) { g.setColour (col.withAlpha (0.85f)); g.fillRect (juce::Rectangle<float> (r.getX(), r.getY() + 1.0f, 2.0f, r.getHeight() - 2.0f)); }
+    const auto b = juce::Rectangle<float> (r.getRight() - 26.0f, r.getY(), 26.0f, 9.0f);
+    g.setColour (col); g.fillRect (b);
+    g.setColour (p.bg); g.setFont (mono (8.5f, true));
+    g.drawText ("NEW", b, juce::Justification::centred, false);
+}
+
+// ---------------------------------------------------------------------------
 juce::String formatValue (const Desc& d, float v)
 {
     switch (d.unit)
@@ -209,6 +224,16 @@ void BarRow::paint (juce::Graphics& g)
     g.setColour (p.bright);
     g.setFont (mono (13.5f, true));
     g.drawText (desc.unit == uChoice ? "< " + formatValue (desc, v) + " >" : formatValue (desc, v), t, juce::Justification::centredRight, false);
+    if (fresh && newOn (ctx))   // uusi ominaisuus: reunaviiva ja NEW nimen perään
+    {
+        const auto& p0 = pal();
+        g.setColour ((p0.colored ? p0.acc[5].interpolatedWith (p0.bright, 0.3f) : p0.bright).withAlpha (0.85f));
+        g.fillRect (juce::Rectangle<float> (r.getX(), r.getY() + 1.0f, 2.0f, r.getHeight() - 2.0f));
+        const float nx = 5.0f + juce::GlyphArrangement::getStringWidth (mono (13.5f), desc.name) + 6.0f;
+        const auto& pp = pal();
+        g.setColour (pp.colored ? pp.acc[5].interpolatedWith (pp.bright, 0.3f) : pp.bright); g.setFont (mono (9.0f, true));
+        g.drawText ("NEW", juce::Rectangle<float> (nx, r.getY(), 26.0f, r.getHeight()), juce::Justification::centredLeft, false);
+    }
 }
 
 void BarRow::setNorm (float n) { setter (fromNorm (desc, n)); repaint(); }
@@ -773,11 +798,23 @@ void EnvEditor::paintPerc (juce::Graphics& g)
     g.setFont (mono (11.0f));
     for (double f : { 100.0, 1000.0, 10000.0 }) { g.drawVerticalLine ((int) xf (f), r.getY(), r.getBottom()); g.drawText (f >= 1000 ? juce::String ((int) (f / 1000)) + "k" : juce::String ((int) f), (int) xf (f) + 2, (int) r.getBottom() - 12, 40, 12, juce::Justification::left); }
     g.setColour (c.dim); g.drawRect (r, 1.0f);
+    if (newOn (ctx) && pum::uutta::key ("env.perc")) newBadge (g, { r.getX() + 2.0f, r.getY() + 2.0f, 28.0f, 10.0f }, false);   // soittokohta (uusi)
+    // soittokohta: iskun jälkeen jokainen moodi kutistuu omaa vaimenemistaan (ääriviiva = isku, täyte = nyt)
+    const float tMs = playing ? playMs() : -1.0f;
     auto bar = [&] (double f, double a, double decRel)
     {
         if (f > 20000.0) return;
         const float x = xf (f), h = r.getHeight() * (float) juce::jlimit (0.03, 1.0, a);
-        g.setColour (c.mid.interpolatedWith (c.bright, (float) juce::jlimit (0.0, 1.0, decRel)));
+        const auto col = c.mid.interpolatedWith (c.bright, (float) juce::jlimit (0.0, 1.0, decRel));
+        if (tMs >= 0.0f)
+        {
+            const double dk = std::max (5.0, p.decayMs * std::max (0.02, decRel));
+            const float now = h * (float) std::exp (-6.9078 * tMs / dk);
+            g.setColour (col.withAlpha (0.35f)); g.drawRect (juce::Rectangle<float> (x - 1.5f, r.getBottom() - h, 3.0f, h), 0.8f);
+            g.setColour (col); g.fillRect (juce::Rectangle<float> (x - 1.5f, r.getBottom() - now, 3.0f, now));
+            return;
+        }
+        g.setColour (col);
         g.fillRect (juce::Rectangle<float> (x - 1.5f, r.getBottom() - h, 3.0f, h));
     };
     if (p.model == kdrum::Perc::mCowbell)
@@ -787,6 +824,20 @@ void EnvEditor::paintPerc (juce::Graphics& g)
     {
         g.setColour (c.mid.withAlpha (0.5f));
         g.fillRect (juce::Rectangle<float> (xf (p.tune / 1.4), r.getY() + r.getHeight() * 0.4f, xf (p.tune * 1.4) - xf (p.tune / 1.4), r.getHeight() * 0.6f));
+    }
+    else if (p.model == kdrum::Perc::mKello)   // sama laskenta kuin kirjastossa (Percs.h)
+    {
+        const double st = 1.0 + 0.7 * juce::jlimit (-0.5, 0.5, p.spread), pos = 0.02 + 0.48 * juce::jlimit (0.0, 1.0, p.strike);
+        double a[16] {}, rr[16] {}, mx = 0;
+        for (int k = 0; k < 16; ++k)
+        {
+            rr[k] = std::pow (kfx::modeRatio (p.material, k), st);
+            a[k] = std::pow (rr[k], -0.6 + 0.9 * p.tone) * (0.15 + 0.85 * std::abs (std::sin (kPi * pos * rr[k])));
+            a[k] /= std::sqrt (1.0 + std::pow (p.tune * rr[k] / (150.0 * std::exp2 (p.hard * 7.5)), 4.0));
+            mx = std::max (mx, a[k]);
+        }
+        for (int k = 0; k < 16; ++k)
+            bar (p.tune * rr[k], a[k] / std::max (1e-6, mx), 1.0 / (1.0 + 4.0 * p.damp * std::pow (std::max (0.0, rr[k] - 1.0), 0.8)));
     }
     else
     {
@@ -806,6 +857,7 @@ void EnvEditor::paintPerc (juce::Graphics& g)
         g.fillRect (juce::Rectangle<float> (xf (p.noiseHz / 1.5), r.getBottom() - r.getHeight() * (float) p.noise * 0.5f, xf (p.noiseHz * 1.5) - xf (p.noiseHz / 1.5), r.getHeight() * (float) p.noise * 0.5f));
     }
     g.setColour (c.dim); g.setFont (mono (11.5f));
+    if (tMs >= 0.0f) { g.setColour (c.bright); g.setFont (mono (12.0f)); g.drawText (juce::String (juce::roundToInt (tMs)) + " ms", (int) r.getRight() - 80, (int) r.getY() + 2, 76, 14, juce::Justification::right); g.setColour (c.dim); g.setFont (mono (11.5f)); }
     g.drawText ("40 Hz .. 20 kHz   height = level, bright = long ring" + (p.roll > 0 ? juce::String ("   roll ") + juce::String (p.roll + 1) + " x " + juce::String (juce::roundToInt (p.rollMs)) + " ms" : juce::String()),
                 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
 }
@@ -1084,13 +1136,15 @@ void SetupPanel::paint (juce::Graphics& g)
         juce::String ("UI SIZE         ") + juce::String (juce::roundToInt ((pr.uiScale() > 0 ? pr.uiScale() : 1.0) * 100.0)) + " %   (click = next size, or drag the window corner)",
         juce::String ("EMBED SAMPLES   ") + (pr.embedOn() ? "ON  (samples saved inside the kit / project)" : "OFF (kit remembers file paths only)"),
         "SESSION         [ SAVE ]   [ LOAD ]   " + (pr.lastSession().existsAsFile() ? pr.lastSession().getFileName() : juce::String ("(whole program state to a file)")),
+        juce::String ("NEW MARKERS     ") + (pr.newMarkersOn() ? "ON  (new features of v" + juce::String (pum::uutta::kVersion) + " marked for testing)" : juce::String ("OFF")),
         "FORMAT          WAV 24-bit, " + juce::String (juce::roundToInt (pr.currentSampleRate())) + " Hz, stereo",
     };
     g.setFont (mono (14.5f));
-    for (int i = 0; i < 9; ++i)
+    for (int i = 0; i < 10; ++i)
     {
         const auto r = row (i);
-        if (r.contains (getMouseXYRelative()) && i >= 1 && i <= 7) { g.setColour (c.dim.withAlpha (0.4f)); g.fillRect (r); }
+        if (i == 8 && newOn (ctx) && pum::uutta::key ("setup.newmarkers")) newBadge (g, r.toFloat(), true);
+        if (r.contains (getMouseXYRelative()) && i >= 1 && i <= 8) { g.setColour (c.dim.withAlpha (0.4f)); g.fillRect (r); }
         g.setColour (i == 0 ? c.bright : c.mid);
         g.drawText (items[i], r.reduced (6, 0), juce::Justification::centredLeft, true);
     }
@@ -1126,6 +1180,7 @@ void SetupPanel::mouseDown (const juce::MouseEvent& e)
     else if (row (4).contains (e.getPosition())) { pr.setSetting ("crt", ! pr.crtOn()); if (themeChanged) themeChanged(); }
     else if (row (5).contains (e.getPosition()) && scaleNext) scaleNext();
     else if (row (6).contains (e.getPosition())) pr.setSetting ("embed", ! pr.embedOn());
+    else if (row (8).contains (e.getPosition())) { pr.setSetting ("newMarkers", ! pr.newMarkersOn()); if (themeChanged) themeChanged(); }
     else if (row (7).contains (e.getPosition()) && e.x >= row (7).getX() + 130 && e.x < row (7).getX() + 360)
     {
         // SESSION: koko ohjelman tila tiedostoon / tiedostosta (lataus tekee varmuuskopion nykyisestä)
@@ -1267,6 +1322,7 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     // SAMPLER-MODUULI
     samplePanel = std::make_unique<ui::SamplePanel> (ctx);
     samplePanel->loaded = [this] { refreshAll(); };
+    samplePanel->playMs = [this] { return envEd.playing ? envEd.playMs() : -1.0f; };
     samplePanel->browse = [this] { showMode (mode == 5 ? 0 : 5); };
     addChildComponent (*samplePanel);
     browser = std::make_unique<ui::SampleBrowser> (ctx);
@@ -1321,7 +1377,9 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
         juce::String::fromUTF8 ("F10 SAVE    tallentaa juuri kuullun iskun: <kansio>/<kategoria><nnn>.wav; sekvensserissä (F5) kuvion luupiksi loopNNN_BPMbpm.wav"),
         juce::String::fromUTF8 ("F11 SETUP   tallennuskansio, normalisointi, teema, SESSION SAVE / LOAD (koko tila tiedostoon)"),
         juce::String::fromUTF8 ("F12 MIX     CHAIN: padin EQ (vedä pisteitä), kompressori, clip, sendit; kaiku, viive, master. Mukana WAV-tallennuksessa"),
-        juce::String::fromUTF8 ("            MIXER: kaikki padit rinnakkain: pikasäätimet, sendit, pan, fader, mittarit, MUTE / SOLO; nimen tuplaklikkaus = padi"),
+        juce::String::fromUTF8 ("            MIXER: kaikki padit rinnakkain: pikasäätimet (+ = oma), sendit, pan, fader, mittarit, MUTE / SOLO, G = ryhmä;"),
+        juce::String::fromUTF8 ("            nimen tuplaklikkaus = padi. Masterissa MIX A / B ja LUFS. CHAIN: PHASE AUTO / ALIGN, TRANSIENT, MASTER PHASE"),
+        juce::String::fromUTF8 ("NEW         kirkas reunaviiva ja NEW = uusi ominaisuus testattavaksi (SETUP: NEW MARKERS)"),
         juce::String::fromUTF8 ("SPACE       soita valittu padi"),
     };
 
@@ -1330,6 +1388,11 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     mixerView = std::make_unique<ui::MixerView> (ctx);
     mixerView->changed = [this] { dirty = true; lastChange = juce::Time::getMillisecondCounter(); };
     mixerView->openPad = [this] (int p) { ctx.pad = p; envEd.hitAt = -1.0; refreshAll(); showMode (0); };
+    phAuto.setTooltip (juce::String::fromUTF8 ("PHASE AUTO: kokeilee ROTATE-kulmat 0-355° (5° välein) ja valitsee sen, jolla padin huippu on pienin: sama ääni ja energia, enemmän tilaa (headroom). Kertoo säästetyt desibelit."));
+    phAlign.setTooltip (juce::String::fromUTF8 ("ALIGN: kiertää tämän padin vaihetta niin, että sen alapää (< 200 Hz) summautuu toisen padin kanssa voimakkaimmin (esim. basso kickiin). Valitse padi ja kuinka paljon myöhemmin tämä padi soi."));
+    phAuto.onClick = [this] { phaseAutoNow(); };
+    phAlign.onClick = [this] { phaseAlignMenu(); };
+    addChildComponent (phAuto); addChildComponent (phAlign);
     mixTabs = std::make_unique<ui::MixTabs>();
     mixTabs->onPage = [this] (int pg) { showMode (pg == 1 ? 7 : 6); };
     addChildComponent (*mixerView); addChildComponent (*mixTabs);
@@ -1460,6 +1523,8 @@ void PumEditor::buildMixRows()
         padD.push_back ({ pGrainMs, "STRETCH", "GRAIN", 5, 200, 40, 40, uMs, 20, 80, nullptr, 0, "Jyvän pituus: määrää hännän pörinän (noin 2000 / GRAIN Hz, esim. 40 ms = 50 Hz). Lyhyt = metallinen, pitkä = kaikuisa." });
         padD.push_back ({ pStretchMix, "STRETCH", "MIX", 0, 1, 1, 0, uPct, 0.5f, 1, nullptr, 0, "Venytetyn osuus." });
         padD.push_back ({ pStretchJit, "STRETCH", "JITTER", 0, 1, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Jyvien paikan hajonta: pehmeämpi, vähemmän sointuva häntä." });
+        padD.push_back ({ pTrAtk, "TRANSIENT", "ATTACK", -1, 1, 0, 0, uPct, -0.5f, 0.5f, nullptr, 0, "Transienttimuokkain: iskun voimistus (+) tai pehmennys (-). Tasosta riippumaton (nopea ja hidas verhonseuraaja). Vaihekierron jälkeen, ennen kompressoria." });
+        padD.push_back ({ pTrSus, "TRANSIENT", "SUSTAIN", -1, 1, 0, 0, uPct, -0.5f, 0.5f, nullptr, 0, "Hännän voimistus (+) tai lyhennys (-): esim. tiukempi kick, pidempi virvelin matto, huone esiin." });
         padD.push_back ({ pClip, "CLIP", "DRIVE", 0, 24, 0, 0, uDb, 0, 6, nullptr, 0, "Clipperin ajo (0 = pois). Katto 0 dBFS." });
         // kitin mikseri
         mixD.push_back ({ mRevType, "REVERB", "TYPE", 0, 2, 0, 0, uChoice, 0, 0, revTypeNames(), 3, "ROOM (kuvalähdehuone), PLATE (Dattorro), HALL (FDN)." });
@@ -1481,13 +1546,15 @@ void PumEditor::buildMixRows()
         mixD.push_back ({ mMbXLo, "MULTIBAND", "X LOW", 40, 1000, 150, 200, uHz, 80, 300, nullptr, 0, "Matalan ja keskikaistan raja." });
         mixD.push_back ({ mMbXHi, "MULTIBAND", "X HIGH", 500, 12000, 2500, 2500, uHz, 1500, 6000, nullptr, 0, "Keski- ja korkean kaistan raja." });
         mixD.push_back ({ mMbModel, "MULTIBAND", "MODEL", 0, (float) kfx::cmCount - 1, 0, 0, uChoice, 0, 0, compModelNames(), kfx::cmCount, "Kaistojen kompressorien luonne." });
+        mixD.push_back ({ mPhRot, "MASTER PHASE", "ROTATE", 0, 360, 0, 90, uDeg, 0, 360, nullptr, 0, "Masterin vaihekierto (taso ei muutu), ennen monikaistaa ja kompressoria: koko kitin alapää kerralla, esim. kickin ja basson yhteensovitus tai huipun tasaus." });
+        mixD.push_back ({ mPhBand, "MASTER PHASE", "BAND", 0, 2000, 120, 250, uHz, 60, 300, nullptr, 0, "Vain tämän alapuoli kierretään (0 = koko signaali). Oletus 120 Hz: alapää, iskut ennallaan." });
         mixD.push_back ({ mLimit, "LIMITER", "DRIVE", 0, 18, 0, 0, uDb, 0, 6, nullptr, 0, "Limitteri: tulon vahvistus kattoon -0,3 dBFS (0 = pois)." });
     }
     // sarakkeet: { osiot }, alku-y
     struct Col { std::vector<const char*> secs; int y; bool pad; };
     const std::vector<Col> cols = {
-        { { "EQ 1", "EQ 2" }, y0 + 180, true }, { { "EQ 3", "SENDS" }, y0 + 180, true }, { { "COMP", "CLIP", "PHASE", "STRETCH" }, y0, true },
-        { { "REVERB", "DELAY" }, y0, false }, { { "MASTER COMP", "MULTIBAND", "LIMITER" }, y0, false } };
+        { { "EQ 1", "EQ 2" }, y0 + 180, true }, { { "EQ 3", "SENDS", "TRANSIENT" }, y0 + 180, true }, { { "COMP", "CLIP", "PHASE", "STRETCH" }, y0, true },
+        { { "REVERB", "DELAY", "MASTER PHASE" }, y0, false }, { { "MASTER COMP", "MULTIBAND", "LIMITER" }, y0, false } };
     for (int ci = 0; ci < (int) cols.size(); ++ci)
     {
         int y = cols[(size_t) ci].y;
@@ -1498,6 +1565,7 @@ void PumEditor::buildMixRows()
             const juce::String name (sec);
             const int gr = name == "COMP" ? 0 : name == "MASTER COMP" ? 16 : name == "MULTIBAND" ? 17 : -1;
             mixSections.push_back ({ name, { x, y, colW, hdrH - 2 }, isPad, gr });
+            if (name == "PHASE") { phAuto.setBounds (x + colW - 98, y + 2, 46, 16); phAlign.setBounds (x + colW - 48, y + 2, 48, 16); }
             y += hdrH;
             for (const auto& d : isPad ? padD : mixD)
             {
@@ -1510,6 +1578,7 @@ void PumEditor::buildMixRows()
                 else
                     r = std::make_unique<ui::BarRow> (ctx, d, [this, idx] { return proc.kit.mix[(size_t) idx].load(); },
                                                       [this, idx] (float v) { proc.kit.mix[(size_t) idx].store (v); dirty = true; lastChange = juce::Time::getMillisecondCounter(); });
+                r->fresh = isPad ? pum::uutta::pad (idx) : pum::uutta::mix (idx);
                 r->setBounds (x, y, colW, rowH - 1);
                 addChildComponent (*r);
                 mixRows.push_back (std::move (r));
@@ -1565,6 +1634,7 @@ void PumEditor::buildRows()
                 else
                     r = std::make_unique<ui::BarRow> (ctx, d, [this, idx] { return ctx.get (idx); },
                                                       [this, idx] (float v) { setLayerValue (idx, v); }, idx);
+                r->fresh = pum::uutta::layer (r->desc.idx) && r->desc.idx >= iNoiseA;
                 r->setBounds (x, y, colW, rowH - 1);
                 addChildComponent (*r);
                 rows.push_back (std::move (r));
@@ -1786,6 +1856,11 @@ void PumEditor::paint (juce::Graphics& g)
             ui::header (g, s.r, s.pad ? "PAD " + juce::String (ctx.pad + 1).paddedLeft ('0', 2) + " " + s.name : s.name);
             g.setColour (ui::pal().dim.withAlpha (0.6f));
             g.drawHorizontalLine (s.r.getBottom(), (float) s.r.getX() + 120, (float) s.r.getRight());
+            if (ui::newOn (ctx))   // uudet (Uutta.h): PHASE AUTO / ALIGN, kynnysviiva
+            {
+                if (s.name == "PHASE" && pum::uutta::key ("chain.phaseauto")) ui::newBadge (g, { (float) phAuto.getX(), (float) s.r.getY() - 5.0f, 28.0f, 10.0f }, false);
+                if ((s.gr == 0 || s.gr == 16) && pum::uutta::key ("chain.threshold")) ui::newBadge (g, { (float) s.r.getX() + 70.0f, (float) s.r.getY() + 1.0f, 28.0f, 10.0f }, false);
+            }
             // vaimennusmittari: palkki oikealta vasemmalle (0 .. -12 dB), ledi syttyy yli 0,5 dB:n vaimennuksella, lukema
             if (s.gr < 0) continue;
             float v[3] {}; int nb = 1;
@@ -1805,6 +1880,22 @@ void PumEditor::paint (juce::Graphics& g)
             const float mx = std::max (v[0], std::max (v[1], v[2]));
             const auto led = juce::Rectangle<float> ((float) (x1 - nb * (w + 3) - 10), (float) s.r.getBottom() - 9.5f, 7.0f, 7.0f);
             g.setColour (mx > 0.5f ? pc.bright : pc.dim.withAlpha (0.5f)); g.fillEllipse (led);
+            // tulotaso ja kynnys (v0.24): ohut mittari otsikon alla, kirkas pystyviiva = THRESHOLD; täyttö kirkastuu yli kynnyksen
+            if (s.gr == 0 || s.gr == 16)
+            {
+                const float in = s.gr == 0 ? proc.inPad[(size_t) ctx.pad].exchange (0.0f) : proc.inMaster.exchange (0.0f);
+                auto& hold = s.gr == 0 ? inHoldPad : inHoldMaster;
+                const float db = in > 1e-6f ? 20.0f * std::log10 (in) : -100.0f;
+                hold = std::max (db, hold - 1.5f);
+                const float thr = s.gr == 0 ? proc.kit.pad[(size_t) ctx.pad].p[pCompThr].load() : proc.kit.mix[mCompThr].load();
+                const auto m = juce::Rectangle<float> ((float) s.r.getX() + 2.0f, (float) s.r.getBottom() + 1.0f, (float) s.r.getWidth() - 4.0f, 3.0f);
+                auto xOf = [&] (float d) { return m.getX() + m.getWidth() * juce::jlimit (0.0f, 1.0f, (d + 48.0f) / 54.0f); };
+                g.setColour (pc.dim.withAlpha (0.35f)); g.fillRect (m);
+                const float xt = xOf (thr), xl = xOf (hold);
+                g.setColour (pc.mid); g.fillRect (m.withRight (std::min (xl, xt)));
+                if (xl > xt) { g.setColour (pc.bright); g.fillRect (juce::Rectangle<float> (xt, m.getY(), xl - xt, m.getHeight())); }
+                g.setColour (pc.bright); g.fillRect (juce::Rectangle<float> (xt - 0.75f, m.getY() - 3.0f, 1.5f, m.getHeight() + 5.0f));
+            }
             if (mx > 0.05f)
             {
                 g.setColour (pc.bright); g.setFont (ui::mono (11.0f));
@@ -1838,6 +1929,8 @@ void PumEditor::showMode (int m)
     setup.setVisible (m == 3);
     for (auto& r : mixRows) r->setVisible (m == 6);   // MIXER-MODUULI
     eqGraph->setVisible (m == 6);
+    phAuto.setVisible (m == 6); phAlign.setVisible (m == 6);
+    if (m == 6) { phAuto.toFront (false); phAlign.toFront (false); }
     if (m == 6 || m == 7) mixPage = m;
     if (m == 7 && ! mixerView->isVisible()) mixerView->resetMeters();
     mixerView->setVisible (m == 7); if (m == 7) mixerView->toFront (false);
@@ -2153,7 +2246,7 @@ void PumEditor::timerCallback()
     // verhonäytön soittokohdan osoitin: päivitys niin kauan kuin isku voi soida (enintään 6 s)
     {
         const bool on = mode == 0 && envEd.hitAt >= 0.0 && envEd.playMs() < 6000.0f;
-        if (on || envEd.playing) { envEd.playing = on; envEd.repaint(); }
+        if (on || envEd.playing) { envEd.playing = on; envEd.repaint(); if (samplePanel->isVisible()) samplePanel->repaint(); }
     }
     // tila ladattu (DAW) -> päivitä kaikki
     if (proc.dataVersion.load() != shownVersion) { shownVersion = proc.dataVersion.load(); refreshAll(); }
@@ -2223,4 +2316,43 @@ void PumEditor::filesDropped (const juce::StringArray& files, int x, int y)
         ++pad;
     }
     refreshAll();
+}
+
+// ---------------------------------------------------------------------------
+// MIXER-MODUULI: PHASE AUTO ja ALIGN (PumProcessor::phaseSearch)
+void PumEditor::phaseAutoNow()
+{
+    double g = 0;
+    const float a = proc.phaseSearch (ctx.pad, -1, 0.0, g);
+    proc.kit.pad[(size_t) ctx.pad].p[pRotate].store (a);
+    dirty = true; lastChange = juce::Time::getMillisecondCounter();
+    for (auto& r : mixRows) r->repaint();
+    if (ctx.status) ctx.status ("PHASE AUTO: ROTATE " + juce::String (juce::roundToInt (a)) + juce::String::fromUTF8 ("°, huippu ") + (g > 0.05 ? "-" + juce::String (g, 1) + " dB" : juce::String ("ennallaan (jo symmetrinen)")));
+}
+void PumEditor::phaseAlignMenu()
+{
+    juce::PopupMenu m;
+    m.addSectionHeader ("ALIGN PAD " + juce::String (ctx.pad + 1).paddedLeft ('0', 2) + " LOW END TO");
+    static const char* offN[] = { "together", "1/16 later", "2/16 later", "3/16 later" };
+    for (int o = 0; o < 4; ++o)
+    {
+        juce::PopupMenu sub;
+        for (int p = 0; p < kPads; ++p)
+            if (p != ctx.pad) sub.addItem (1 + o * 100 + p, juce::String (p + 1).paddedLeft ('0', 2) + " " + proc.padNames[p]);
+        m.addSubMenu (juce::String ("this pad ") + offN[o], sub);
+    }
+    juce::Component::SafePointer<PumEditor> sp (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&phAlign), [sp] (int r)
+    {
+        if (sp == nullptr || r <= 0) return;
+        const int o = (r - 1) / 100, ref = (r - 1) % 100;
+        const double off = o * 60.0 / std::max (30.0, (double) sp->proc.tempoNow.load()) / 4.0;
+        double g = 0;
+        const float a = sp->proc.phaseSearch (sp->ctx.pad, ref, off, g);
+        sp->proc.kit.pad[(size_t) sp->ctx.pad].p[pRotate].store (a);
+        sp->dirty = true; sp->lastChange = juce::Time::getMillisecondCounter();
+        for (auto& row : sp->mixRows) row->repaint();
+        if (sp->ctx.status) sp->ctx.status ("ALIGN to " + juce::String (ref + 1).paddedLeft ('0', 2) + ": ROTATE " + juce::String (juce::roundToInt (a)) + juce::String::fromUTF8 ("°, alapää ")
+                                           + (g > 0.05 ? "+" + juce::String (g, 1) + " dB" : juce::String ("ennallaan")));
+    });
 }

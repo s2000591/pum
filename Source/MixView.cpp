@@ -1,6 +1,7 @@
 // MIXER-MODUULI: EQ-käyrä. Katso MixView.h.
 #include "MixView.h"
 #include "Mixer.h"
+#include "Uutta.h"
 
 namespace ui
 {
@@ -165,7 +166,7 @@ const std::vector<QDef>& quickFor (int gen)
 }
 const QDef kRevQ[] { { mRevType, "TYPE" }, { mRevSize, "SIZE" }, { mRevDecay, "DECAY" }, { mRevTone, "TONE" } };
 const QDef kDlyQ[] { { mDlyTime, "TIME" }, { mDlyFb, "FDBK" }, { mDlyTone, "TONE" }, { mDlyMode, "MODE" } };
-const QDef kMstQ[] { { mCompThr, "C THR" }, { mCompRatio, "C RAT" }, { mLimit, "LIMIT" } };
+const QDef kMstQ[] { { mCompThr, "C THR" }, { mCompRatio, "C RAT" }, { mLimit, "LIMIT" }, { mPhRot, "PH ROT" } };
 const Desc& mixDesc (int idx)
 {
     static const Desc d[] {
@@ -182,6 +183,7 @@ const Desc& mixDesc (int idx)
         { mCompThr, "MASTER COMP", "THRESHOLD", -48, 0, -18, -12, uDb, -30, -6, nullptr, 0, "Masterin kompressorin kynnys (malli ja muut F12 CHAIN -sivulla)." },
         { mCompRatio, "MASTER COMP", "RATIO", 1, 20, 1, 4, uPlain, 1, 8, nullptr, 0, "Masterin kompressorin suhde (1 = pois)." },
         { mLimit, "LIMITER", "DRIVE", 0, 18, 0, 0, uDb, 0, 6, nullptr, 0, "Limitteri: tulon vahvistus kattoon -0,3 dBFS (0 = pois)." },
+        { mPhRot, "MASTER PHASE", "ROTATE", 0, 360, 0, 90, uDeg, 0, 360, nullptr, 0, "Masterin vaihekierto (BAND-taajuuden alapuoli, F12 CHAIN)." },
     };
     for (auto& x : d) if (x.idx == idx) return x;
     return d[0];
@@ -216,15 +218,15 @@ juce::Rectangle<int> MixerView::elemRect (int s, int e) const
     switch (e)
     {
         case eName: return { x, 0, w, 30 };
-        case eQ0: case eQ1: case eQ2: case eQ3: case eQ4: return { x, 34 + (e - eQ0) * 26, w, 25 };
-        case eFx: return { x, 166, w, 26 };
-        case eRev: return { x, 196, w, 25 };
-        case eDly: return { x, 222, w, 25 };
-        case ePan: return { x, 248, w, 25 };
-        case eFader: return { x, 278, w, 322 };
-        case eMute: return { x, 604, w / 2 - 1, 18 };
-        case eSolo: return { x + w / 2 + 1, 604, w / 2 - 1, 18 };
-        case eInfo: return { x, 626, w, 14 };
+        case eQ0: case eQ1: case eQ2: case eQ3: case eQ4: case eQ5: case eQ6: return { x, 34 + (e - eQ0) * 26, w, 25 };
+        case eFx: return { x, 218, w, 26 };
+        case eRev: return { x, 248, w, 25 };
+        case eDly: return { x, 274, w, 25 };
+        case ePan: return { x, 300, w, 25 };
+        case eFader: return { x, 330, w, r.getHeight() - 330 - 44 };
+        case eMute: return { x, r.getHeight() - 40, w / 2 - 1, 18 };
+        case eSolo: return { x + w / 2 + 1, r.getHeight() - 40, w / 2 - 1, 18 };
+        case eInfo: return { x, r.getHeight() - 18, w, 14 };
         default: return {};
     }
 }
@@ -253,6 +255,15 @@ MixerView::Ctl MixerView::control (int s, int e) const
     auto atomicCtl = [] (const Desc* d, std::atomic<float>* a) { return Ctl { d, [a] { return a->load(); }, [a] (float v) { a->store (v); } }; };
     if (s < 16)
     {
+        if (e == eQ5 || e == eQ6)   // omat pikasäätimet: kerroksen parametri (tallennettu padin taulukkoon)
+        {
+            const int l = layerOf (s);
+            const int idx = (int) std::lround (kit.pad[(size_t) s].p[(size_t) (e == eQ5 ? pQuick1 : pQuick2)].load()) - 1;
+            if (l < 0 || idx < 0 || idx >= kLayerFloats) return {};
+            const auto* d = descFor (idx);
+            if (d == nullptr || ! descForGen (idx, (int) kit.pad[(size_t) s].layer[(size_t) l].v[iGen].load())) return {};
+            return atomicCtl (d, &kit.pad[(size_t) s].layer[(size_t) l].v[(size_t) idx]);
+        }
         if (e >= eQ0 && e <= eQ4)
         {
             const int l = layerOf (s);
@@ -275,7 +286,7 @@ MixerView::Ctl MixerView::control (int s, int e) const
         if (e == eFader) { const int i = s == kRev ? mRevLevel : mDlyLevel; return atomicCtl (&mixDesc (i), mixF (i)); }
         return {};
     }
-    if (e >= eQ0 && e <= eQ2) return atomicCtl (&mixDesc (kMstQ[e - eQ0].idx), mixF (kMstQ[e - eQ0].idx));
+    if (e >= eQ0 && e <= eQ3) return atomicCtl (&mixDesc (kMstQ[e - eQ0].idx), mixF (kMstQ[e - eQ0].idx));
     if (e == eFader)
         if (auto* vp = ctx.proc.apvts.getParameter ("volume"))
             return Ctl { &kVolume, [vp] { return vp->convertFrom0to1 (vp->getValue()); }, [vp] (float v) { vp->setValueNotifyingHost (vp->convertTo0to1 (v)); } };
@@ -311,6 +322,8 @@ void MixerView::poll()
     if (a > 0.99f || b > 0.99f) clip = true;
     upd (lvl[kMaster], hold[kMaster], holdAge[kMaster], a);
     upd (lvlR, holdR, holdAgeR, b);
+    lufsMv = pr.lufsM.load(); lufsSv = pr.lufsS.load();
+    if (++lufsTick % 10 == 0) lufsIv = pr.lufsIntegrated();   // histogrammin läpikäynti 3 kertaa sekunnissa
     repaint();
 }
 
@@ -373,14 +386,60 @@ void MixerView::paintStrip (juce::Graphics& g, int s)
         g.drawText (b, n.getX() + 2, n.getY() + 15, n.getWidth() - 4, 12, juce::Justification::centredLeft, false);
     }
     // pikasäätimet
-    for (int e = eQ0; e <= eQ4; ++e)
+    for (int e = eQ0; e <= eQ6; ++e)
     {
         const auto c = control (s, e);
+        if (s < 16 && (e == eQ5 || e == eQ6))   // omat paikat
+        {
+            const auto er = elemRect (s, e);
+            if (c.d == nullptr)
+            {
+                if (layerOf (s) < 0) continue;
+                g.setColour (pc.dim.withAlpha (hoverOn (e) ? 0.9f : 0.45f));
+                const float dash[] = { 2.0f, 2.0f };
+                const auto br = er.toFloat().reduced (1.0f, 0.0f).withTrimmedTop (11.0f);
+                g.drawDashedLine ({ br.getX(), br.getY(), br.getRight(), br.getY() }, dash, 2, 1.0f);
+                g.drawDashedLine ({ br.getX(), br.getBottom(), br.getRight(), br.getBottom() }, dash, 2, 1.0f);
+                g.setFont (mono (10.0f)); g.drawText ("+", br.toNearestInt(), juce::Justification::centred, false);
+            }
+            else paintMini (g, er, c, c.d->name, hoverOn (e));
+            if (s == 0 && newOn (ctx) && pum::uutta::key ("mixer.quick")) newBadge (g, er.toFloat(), true);
+            continue;
+        }
         if (c.d == nullptr) continue;
         const char* lab = c.d->name;
         if (s < 16) { const int l = layerOf (s); const auto& q = quickFor ((int) kit.pad[(size_t) s].layer[(size_t) l].v[iGen].load()); lab = q[(size_t) (e - eQ0)].label; }
         else if (s == kRev) lab = kRevQ[e - eQ0].label; else if (s == kDly) lab = kDlyQ[e - eQ0].label; else lab = kMstQ[e - eQ0].label;
         paintMini (g, elemRect (s, e), c, lab, hoverOn (e));
+    }
+    if (s == kMaster)   // A / B ja LUFS
+    {
+        const auto ab = elemRect (s, eQ4).withTrimmedTop (9);
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto br = juce::Rectangle<int> (ab.getX() + 2 + k * (ab.getWidth() / 2), ab.getY(), ab.getWidth() / 2 - 4, ab.getHeight() - 1);
+            const bool on = ctx.proc.mixSlot == k;
+            g.setColour (on ? pc.bright : pc.dim.withAlpha (0.5f)); if (on) g.fillRect (br); else g.drawRect (br, 1);
+            g.setColour (on ? pc.bg : (ctx.proc.mixSlotUsed[k] ? pc.mid : pc.dim)); g.setFont (mono (11.0f, true));
+            g.drawText (k == 0 ? "MIX A" : "MIX B", br, juce::Justification::centred, false);
+        }
+        g.setFont (mono (9.5f)); g.setColour (pc.dim.brighter (0.2f));
+        g.drawText ("A / B", ab.getX() + 1, ab.getY() - 10, 60, 10, juce::Justification::left, false);
+        auto lu = [] (float v) { return v <= -99.0f ? juce::String ("--.-") : juce::String (v, 1); };
+        const auto l1 = elemRect (s, eQ5), l2 = elemRect (s, eQ6);
+        g.setColour (pc.dim.brighter (0.2f)); g.setFont (mono (9.5f));
+        g.drawText ("LUFS M / S", l1.getX() + 1, l1.getY(), l1.getWidth(), 10, juce::Justification::left, false);
+        g.setColour (pc.bright); g.setFont (mono (12.0f, true));
+        g.drawText (lu (lufsMv) + "  " + lu (lufsSv), l1.getX() + 2, l1.getY() + 10, l1.getWidth() - 4, 15, juce::Justification::left, false);
+        g.setColour (pc.dim.brighter (0.2f)); g.setFont (mono (9.5f));
+        g.drawText ("LUFS I (click 0)", l2.getX() + 1, l2.getY(), l2.getWidth(), 10, juce::Justification::left, false);
+        g.setColour (pc.bright); g.setFont (mono (12.0f, true));
+        g.drawText (lu (lufsIv) + " LUFS", l2.getX() + 2, l2.getY() + 10, l2.getWidth() - 4, 15, juce::Justification::left, false);
+        if (newOn (ctx))
+        {
+            if (pum::uutta::key ("mixer.ab")) newBadge (g, elemRect (s, eQ4).toFloat(), true);
+            if (pum::uutta::key ("mixer.lufs")) newBadge (g, l1.getUnion (l2).toFloat(), true);
+        }
     }
     if (s < 16 && layerOf (s) < 0) { g.setColour (pc.dim); g.setFont (mono (9.5f)); g.drawText ("EMPTY", elemRect (s, eQ0), juce::Justification::centred); }
 
@@ -399,7 +458,7 @@ void MixerView::paintStrip (juce::Graphics& g, int s)
             const auto& p = kit.pad[(size_t) s].p;
             const bool byp = p[pFxBypass].load() > 0.5f || kit.mix[mBypass].load() > 0.5f;
             bool eq = false; for (int b = 0; b < 3; ++b) eq = eq || std::abs (p[(size_t) pEq (b, eqG)].load()) > 0.05f || (int) std::lround (p[(size_t) pEq (b, eqT)].load()) == kfx::eqLowCut || (int) std::lround (p[(size_t) pEq (b, eqT)].load()) == kfx::eqHighCut;
-            const bool cmp = p[pCompRatio].load() > 1.01f, clp = p[pClip].load() > 0.01f, st = p[pStretch].load() > 1.001f || std::abs (p[pRotate].load()) > 0.5f || p[pDisperse].load() > 0.5f;
+            const bool cmp = p[pCompRatio].load() > 1.01f, clp = p[pClip].load() > 0.01f, st = p[pStretch].load() > 1.001f || std::abs (p[pRotate].load()) > 0.5f || p[pDisperse].load() > 0.5f || std::abs (p[pTrAtk].load()) > 0.005f || std::abs (p[pTrSus].load()) > 0.005f;
             led (0, "EQ", eq, eq && ! byp); led (1, "CMP", cmp, cmp && ! byp && gr[(size_t) s] > 0.5f);
             led (2, "CLP", clp, clp && ! byp); led (3, byp ? "BYP" : "FX", st, byp ? true : st);
         }
@@ -491,8 +550,13 @@ void MixerView::paintStrip (juce::Graphics& g, int s)
         btn (eSolo, "S", p[pSolo].load() > 0.5f);
         const int out = juce::jlimit (0, kAuxOuts, (int) std::lround (p[pOut].load())), ch = (int) std::lround (p[pChoke].load());
         g.setColour (pc.dim); g.setFont (mono (9.0f));
+        const int grp = (int) std::lround (p[pGroup].load());
         g.drawText (juce::String (out == 0 ? "MAIN" : "OUT" + juce::String (out + 1)) + (ch > 0 ? " C" + juce::String (ch) : juce::String()),
-                    elemRect (s, eInfo), juce::Justification::centred, false);
+                    elemRect (s, eInfo).withTrimmedRight (14), juce::Justification::centred, false);
+        const auto gr = elemRect (s, eInfo).removeFromRight (14);
+        g.setColour (grp > 0 ? pc.bright : pc.dim.withAlpha (hoverOn (eInfo) ? 0.9f : 0.4f)); g.setFont (mono (9.5f, true));
+        g.drawText (grp > 0 ? "G" + juce::String (grp) : juce::String ("G"), gr, juce::Justification::centred, false);
+        if (s == 0 && newOn (ctx) && pum::uutta::key ("mixer.group")) newBadge (g, { (float) gr.getRight() - 28.0f, (float) gr.getBottom() + 3.0f, 28.0f, 10.0f }, false);
     }
 }
 
@@ -504,7 +568,44 @@ void MixerView::paint (juce::Graphics& g)
     const auto& pc = pal();
     g.setColour (pc.dim); g.setFont (mono (11.0f));
     g.drawText (juce::String::fromUTF8 ("drag = adjust (shift = fine)   wheel   double-click = default   name: click = play, double-click = edit pad   M/S: right-click = clear all"),
-                0, getHeight() - 16, getWidth(), 14, juce::Justification::left, false);
+                40, getHeight() - 16, getWidth() - 40, 14, juce::Justification::left, false);
+}
+
+void MixerView::groupDelta (int strip, float deltaDb)
+{
+    if (strip >= 16 || deltaDb == 0.0f) return;
+    auto& kit = ctx.proc.kit;
+    const int grp = (int) std::lround (kit.pad[(size_t) strip].p[pGroup].load());
+    if (grp <= 0) return;
+    for (int q = 0; q < 16; ++q)
+        if (q != strip && (int) std::lround (kit.pad[(size_t) q].p[pGroup].load()) == grp)
+        {
+            auto& a = kit.pad[(size_t) q].p[pLevel];
+            a.store (juce::jlimit (kPadLevel.lo, kPadLevel.hi, a.load() + deltaDb));
+        }
+}
+void MixerView::slotMenu (int strip, int slot)
+{
+    const int l = layerOf (strip);
+    if (l < 0) return;
+    const int gen = (int) ctx.proc.kit.pad[(size_t) strip].layer[(size_t) l].v[iGen].load();
+    juce::PopupMenu m;
+    m.addSectionHeader ("PAD " + juce::String (strip + 1).paddedLeft ('0', 2) + juce::String::fromUTF8 (": oma pikasäädin"));
+    std::map<std::string, juce::PopupMenu> secs; std::vector<std::string> order;
+    for (const auto& d : descs())
+    {
+        if (d.idx < iNoiseA || ! descForGen (d.idx, gen) || d.unit == uChoice) continue;
+        if (! secs.count (d.section)) order.push_back (d.section);
+        secs[d.section].addItem (d.idx + 1, d.name);
+    }
+    for (auto& o : order) m.addSubMenu (o, secs[o]);
+    juce::Component::SafePointer<MixerView> sp (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [sp, strip, slot] (int r)
+    {
+        if (sp == nullptr || r <= 0) return;
+        sp->ctx.proc.kit.pad[(size_t) strip].p[(size_t) (slot == 0 ? pQuick1 : pQuick2)].store ((float) r);
+        sp->repaint();
+    });
 }
 
 void MixerView::mouseDown (const juce::MouseEvent& e)
@@ -512,6 +613,21 @@ void MixerView::mouseDown (const juce::MouseEvent& e)
     const auto h = hitTest (e.getPosition());
     if (h.strip < 0) return;
     auto& kit = ctx.proc.kit;
+    if (h.strip == kMaster && h.elem == eQ4) { ctx.proc.mixAB (e.x < elemRect (kMaster, eQ4).getCentreX() ? 0 : 1); if (changed) changed(); repaint(); return; }
+    if (h.strip == kMaster && h.elem == eQ6) { ctx.proc.lufsReset.store (true); lufsIv = -100; repaint(); return; }
+    if (h.strip == kMaster && h.elem == eQ5) return;
+    if (h.strip < 16 && (h.elem == eQ5 || h.elem == eQ6))
+    {
+        auto& a = kit.pad[(size_t) h.strip].p[(size_t) (h.elem == eQ5 ? pQuick1 : pQuick2)];
+        if (e.mods.isPopupMenu()) { a.store (0.0f); repaint(); return; }
+        if (control (h.strip, h.elem).d == nullptr) { slotMenu (h.strip, h.elem == eQ5 ? 0 : 1); return; }
+    }
+    if (h.strip < 16 && h.elem == eInfo && e.x >= elemRect (h.strip, eInfo).getRight() - 14)
+    {
+        auto& a = kit.pad[(size_t) h.strip].p[pGroup];
+        a.store (e.mods.isPopupMenu() ? 0.0f : (float) (((int) std::lround (a.load()) + 1) % 5));
+        repaint(); return;
+    }
     if (h.elem == eName) { if (h.strip < 16 && ! e.mods.isPopupMenu()) ctx.proc.hitFromUi (h.strip, 1.0f); return; }
     if (h.strip < 16 && (h.elem == eMute || h.elem == eSolo))
     {
@@ -548,7 +664,9 @@ void MixerView::mouseDown (const juce::MouseEvent& e)
         if (std::abs ((float) e.y - ky) > 8.0f && track.contains (e.getPosition()))
         {
             const float db = kMeterLo + (kMeterHi - kMeterLo) * ((float) track.getBottom() - (float) e.y) / (float) track.getHeight();
+            const float before = c.get();
             c.set (juce::jlimit (c.d->lo, c.d->hi, std::round (db * 2.0f) / 2.0f));
+            groupDelta (h.strip, c.get() - before);
             dragNorm = toNorm (*c.d, c.get());
             if (changed) changed();
         }
@@ -566,8 +684,9 @@ void MixerView::mouseDrag (const juce::MouseEvent& e)
         // fader: sama asteikko kuin mittarissa (dB / pikseli)
         const auto fr = elemRect (drag.strip, eFader);
         const float dbPerPx = (kMeterHi - kMeterLo) / (float) (fr.getHeight() - 20) * (e.mods.isShiftDown() ? 0.2f : 1.0f);
-        const float v0 = fromNorm (*c.d, dragNorm);
+        const float v0 = fromNorm (*c.d, dragNorm), before = c.get();
         c.set (juce::jlimit (c.d->lo, c.d->hi, v0 + (dragY0 - (float) e.y) * dbPerPx));
+        groupDelta (drag.strip, c.get() - before);
     }
     else
     {
@@ -586,7 +705,9 @@ void MixerView::mouseDoubleClick (const juce::MouseEvent& e)
     if (h.elem == eName) { if (h.strip < 16 && openPad) openPad (h.strip); return; }
     const auto c = control (h.strip, h.elem);
     if (c.d == nullptr) return;
+    const float before = c.get();
     c.set (c.d->def);
+    if (h.elem == eFader) groupDelta (h.strip, c.get() - before);
     if (changed) changed();
     repaint();
 }
@@ -598,7 +719,9 @@ void MixerView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
     const float step = (w.deltaY > 0 ? 1.0f : -1.0f) * (e.mods.isShiftDown() ? 0.005f : 0.025f);
     float v = fromNorm (*c.d, juce::jlimit (0.0f, 1.0f, toNorm (*c.d, c.get()) + step));
     if (c.d->unit == uChoice || c.d->unit == uInt) v = juce::jlimit (c.d->lo, c.d->hi, (float) juce::roundToInt (c.get()) + (w.deltaY > 0 ? 1.0f : -1.0f));
+    const float before = c.get();
     c.set (v);
+    if (h.elem == eFader) groupDelta (h.strip, c.get() - before);
     if (changed) changed();
     repaint();
 }
@@ -606,7 +729,12 @@ juce::String MixerView::getTooltip()
 {
     const auto h = hitTest (getMouseXYRelative());
     if (h.strip < 0) return {};
+    if (h.strip < 16 && (h.elem == eQ5 || h.elem == eQ6)) { const auto c = control (h.strip, h.elem); return juce::String (c.d->section) + " " + c.d->name + ": " + formatValue (*c.d, c.get()) + juce::String::fromUTF8 ("\nOma pikasäädin (oikea klikkaus tyhjentää)."); }
     if (h.elem == eName) return h.strip < 16 ? juce::String::fromUTF8 ("Klikkaus = soita, tuplaklikkaus = avaa padin editori.") : juce::String();
+    if (h.strip == kMaster && h.elem == eQ4) return juce::String::fromUTF8 ("MIX A / B: kaksi miksausta (padien tasot, pan, ketjut ja sendit sekä master). Klikkaus vaihtaa; tyhjä B alkaa A:n kopiona. Tallentuu kittiin ja sessioon.");
+    if (h.strip == kMaster && (h.elem == eQ5 || h.elem == eQ6)) return juce::String::fromUTF8 ("LUFS (ITU-R BS.1770, K-painotus) päälähdöstä ennen päävoimakkuutta: M = hetkellinen 400 ms, S = 3 s, INTEGRATED = koko kuuntelu porteilla (-70 LUFS, -10 LU). Klikkaus nollaa integroidun. Suoratoisto noin -14, klubi noin -8 .. -6.");
+    if (h.strip < 16 && (h.elem == eQ5 || h.elem == eQ6) && control (h.strip, h.elem).d == nullptr) return juce::String::fromUTF8 ("Oma pikasäädin: klikkaa ja valitse kerroksen parametri. Oikea klikkaus tyhjentää.");
+    if (h.strip < 16 && h.elem == eInfo) return juce::String::fromUTF8 ("Lähtö ja choke-ryhmä. G = kanavaryhmä: klikkaus 1-4 (oikea klikkaus = ei ryhmää). Saman ryhmän faderit liikkuvat yhdessä (sama dB-muutos).");
     if (h.elem == eMute) return juce::String::fromUTF8 ("MUTE (ei koske yksittäisen äänen WAV-tallennusta; SAVE LOOP noudattaa). Oikea klikkaus = kaikki pois.");
     if (h.elem == eSolo) return juce::String::fromUTF8 ("SOLO (ctrl = vain tämä). Oikea klikkaus = kaikki pois.");
     if (h.elem == eFx) return h.strip < 16 ? juce::String::fromUTF8 ("Padin ketju: EQ, CMP (syttyy vaimentaessa), CLP, FX (vaihe / venytys). Klikkaus = ketju ohi / päälle (BYP).")

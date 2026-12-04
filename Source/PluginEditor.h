@@ -50,6 +50,9 @@ struct Ctx
 };
 
 juce::String formatValue (const pum::Desc& d, float v);
+// uusien ominaisuuksien korostus (Uutta.h): NEW-merkki ja reunaviiva, jos SETUP: NEW MARKERS on päällä
+bool newOn (const Ctx& c);
+void newBadge (juce::Graphics& g, juce::Rectangle<float> r, bool frame = true);   // r = korostettava alue (merkki oikeaan yläkulmaan)
 
 // Tekstipalkki: nimi, arvo ja palkki taustalla. Veto, shift = hieno, tuplaklikkaus = oletus,
 // rulla, oikea klikkaus = lukitus. Tyypillinen alue näkyy alareunan viivana.
@@ -58,6 +61,7 @@ class BarRow : public juce::Component, public juce::SettableTooltipClient
 public:
     BarRow (Ctx& c, const pum::Desc& d, std::function<float()> get, std::function<void (float)> set, int lockIndex = -1);
     int area = -1;   // väriteeman alue (-1 = sijainnin mukaan)
+    bool fresh = false;   // uusi ominaisuus (Uutta.h): NEW-merkki
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -279,6 +283,10 @@ private:
     struct MixSec { juce::String name; juce::Rectangle<int> r; bool pad; int gr; };   // gr: -1 = ei mittaria, 0..15 = padi, 16 = master, 17 = monikaista
     std::vector<MixSec> mixSections;
     void buildMixRows();
+    float inHoldPad = -100.0f, inHoldMaster = -100.0f;   // kompressorien tulotason näyttö (laskeutuu)
+    juce::TextButton phAuto { "AUTO" }, phAlign { "ALIGN" };   // MIXER-MODUULI: PHASE AUTO ja kohdistus (v0.24)
+    void phaseAutoNow();
+    void phaseAlignMenu();
     void updateGenPanels();   // F5 avaa viimeksi käytetyn: 1 = STEP, 4 = LOGIC
     ui::TextPanel help;
     ui::SetupPanel setup { ctx };

@@ -223,6 +223,8 @@ public:
                     case 4: ft = kh::cWasp; mode = 1; break;
                     case 5: ft = kh::cSteiner; mode = 1; break;
                     case 6: ft = kh::cSerge; mode = 0; break;
+                    case 18: ft = kh::cMs20; mode = 0; break;      // MS-20 LP (Korg35)
+                    case 19: ft = kh::cMs20Ota; mode = 0; break;   // MS-20 LP (OTA)
                     default: ft = kh::cZPlane; mode = bodyType - kBodyFirstZ; break;
                 }
                 cf[c].setType (ft); cf[c].reset();
@@ -433,7 +435,7 @@ private:
     static float bodyMakeupFor (int t)
     {
         static const float m[kBodyTypes] = { 1.18f, 4.0f, 4.6f, 1.4f, 5.3f, 4.3f, 4.5f,
-                                            2.3f, 2.0f, 2.4f, 2.3f, 1.9f, 1.75f, 1.85f, 1.4f, 1.37f, 1.6f, 2.4f };
+                                            2.3f, 2.0f, 2.4f, 2.3f, 1.9f, 1.75f, 1.85f, 1.4f, 1.37f, 1.6f, 2.4f, 2.0f, 2.0f };
         return m[std::clamp (t, 0, kBodyTypes - 1)];
     }
 
@@ -454,7 +456,7 @@ private:
     }
     // ClassicFilter::set tarvitsee kaikki arvot: pidetään viimeisimmät
     double lastRes() const { return bodyType == 6 ? std::clamp (std::log (bodyQ / 0.5) / std::log (400.0), 0.0, 0.9) : qToRes (bodyQ); }
-    int lastMode() const { return bodyType >= kBodyFirstZ ? bodyType - kBodyFirstZ : bodyType == 6 ? 0 : 1; }
+    int lastMode() const { return bodyType > kBodyLastZ ? 0 : bodyType >= kBodyFirstZ ? bodyType - kBodyFirstZ : bodyType == 6 ? 0 : 1; }
 
     double fs = 48000;
     Schedule sch;

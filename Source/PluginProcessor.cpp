@@ -77,6 +77,7 @@ void PumProcessor::prepareToPlay (double sampleRate, int)
     seqPos = 0.0;   // sekvensseri alkaa alusta
     safety.prepare (sampleRate);
     for (auto& s : safetyAux) s.prepare (sampleRate);   // MIXER-MODUULI
+    prepareLufs();
     volAux.fill (juce::Decibels::decibelsToGain (volume->load()));
     comp.prepare (sampleRate);
     comp.setMakeup (true);
@@ -254,6 +255,9 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     auto bump = [] (std::atomic<float>& a, float& v) { if (v > a.load()) a.store (v); v = 0.0f; };
     for (int p = 0; p < kPads; ++p) bump (pkPad[(size_t) p], engine.mixer.pkPad[(size_t) p]);
     bump (pkRev, engine.mixer.pkRev); bump (pkDly, engine.mixer.pkDly);
+    for (int p = 0; p < kPads; ++p) bump (inPad[(size_t) p], engine.mixer.inPad[(size_t) p]);
+    bump (inMaster, engine.mixer.inMaster);
+    processLufs (L, R, total);
     for (int b = 0; b < 3; ++b) grMb[(size_t) b].store (engine.mixer.grMb[b]);
 
     // pieni kompressori (testausta varten; 0 = ohi)
@@ -360,6 +364,15 @@ void PumProcessor::getStateInformation (juce::MemoryBlock& destData)
     {   // MIXER-MODUULI
         float m[kMixFloats]; for (int i = 0; i < kMixFloats; ++i) m[i] = kit.mix[(size_t) i].load();
         root.createNewChildElement ("MIX")->setAttribute ("v", floatsToString (m, kMixFloats));
+        // A/B: toinen tallenne (aktiivinen on yllä)
+        const int o = 1 - mixSlot;
+        if (mixSlotUsed[o] && ! mixStore[o].empty())
+        {
+            auto* ab = root.createNewChildElement ("MIXAB");
+            ab->setAttribute ("slot", mixSlot);
+            ab->setAttribute ("other", floatsToString (mixStore[o].data(), (int) mixStore[o].size()));
+            ab->setAttribute ("n", (int) mixStore[o].size());
+        }
     }
     {   // LOGIC-MODUULI: MIDI-paikat
         auto* se = root.createNewChildElement ("LOGICSLOTS");
@@ -440,6 +453,14 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
         float m[kMixFloats]; mixDefaults (m);
         if (auto* me = xml->getChildByName ("MIX")) stringToFloats (me->getStringAttribute ("v"), m, kMixFloats);
         for (int i = 0; i < kMixFloats; ++i) kit.mix[(size_t) i].store (m[i]);
+        mixSlot = 0; mixSlotUsed[0] = true; mixSlotUsed[1] = false; mixStore[0].clear(); mixStore[1].clear();
+        if (auto* ab = xml->getChildByName ("MIXAB"))
+        {
+            mixSlot = juce::jlimit (0, 1, ab->getIntAttribute ("slot", 0));
+            const int o = 1 - mixSlot, n = ab->getIntAttribute ("n", 0);
+            mixStore[o].assign ((size_t) juce::jmax (0, n), 0.0f);
+            if (n > 0) { stringToFloats (ab->getStringAttribute ("other"), mixStore[o].data(), n); mixSlotUsed[o] = true; }
+        }
     }
     {   // LOGIC-MODUULI: puuttuu vanhoista tiloista -> oletukset (pois päältä)
         auto ls = pum::logic::defaults();
@@ -470,6 +491,7 @@ void PumProcessor::setOutputFolder (const juce::File& f) { setSetting ("outputFo
 bool PumProcessor::normalizeOn() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getBoolValue ("normalize", true) : true; }
 int PumProcessor::theme() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getIntValue ("theme", 0) : 0; }
 double PumProcessor::uiScale() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getDoubleValue ("uiScale", 0.0) : 0.0; }
+bool PumProcessor::newMarkersOn() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getBoolValue ("newMarkers", true) : true; }
 bool PumProcessor::crtOn() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getBoolValue ("crt", true) : true; }
 void PumProcessor::setSetting (const juce::String& key, const juce::var& v)
 {
@@ -831,4 +853,152 @@ bool PumProcessor::loadSession (const juce::File& f)
     setStateInformation (mb.getData(), (int) mb.getSize());
     setSetting ("lastSession", f.getFullPathName());
     return true;
+}
+
+// ---------------------------------------------------------------------------
+// MIXER-MODUULI: LUFS (ITU-R BS.1770-4). K-painotus RBJ-biquadeina: korostus +4 dB / 1682 Hz ja ylipäästö 38 Hz.
+void PumProcessor::prepareLufs()
+{
+    const double fs = sr > 0 ? sr : 48000.0;
+    auto shelf = [fs] (Bq& q)
+    {
+        const double A = std::pow (10.0, 3.999843853973347 / 40.0), w = 2 * juce::MathConstants<double>::pi * 1681.974450955533 / fs;
+        const double cw = std::cos (w), al = std::sin (w) / (2 * 0.7071752369554196), sA = 2 * std::sqrt (A) * al;
+        const double a0 = (A + 1) - (A - 1) * cw + sA;
+        q.b0 = A * ((A + 1) + (A - 1) * cw + sA) / a0; q.b1 = -2 * A * ((A - 1) + (A + 1) * cw) / a0; q.b2 = A * ((A + 1) + (A - 1) * cw - sA) / a0;
+        q.a1 = 2 * ((A - 1) - (A + 1) * cw) / a0; q.a2 = ((A + 1) - (A - 1) * cw - sA) / a0; q.z1 = q.z2 = 0;
+    };
+    auto hp = [fs] (Bq& q)
+    {
+        const double w = 2 * juce::MathConstants<double>::pi * 38.13547087602444 / fs, cw = std::cos (w), al = std::sin (w) / (2 * 0.5003270373238773);
+        const double a0 = 1 + al;
+        q.b0 = (1 + cw) / 2 / a0; q.b1 = -(1 + cw) / a0; q.b2 = q.b0; q.a1 = -2 * cw / a0; q.a2 = (1 - al) / a0; q.z1 = q.z2 = 0;
+    };
+    shelf (kw[0]); hp (kw[1]); shelf (kw[2]); hp (kw[3]);
+    lufsLen = std::max (1, (int) std::lround (0.1 * fs)); lufsAcc = 0; lufsN = 0; lufsPos = 0; lufsFill = 0;
+}
+void PumProcessor::processLufs (const float* L, const float* R, int n)
+{
+    if (lufsReset.exchange (false)) { for (auto& h : lufsHist) h.store (0); lufsFill = 0; lufsM.store (-100.0f); lufsS.store (-100.0f); }
+    for (int i = 0; i < n; ++i)
+    {
+        const double l = kw[1].run (kw[0].run (L[i])), r = kw[3].run (kw[2].run (R[i]));
+        lufsAcc += l * l + r * r;
+        if (++lufsN < lufsLen) continue;
+        lufsSub[(size_t) lufsPos] = lufsAcc / lufsLen; lufsPos = (lufsPos + 1) % 30; lufsFill = std::min (30, lufsFill + 1);
+        lufsAcc = 0; lufsN = 0;
+        auto meanOf = [this] (int k) { double e = 0; for (int j = 1; j <= k; ++j) e += lufsSub[(size_t) ((lufsPos - j + 60) % 30)]; return e / k; };
+        auto toL = [] (double e) { return (float) (-0.691 + 10.0 * std::log10 (e + 1e-20)); };
+        const float m = lufsFill >= 4 ? toL (meanOf (4)) : -100.0f;
+        lufsM.store (m); lufsS.store (lufsFill >= 30 ? toL (meanOf (30)) : -100.0f);
+        if (m > -70.0f) { const int b = juce::jlimit (0, kLufsBins - 1, (int) ((m + 70.0f) * 10.0f)); lufsHist[(size_t) b].fetch_add (1, std::memory_order_relaxed); }
+    }
+}
+float PumProcessor::lufsIntegrated() const
+{
+    double e = 0; uint64_t c = 0;
+    std::array<uint32_t, kLufsBins> h;
+    for (int b = 0; b < kLufsBins; ++b) { h[(size_t) b] = lufsHist[(size_t) b].load (std::memory_order_relaxed); const double l = -70.0 + (b + 0.5) * 0.1; e += h[(size_t) b] * std::pow (10.0, (l + 0.691) / 10.0); c += h[(size_t) b]; }
+    if (c == 0) return -100.0f;
+    const double rel = -0.691 + 10.0 * std::log10 (e / (double) c) - 10.0;
+    e = 0; c = 0;
+    for (int b = 0; b < kLufsBins; ++b) { const double l = -70.0 + (b + 0.5) * 0.1; if (l < rel) continue; e += h[(size_t) b] * std::pow (10.0, (l + 0.691) / 10.0); c += h[(size_t) b]; }
+    return c == 0 ? -100.0f : (float) (-0.691 + 10.0 * std::log10 (e / (double) c));
+}
+
+// miksauksen A/B: padien miksausarvot (taso, pan, ketju ja sendit, lähtö) ja kitin mikseri
+static void mixCapture (const pum::Kit& kit, std::vector<float>& v)
+{
+    v.clear();
+    for (int p = 0; p < pum::kPads; ++p)
+    {
+        v.push_back (kit.pad[(size_t) p].p[pum::pLevel].load()); v.push_back (kit.pad[(size_t) p].p[pum::pPan].load());
+        for (int i = pum::pFxFirst; i <= pum::pFxLast; ++i) if (i != pum::pMute && i != pum::pSolo && i != pum::pQuick1 && i != pum::pQuick2) v.push_back (kit.pad[(size_t) p].p[(size_t) i].load());
+    }
+    for (int i = 0; i < pum::kMixFloats; ++i) if (i != pum::mBypass) v.push_back (kit.mix[(size_t) i].load());
+}
+static void mixApply (pum::Kit& kit, const std::vector<float>& v)
+{
+    size_t k = 0;
+    auto next = [&] (std::atomic<float>& a) { if (k < v.size()) a.store (v[k++]); };
+    for (int p = 0; p < pum::kPads; ++p)
+    {
+        next (kit.pad[(size_t) p].p[pum::pLevel]); next (kit.pad[(size_t) p].p[pum::pPan]);
+        for (int i = pum::pFxFirst; i <= pum::pFxLast; ++i) if (i != pum::pMute && i != pum::pSolo && i != pum::pQuick1 && i != pum::pQuick2) next (kit.pad[(size_t) p].p[(size_t) i]);
+    }
+    for (int i = 0; i < pum::kMixFloats; ++i) if (i != pum::mBypass) next (kit.mix[(size_t) i]);
+}
+void PumProcessor::mixAB (int slot)
+{
+    slot = juce::jlimit (0, 1, slot);
+    if (slot == mixSlot) return;
+    mixCapture (kit, mixStore[mixSlot]); mixSlotUsed[mixSlot] = true;
+    if (mixSlotUsed[slot]) mixApply (kit, mixStore[slot]);   // tyhjä B alkaa A:n kopiona
+    mixSlotUsed[slot] = true; mixSlot = slot;
+}
+
+// ---------------------------------------------------------------------------
+// MIXER-MODUULI: PHASE AUTO ja kohdistus
+float PumProcessor::phaseSearch (int pad, int ref, double offsetSec, double& gainDb)
+{
+    const juce::ScopedLock sl (offlineLock);
+    if (offlineRate != currentSampleRate()) { offline.prepare (currentSampleRate()); offlineRate = currentSampleRate(); }
+    const double fs = currentSampleRate();
+    offline.setTempo (tempoNow.load());
+    pum::MixSnap ms; readMix (ms, true);
+    // mitataan vain vaihe: kompressori, clip, transientti, sendit ja master pois (ne reagoisivat muotoon)
+    for (int q : { pad, ref })
+    {
+        if (q < 0) continue;
+        auto& a = ms.pad[(size_t) q];
+        a[pum::pCompRatio] = 1; a[pum::pClip] = 0; a[pum::pTrAtk] = a[pum::pTrSus] = 0; a[pum::pSendRev] = a[pum::pSendDly] = 0; a[pum::pFxBypass] = 0;
+    }
+    ms.mix[pum::mCompRatio] = 1; ms.mix[pum::mMbLow] = ms.mix[pum::mMbMid] = ms.mix[pum::mMbHigh] = 0; ms.mix[pum::mLimit] = 0; ms.mix[pum::mPhRot] = 0; ms.mix[pum::mBypass] = 0;
+    auto hit = [&] (int q, std::vector<float>& L, std::vector<float>& R)
+    {
+        const auto& pd = kit.pad[(size_t) q];
+        offline.setMix (ms);
+        return pum::renderHit (offline, padSnap (kit, q), pd.p[pum::pLevel].load(), pd.p[pum::pPan].load(),
+                               lastVel[(size_t) q].load() > 0 ? lastVel[(size_t) q].load() : 1.0f, lastSeed[(size_t) q].load(), L, R, 3.0, q);
+    };
+    // alipäästö 200 Hz (kaksi yksinapaista) alapään vertailuun
+    auto low = [fs] (const std::vector<float>& x) { std::vector<double> y (x.size()); const double a = 1.0 - std::exp (-2.0 * juce::MathConstants<double>::pi * 200.0 / fs); double z1 = 0, z2 = 0;
+        for (size_t i = 0; i < x.size(); ++i) { z1 += a * (x[i] - z1); z2 += a * (z1 - z2); y[i] = z2; } return y; };
+    std::vector<float> rL, rR, L, R;
+    std::vector<double> refLow;
+    const int off = (int) std::lround (std::max (0.0, offsetSec) * fs);
+    if (ref >= 0)
+    {
+        hit (ref, rL, rR);
+        std::vector<float> m (rL.size()); for (size_t i = 0; i < rL.size(); ++i) m[i] = 0.5f * (rL[i] + rR[i]);
+        refLow = low (m);
+    }
+    const float orig = ms.pad[(size_t) pad][pum::pRotate];
+    double best = -1e30, at0 = 0; float bestA = 0;
+    for (int deg = 0; deg < 360; deg += 5)
+    {
+        ms.pad[(size_t) pad][pum::pRotate] = (float) deg;
+        const int n = hit (pad, L, R);
+        double score;
+        if (ref < 0)
+        {
+            float pk = 0; for (int i = 0; i < n; ++i) pk = std::max (pk, std::max (std::abs (L[(size_t) i]), std::abs (R[(size_t) i])));
+            score = -20.0 * std::log10 (pk + 1e-9);   // pienempi huippu = parempi
+        }
+        else
+        {
+            std::vector<float> m ((size_t) n); for (int i = 0; i < n; ++i) m[(size_t) i] = 0.5f * (L[(size_t) i] + R[(size_t) i]);
+            const auto lo = low (m);
+            // ikkuna: padin isku + 300 ms (ref alkoi off näytettä aiemmin)
+            double e = 0;
+            const int len = std::min ((int) lo.size(), (int) (0.3 * fs));
+            for (int i = 0; i < len; ++i) { const size_t j = (size_t) (i + off); const double v = lo[(size_t) i] + (j < refLow.size() ? refLow[j] : 0.0); e += v * v; }
+            score = 10.0 * std::log10 (e + 1e-20);
+        }
+        if (deg == 0) at0 = score;
+        if (score > best) { best = score; bestA = (float) deg; }
+    }
+    ms.pad[(size_t) pad][pum::pRotate] = orig;
+    gainDb = best - at0;
+    return bestA;
 }

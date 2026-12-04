@@ -276,6 +276,13 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **4.12.2026, v0.24.0:** **uudet ominaisuudet merkitään NEW-merkillä** testausta varten (SETUP: NEW MARKERS).
+  **Vaihekierto:** F12 CHAIN: PHASE-osion **AUTO** (pienin huippu) ja **ALIGN** (alapää summautuu toisen padin kanssa
+  voimakkaimmin, esim. basso kickiin), **MASTER PHASE** (ROTATE, BAND). **TRANSIENT** (ATTACK, SUSTAIN) padin ketjuun.
+  Kompressoreille tulotaso ja kynnysviiva. **F12 MIXER:** omat pikasäätimet (+), kanavaryhmät (G1-4), MIX A / B ja
+  LUFS (M, S, integroitu). Virveli: **GHOST FEEL**. PERC: malli **KELLO** (Kello-syntikan materiaalit, MATERIAL).
+  Taputuksen BODY TYPE: **MS-20 LP** ja **MS-20 OTA LP** (kirjaston uusi MS-20-malli). Soittokohta myös perciin ja
+  sampleriin.
 - **4.12.2026, v0.23.0:** testauspalautteen kohdat (docs/PALAUTE.md).
   **F12 MIX -> MIXER-välilehti:** perinteinen mikserinäkymä: 16 padia, REV, DLY ja master; 2-5 pikasäädintä
   generaattorin mukaan, FX-ledit, sendit, pan, fader, huippumittarit, MUTE / SOLO (eivät koske yksittäisen äänen

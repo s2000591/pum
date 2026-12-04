@@ -20,6 +20,7 @@ public:
     void fileDragExit (const juce::StringArray&) override { dropHover = false; repaint(); }
     std::function<void()> loaded;          // editori: päivitä kaikki
     std::function<void()> browse;          // editori: selain auki / kiinni
+    std::function<float()> playMs;         // editori: ms valitun padin viimeisestä iskusta (-1 = ei soi)
     // lataa tiedosto padin kerrokseen ja kerro tulos tilarivillä (myös padiruudukon pudotus käyttää tätä)
     static void loadInto (Ctx& ctx, int pad, int layer, const juce::File& f);
     static bool isAudioFile (const juce::String& path);

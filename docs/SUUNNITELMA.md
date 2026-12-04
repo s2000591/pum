@@ -140,7 +140,7 @@ Kolme tasoa:
 
 **Toteutettu v0.11.0:ssa** (F12 MIX, `Source/Mixer.h`, `Source/MixView.*`, MIXER-MODUULI), multi-outit v0.12.0:ssa.
 Vaiheenkiertäjä (PHASE: ROTATE, DISPERSE, BAND) padin ketjussa v0.18.0:ssa.
-Padien mute / solo: mikserinäkymässä (F12 MIXER, v0.23.0). Ei vielä: sendien pre/post-valinta, padikohtainen transienttimuokkain.
+Padien mute / solo: mikserinäkymässä (F12 MIXER, v0.23.0). Padikohtainen transienttimuokkain v0.24.0. Ei vielä: sendien pre/post-valinta.
 
 Perustelu mikserille Pumin sisällä: yhden klikkauksen WAV-vienti sisältää silloin kaiut ja väyläefektit. Renoisessa
 padit voi silti viedä multi-outeilla omille raidoilleen (myöhemmin). Kompressorimallit, multiband ja EQ tehdään
@@ -199,9 +199,13 @@ Ehdotettu järjestys:
 hehkuvat paneelien reunat (CRT GLOW). Yksiväriteemat ennallaan. Leveä asettelu ultrawidelle odottaa (ei vielä).
 **v0.21.0:** HOT DOG (Windows 3.1:n Hot Dog Stand, vitsi), CGA, SPECTRUM, TR-808, LCD (vaalea), SOLAR ja NORD; yhteensä 17.
 
-**Kellon äänet rumpusyntikkaan (käyttäjä 3.12.2026, harkinnassa):** Kello-syntikan (s2000591/kello) muodot Pumiin
+**Kellon äänet rumpusyntikkaan (käyttäjä 3.12.2026):** Kello-syntikan (s2000591/kello) muodot Pumiin
 rumpuääniksi, esim. PERC-malleiksi tai omaksi generaattoriksi, ja tarvittaessa hattien metallikäsittely (909-tyyppinen
 osasävelten sekoitus ja suodatus), jotta sävy liukuu kellosta kohti symbaalia. Kirjattu myös kirjaston IDEAT.md:hen.
+**Tehty v0.24.0 PERC-mallina KELLO** (kirjaston `kdrum::Perc`, Kellon materiaalitaulukot `kfx::modeRatio`): MATERIAL
+liukuu kielestä puuhun, kirkonkelloon ja lasiin, 16 moodia; PERCin isku, rulla, sävelverho, kohina ja elävyys
+toimivat sellaisenaan. Perustelu: oma generaattori olisi toistanut PERCin koko rungon. Metallikäsittely kohti
+symbaalia ei vielä (toinen kerros hattina toimii jo).
 
 Odottaa käyttäjän kuuntelua: symbaalien viritys, samplerin HQ-tila, kompressorimallien luonne, logiikan MUTATE.
 
@@ -216,8 +220,9 @@ kokeiltavissa:
 
 - **Tehty v0.18.0:** PSY KICK 47 ja PSY KICK HEAD (F8), PHASE-osio padin ketjussa (F12).
 - **Tehty bassosyntikoihin:** oskillaattorin aloitusvaihe (ks. Happo ja Juniper).
-- **Idea:** masteriin tai multibandin alakaistalle vaihekierto (koko alapää kerralla).
-- **Idea:** kick-basso-kohdistin: mittaa kickin hännän vaiheen nuotin alussa ja ehdottaa basson ROTATE-kulmaa.
+- **Tehty v0.24.0:** masterin vaihekierto (F12 CHAIN: MASTER PHASE, ROTATE + BAND), ennen monikaistaa.
+- **Tehty v0.24.0:** kick-basso-kohdistin: PHASE-osion ALIGN valitsee ROTATE-kulman, jolla padin alapää (< 200 Hz)
+  summautuu toisen padin kanssa voimakkaimmin (samaan aikaan tai 1-3 kuudestoistaosaa myöhemmin).
 - **Idea:** kickin sävel nuotista (KEY TRACK): kickin TUNE seuraa MIDI-nuottia, jolloin sävellajiin viritys on helppoa.
 
 
@@ -273,6 +278,7 @@ Mittauksista (docs/SAMPLEPAKETIT.md, Syvempi mittaus):
 5. **Taputuksen SMEAR:** purskeiden välit täyttyvät (lyhyt diffuusio), jolloin taputus on "märempi" ilman huonetta.
 6. **PHASE AUTO:** etsii vaihekierron, jolla huippu on pienin (epäsymmetrinen aaltomuoto vie tilaa; trance-paketin
    kickeissä huippujen suhde jopa 1 : 2). Sopii sampleriin ja F12:n PHASE-osioon; näyttää säästetyt desibelit.
+   **Tehty v0.24.0** (F12 CHAIN: PHASE-osion AUTO; padin koko ketju, myös samplerikerrokset).
 7. **MATCH (uudelleensynteesi):** pudota sample padille, Pum hakee generaattorin parametrit, joilla mitat osuvat
    lähimmäs (sama koordinaattihaku kuin tämän päivän sovituksissa). Ensin komentorivityökaluna, sitten napiksi.
 8. **Kickin tasainen runko:** lähtöpisteisiin HOLD 20–30 ms -versiot (PSY, TRANCE, DNB) kuunneltavaksi.
@@ -283,8 +289,17 @@ Muuta:
 11. **Vertailukuuntelu (REF):** samplerikerroksen ja syntetisoidun kerroksen A / B samalla padilla tasot täsmäten,
     jotta sovituksen kuulee eikä vain mittaa.
 12. **Ghost-automaatti virvelille:** haamuiskun voimakkuus vaikuttaa myös SNAPiin ja maton pituuteen (hiljainen
-    haamu on myös lyhyempi ja pehmeämpi), nyt vain taso ja VEL > WIRES.
+    haamu on myös lyhyempi ja pehmeämpi), nyt vain taso ja VEL > WIRES. **Tehty v0.24.0:** virvelin GHOST FEEL.
 
+
+## Uusien ominaisuuksien korostus (käyttäjä 4.12.2026, pysyvä käytäntö)
+
+Testauksen helpottamiseksi **jokainen uusi ominaisuus merkitään käyttöliittymässä** (NEW-merkki ja kirkas
+reunaviiva). Näin toimitaan aina jatkossakin:
+- Uusi ominaisuus lisätään `Source/Uutta.h`:hon (kerroksen, padin ketjun tai mikserin indeksi tai avain muille
+  käyttöliittymän kohdille), ja sen piirtokohta kutsuu `ui::newBadge` / `BarRow::fresh`.
+- Kun tehdään seuraava versio, edellisen version merkinnät poistetaan ja `kVersion` päivitetään.
+- SETUP: NEW MARKERS ON / OFF (koneen asetus, oletus ON). Merkinnät eivät vaikuta ääneen eivätkä tilaan.
 
 ## Pumin tarkoitus (käyttäjä 3.12.2026)
 

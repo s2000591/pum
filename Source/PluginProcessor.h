@@ -94,6 +94,7 @@ public:
     bool normalizeOn() const;
     int theme() const;
     bool crtOn() const;
+    bool newMarkersOn() const;   // uusien ominaisuuksien NEW-merkit (Uutta.h)
     double uiScale() const;
     juce::CriticalSection embedLock;
     struct EmbedKey { const void* p = nullptr; int len = 0; float rms = 0; juce::String b64; };
@@ -124,6 +125,22 @@ public:
     // MIXER-MODUULI: huipputasot mikserinäkymälle (äänisäie kasvattaa, käyttöliittymä lukee ja nollaa: exchange (0))
     std::array<std::atomic<float>, pum::kPads> pkPad {};
     std::atomic<float> pkRev { 0.0f }, pkDly { 0.0f }, pkOutL { 0.0f }, pkOutR { 0.0f };
+    std::array<std::atomic<float>, pum::kPads> inPad {};   // kompressorin tulohuippu (threshold-viiva)
+    std::atomic<float> inMaster { 0.0f };
+    // LUFS (ITU-R BS.1770, K-painotus, päälähtö ennen päävoimakkuutta ja turvaketjua): hetkellinen 400 ms,
+    // lyhyt 3 s ja integroitu (portit -70 LUFS ja -10 LU) histogrammista. Käyttöliittymä nollaa (lufsReset).
+    std::atomic<float> lufsM { -100.0f }, lufsS { -100.0f };
+    std::atomic<bool> lufsReset { false };
+    float lufsIntegrated() const;
+    void testLufs (const float* L, const float* R, int n) { if (! prepared) prepareLufs(); processLufs (L, R, n); }   // testeille
+    // miksauksen A/B: kaksi tallennetta (padien taso, pan, sendit, ketjut ja kitin mikseri); aktiivinen = live
+    int mixSlot = 0; bool mixSlotUsed[2] { true, false };
+    std::vector<float> mixStore[2];
+    void mixAB (int slot);
+    // PHASE AUTO (viestisäie): kokeilee padin ROTATE-kulmat 0..355. ref < 0: pienin huippu (headroom). ref >= 0: padin ääni
+    // summataan padin ref iskuun (ref alkaa offsetSec aiemmin) ja valitaan kulma, jolla alapää (< 200 Hz) on voimakkain.
+    // Palauttaa kulman; gainDb = säästö (huippu) tai lisäys (alapään energia) verrattuna kulmaan 0.
+    float phaseSearch (int pad, int ref, double offsetSec, double& gainDb);   // vaihtaa: nykyinen talteen, toinen käyttöön (tyhjä B = kopio A:sta)
     std::array<std::atomic<float>, 3> grMb {};
     std::atomic<double> tempoNow { 120.0 };                      // isännän tai sekvensserin tempo (kickin 1/16-decay)                        // lopun kompressorin vaimennus (näyttö)
 
@@ -145,6 +162,18 @@ private:
     double offlineRate = 0.0;
     juce::CriticalSection offlineLock;   // vain viestisäikeen omat kutsut (ei äänisäie)
     kh::SafetyChain safety;
+    // LUFS: K-painotus (kaksi biquadia kanavaa kohti), 100 ms:n osalohkot, histogrammi integroidulle
+    struct Bq { double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+                double run (double x) { const double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; } };
+    std::array<Bq, 4> kw;
+    double lufsAcc = 0.0; int lufsN = 0, lufsLen = 4800, lufsPos = 0, lufsFill = 0;
+    std::array<double, 30> lufsSub {};
+public:
+    static constexpr int kLufsBins = 800;   // -70 .. +10 LUFS, 0,1 LU
+    std::array<std::atomic<uint32_t>, kLufsBins> lufsHist {};
+private:
+    void prepareLufs();
+    void processLufs (const float* L, const float* R, int n);
     std::array<kh::SafetyChain, pum::kAuxOuts> safetyAux;   // MIXER-MODUULI: multi-outit
     std::array<float, pum::kAuxOuts> volAux {};
     double sr = 0.0;

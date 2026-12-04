@@ -28,7 +28,7 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    (`grPad`, `grMaster`, `grMb`), joten kyse on lähinnä näytöstä. Hyvä lisä: threshold-viiva tulotasomittarin päällä,
    jolloin näkee, milloin signaali ylittää kynnyksen.
    **Tehty v0.23.0:** CHAIN-sivun osioiden otsikoissa palkki (0 .. -12 dB), ledi ja lukema; monikaistalla 3 palkkia.
-   Mikserinäkymässä CMP-ledi ja masterin vaimennuspalkit (myös limitteri). Threshold-viiva tulotason päällä: ei vielä.
+   Mikserinäkymässä CMP-ledi ja masterin vaimennuspalkit (myös limitteri). Threshold-viiva tulotason päällä: **tehty v0.24.0** (CHAIN-sivun COMP- ja MASTER COMP -otsikoiden alla tulotaso ja kynnys).
 5. **Hatin / symbaalin VCA-käyrä näyttää EXP:n suorana ja LINEARin kaarevana** (F7-näkymän käyrä). Tutkittu 4.12.:
    ääni on oikein (moottori: EXP = eksponentti, LINEAR = suora amplitudi), mutta käyrä piirretään **desibeliasteikolla**
    (0 … -60 dB), jolla eksponentti on suora viiva ja lineaarinen amplitudi kaari, joka pysyy ylhäällä ja romahtaa
@@ -55,8 +55,8 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    kohtaan "aika iskusta" (30 Hz:n ajastin riittää). Päällekkäisillä iskuilla näytetään uusin. Koskee kaikkia
    verhonäyttöjä (kickin sävel- ja tasoverho, virveli, taputuksen purskeet, hatin VCA, samplerin verho).
    **Tehty v0.23.0:** taputus (BURST: viimeisin alkanut purske, TAIL, FILTER), hatti / symbaali, kick, virveli.
-   Aika mitataan editorissa iskun havaitsemisesta (viive enintään lohko + 33 ms). Ei vielä: perc (näkymässä ei
-   aika-akselia) ja sampleri (oma näkymä).
+   Aika mitataan editorissa iskun havaitsemisesta (viive enintään lohko + 33 ms). **v0.24.0:** perc (jokainen moodi
+   kutistuu omaa vaimenemistaan, ääriviiva = isku) ja sampleri (pystyviiva aaltomuodossa, TUNE ja FINE huomioitu).
 8. **Taputukseen helppo sävynsäätö (TILT):** käyttäjä ei löytänyt sellaista. Nykytila 4.12.: lähin on FILTER-osion
    **TONE** (siirtää koko ketjua oktaaveina: kämmen, runko, suotimet, häntä) sekä LP FREQ. Taputuksen ainoa "TILT"
    on BURSTS-osion **LEVEL TILT**, joka ei ole sävyn vaan purskeiden tasojen kallistus, eli nimi johtaa harhaan.
@@ -72,5 +72,16 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    **Tehty v0.23.0:** SETUP-rivi SESSION [ SAVE ] [ LOAD ], tiedosto .pumsession (oletuskansio Dokumentit/Pum/sessions).
    Lataus tallentaa ensin nykyisen tilan tiedostoon _ennen_latausta.pumsession. Samplet: EMBED ON = mukana tiedostossa,
    OFF = vain polut.
-10. **Mikserinäkymän jatko (ehdotuksia, ei tehty):** LUFS-mittari masteriin, miksauksen A/B-tallenteet,
-    kanavaryhmät, kompressorin threshold-viiva tulotasomittarin päällä, verhonäytön soittokohta perciin ja sampleriin.
+10. **Mikserinäkymän jatko:** LUFS-mittari masteriin, miksauksen A/B-tallenteet, kanavaryhmät, kompressorin
+    threshold-viiva tulotasomittarin päällä, verhonäytön soittokohta perciin ja sampleriin. **Kaikki tehty v0.24.0**,
+    lisäksi kohdan 6 omat pikasäätimet (kaksi paikkaa padia kohti, "+" valitsee parametrin).
+
+## 4.12.2026 (ilta)
+
+11. **Vaihekierto:** PHASE AUTO, kick-basso-kohdistus (ALIGN) ja masterin vaihekierto. **Tehty v0.24.0.**
+12. **Uudet ominaisuudet korostetaan käyttöliittymässä testausta varten, aina jatkossakin.** **Tehty v0.24.0**
+    (Source/Uutta.h, SETUP: NEW MARKERS; käytäntö SUUNNITELMA.md:ssä).
+13. **Haamuvirveli** (GHOST FEEL) ja **padikohtainen transienttimuokkain** (TRANSIENT). **Tehty v0.24.0.**
+14. **Kellon äänet rumpuääniksi:** PERC-malli KELLO. **Tehty v0.24.0.**
+15. **Uusi MS-20-suodin:** taputuksen BODY TYPE: MS-20 LP ja MS-20 OTA LP. Vanha MS-20 HP ennallaan (ylipäästötila
+    ei muuttunut kirjastossa). **Tehty v0.24.0.**

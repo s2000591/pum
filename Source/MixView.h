@@ -66,7 +66,8 @@ public:
 
     // liuskat: 0..15 padit, 16 = REV, 17 = DLY, 18 = master
     static constexpr int kRev = 16, kDly = 17, kMaster = 18, kStrips = 19;
-    enum Elem { eNone = -1, eName = 0, eQ0, eQ1, eQ2, eQ3, eQ4, eFx, eRev, eDly, ePan, eFader, eMute, eSolo, eInfo };
+    // eQ0..eQ4 = kiinteät pikasäätimet, eQ5..eQ6 = omat (padi: pQuick1, pQuick2; master: A/B ja LUFS)
+    enum Elem { eNone = -1, eName = 0, eQ0, eQ1, eQ2, eQ3, eQ4, eQ5, eQ6, eFx, eRev, eDly, ePan, eFader, eMute, eSolo, eInfo };
     struct Hit { int strip = -1, elem = eNone; };
 
 private:
@@ -80,12 +81,16 @@ private:
     void paintStrip (juce::Graphics&, int s);
     void paintMini (juce::Graphics&, juce::Rectangle<int> r, const Ctl& c, const char* label, bool hover);
     void paintMeter (juce::Graphics&, juce::Rectangle<int> r, float db, float holdDb);
+    void groupDelta (int strip, float deltaDb);   // kanavaryhmä: muut saman ryhmän faderit samaa matkaa
+    void slotMenu (int strip, int slot);          // oma pikasäädin: valitse kerroksen parametri
     Ctx& ctx;
     Hit drag; float dragNorm = 0, dragY0 = 0;
     std::array<float, kStrips> lvl {}, hold {}, holdAge {};   // dB
     float lvlR = -100, holdR = -100, holdAgeR = 0;           // masterin oikea kanava
     bool clip = false;
     std::array<float, 16> gr {};
+    float lufsMv = -100, lufsSv = -100, lufsIv = -100;
+    int lufsTick = 0;
 };
 
 // välilehdet F12-näkymän yläpuolelle: CHAIN (valitun padin ketju) | MIXER

@@ -806,6 +806,66 @@ int main (int argc, char** argv)
                "sessio: tallennus ja lataus palauttavat tilan (taso, sekvenssi, solo), lataus tekee varmuuskopion");
         f.deleteFile();
     }
+    { // v0.24: transientti, masterin vaihekierto, PHASE AUTO, ALIGN, haamuvaste, KELLO, MS-20 LP -runko, LUFS, A/B
+        PumProcessor proc;
+        auto peakOf = [] (const AudioBuffer<float>& b) { return b.getMagnitude (0, b.getNumSamples()); };
+        auto tailOf = [] (const AudioBuffer<float>& b) { const int a = (int) (0.08 * SR); return b.getMagnitude (a, (int) (0.25 * SR) - a); };
+        // transientti: 909-kick (padi 9), SUSTAIN - lyhentää häntää, ATTACK + nostaa iskua suhteessa häntään
+        const auto k0 = render (proc, { { 0.01, 36 + 8, 127 } }, 0.4);
+        proc.kit.pad[8].p[pum::pTrSus].store (-1.0f);
+        const auto k1 = render (proc, { { 0.01, 36 + 8, 127 } }, 0.4);
+        proc.kit.pad[8].p[pum::pTrSus].store (0.0f);
+        check (tailOf (k1) < 0.6f * tailOf (k0), String::formatted ("transientti: SUSTAIN -100 %% lyhentää häntää (%.3f -> %.3f)", tailOf (k0), tailOf (k1)));
+        // masterin vaihekierto: energia ei muutu (all-pass), aaltomuoto muuttuu
+        proc.kit.mix[pum::mPhRot].store (90.0f); proc.kit.mix[pum::mPhBand].store (0.0f);
+        const auto k2 = render (proc, { { 0.01, 36 + 8, 127 } }, 0.4);
+        proc.kit.mix[pum::mPhRot].store (0.0f);
+        double e0 = 0, e2 = 0, d = 0; for (int i = 0; i < k0.getNumSamples(); ++i) { const float a = k0.getSample (0, i), b = k2.getSample (0, i); e0 += a * a; e2 += b * b; d += (a - b) * (a - b); }
+        check (std::abs (10 * std::log10 (e2 / e0)) < 0.5 && d / e0 > 0.05, String::formatted ("masterin vaihekierto: energia %+.2f dB, muoto muuttuu (%.2f)", 10 * std::log10 (e2 / e0), d / e0));
+        // PHASE AUTO ei koskaan huononna; ALIGN ei koskaan heikennä alapäätä
+        double g = 0; proc.phaseSearch (8, -1, 0.0, g);
+        double g2 = 0; proc.phaseSearch (11, 8, 0.0, g2);
+        check (g >= 0.0 && g2 >= 0.0, String::formatted ("PHASE AUTO: huippu -%.1f dB, ALIGN (padi 12 -> 9): alapää +%.1f dB", g, g2));
+        // haamuvaste: hiljainen virveli lyhyempi
+        {
+            pum::Engine eng (8); eng.prepare (SR);
+            int si = 0; for (int i = 0; i < (int) pum::starts().size(); ++i) if (String (pum::starts()[(size_t) i].name) == "SNARE") si = i;
+            auto lay = pum::makeStart (si);
+            std::vector<float> L, R;
+            const int n0 = pum::renderHit (eng, lay, 0.0f, 0.0f, 0.3f, 7u, L, R);
+            lay[0][(size_t) pum::iSnGhost] = 1.0f;
+            const int n1 = pum::renderHit (eng, lay, 0.0f, 0.0f, 0.3f, 7u, L, R);
+            check (n1 < 0.8 * n0, String::formatted ("virveli: GHOST FEEL lyhentää haamua (%.0f -> %.0f ms)", n0 * 1000.0 / SR, n1 * 1000.0 / SR));
+            // KELLO ja MS-20 LP -runko: äärelliset ja kuuluvat
+            lay = pum::makeStart (si); lay[0][(size_t) pum::iGen] = (float) pum::gPerc; pum::percModelDefaults (lay[0], kdrum::Perc::mKello);
+            const int nk = pum::renderHit (eng, lay, 0.0f, 0.0f, 1.0f, 7u, L, R);
+            float pk = 0; bool fin = true; for (int i = 0; i < nk; ++i) { pk = std::max (pk, std::abs (L[(size_t) i])); fin &= std::isfinite (L[(size_t) i]); }
+            check (fin && pk > 0.05f && nk < 4 * SR, String::formatted ("PERC KELLO: huippu %.2f, %.0f ms", pk, nk * 1000.0 / SR));
+            for (int bt : { 18, 19 })
+            {
+                int ci = 0; for (int i = 0; i < (int) pum::starts().size(); ++i) if (String (pum::starts()[(size_t) i].name) == "909") ci = i;
+                auto c = pum::makeStart (ci); c[0][(size_t) pum::iBodyType] = (float) bt; c[0][(size_t) pum::iBodyAmt] = 1.0f; c[0][(size_t) pum::iBodyQ] = 6.0f;
+                const int nc = pum::renderHit (eng, c, 0.0f, 0.0f, 1.0f, 7u, L, R);
+                float pc = 0; bool f2 = true; for (int i = 0; i < nc; ++i) { pc = std::max (pc, std::abs (L[(size_t) i])); f2 &= std::isfinite (L[(size_t) i]); }
+                check (f2 && pc > 0.05f && pc < 2.0f, String::formatted ("taputus: BODY %s äärellinen (huippu %.2f)", pum::bodyNames()[bt], pc));
+            }
+        }
+        // LUFS: 997 Hz:n sini molemmissa kanavissa, huippu 0,1 -> noin -20 LUFS
+        {
+            PumProcessor lp; render (lp, {}, 0.05);
+            std::vector<float> s ((size_t) (4 * SR)); for (size_t i = 0; i < s.size(); ++i) s[i] = 0.1f * (float) std::sin (2 * MathConstants<double>::pi * 997.0 * (double) i / SR);
+            lp.lufsReset.store (true); lp.testLufs (s.data(), s.data(), (int) s.size());
+            check (std::abs (lp.lufsM.load() + 20.0f) < 0.5f && std::abs (lp.lufsS.load() + 20.0f) < 0.5f && std::abs (lp.lufsIntegrated() + 20.0f) < 0.5f,
+                   String::formatted ("LUFS: sini -20 dBFS -> M %.2f, S %.2f, I %.2f", lp.lufsM.load(), lp.lufsS.load(), lp.lufsIntegrated()));
+        }
+        // A/B: B kopioi A:n, muutos B:ssä, takaisin A:han palauttaa, tallentuu tilaan
+        proc.kit.pad[2].p[pum::pLevel].store (-3.0f);
+        proc.mixAB (1); proc.kit.pad[2].p[pum::pLevel].store (-9.0f);
+        proc.mixAB (0); const float a = proc.kit.pad[2].p[pum::pLevel].load();
+        MemoryBlock mb; proc.getStateInformation (mb);
+        PumProcessor p2; p2.setStateInformation (mb.getData(), (int) mb.getSize()); p2.mixAB (1);
+        check (a == -3.0f && p2.kit.pad[2].p[pum::pLevel].load() == -9.0f, String::formatted ("MIX A / B: A %.1f, B tilasta %.1f dB", a, p2.kit.pad[2].p[pum::pLevel].load()));
+    }
     { // editori
         PumProcessor proc;
         render (proc, { { 0.01, 36 + 4, 127 } }, 0.2);
