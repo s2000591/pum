@@ -21,3 +21,10 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    helposti. Koskee padin kompressoria, masterin kompressoria ja monikaistaa (3 kaistaa). Moottori mittaa nämä jo
    (`grPad`, `grMaster`, `grMb`), joten kyse on lähinnä näytöstä. Hyvä lisä: threshold-viiva tulotasomittarin päällä,
    jolloin näkee, milloin signaali ylittää kynnyksen.
+5. **Hatin / symbaalin VCA-käyrä näyttää EXP:n suorana ja LINEARin kaarevana** (F7-näkymän käyrä). Tutkittu 4.12.:
+   ääni on oikein (moottori: EXP = eksponentti, LINEAR = suora amplitudi), mutta käyrä piirretään **desibeliasteikolla**
+   (0 … -60 dB), jolla eksponentti on suora viiva ja lineaarinen amplitudi kaari, joka pysyy ylhäällä ja romahtaa
+   lopussa. Matemaattisesti oikein, käytännössä harhaanjohtava, koska valinnan nimet viittaavat amplitudin muotoon.
+   Korjausvaihtoehdot: (a) piirretään amplitudi lineaarisella asteikolla (käyrä näyttää nimensä mukaiselta),
+   (b) molemmat: amplitudi kiinteänä ja dB katkoviivana, (c) nimet vaihdetaan kuvaamaan kuulokuvaa. Ehdotus: (b).
+   Sama tarkistettava muista verhonäytöistä. Huom: DECAY CURVE (v0.22) ei vielä näy käyrässä lainkaan.
