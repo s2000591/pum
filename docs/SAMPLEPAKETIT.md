@@ -552,3 +552,30 @@ vasta jakson lopussa (80–95 %). Tämä on suoraan sidechain-idean (PALAUTE 20)
 - Minimal Percussion (171 iskua): hyvin lyhyitä (−20 dB 9–23 ms, −40 dB 55–137 ms), painopiste tasaisesti 0,5–8 kHz,
   kolmannes selvästi sävelellisiä (perustaajuus 400–1000 Hz). Sopii PERC-generaattorin KLIP / KLOP / KLUP-malleille
   lyhyellä decaylla.
+
+## Kahdeksan pakettia lisää (käyttäjän lataamat, mitattu 5.12.2026 yöllä; pikamittaus iskuista)
+
+Ultra Minimal (205), Lo-fi Sampler (533), Modular Percussion (500), Retro Video Game (223), Hats, Cymbals & Gongs (270),
+Essential Drumkit (494, 16 kittiä), Old School Euphoria (146, lähinnä syntikoita) ja "drums" (149, trance-tyyliset iskut).
+Mediaani (10–90 %). Luupit, svengi ja lo-fi-samplereiden vertailu ovat vielä mittaamatta.
+
+| Ryhmä | n | -20 dB (ms) | -40 dB (ms) | Painopiste (Hz) |
+|---|---|---|---|---|
+| **Akustinen hatti, suljettu** (HCG) | 31 | 73 (44–391) | 124 (77–593) | 8176 (6624–10701) |
+| **Akustinen hatti, avoin** (HCG) | 15 | 487 (226–713) | 885 (365–1226) | 6926 (3956–8009) |
+| Rumpukonehatti, suljettu | 25 | 44 (25–88) | 90 (37–113) | 10123 (6139–13933) |
+| Rumpukonehatti, avoin | 20 | 237 (86–333) | 326 (183–892) | 7888 (5964–11597) |
+| Syntetisoitu hatti, suljettu / avoin | 12 / 20 | 38 / 308 | 53 / 522 | 9620 / 9643 |
+| Akustinen symbaali | 50 | 458 (229–1123) | 1688 (744–2988) | 3399 (1463–5510) |
+| Rumpukonesymbaali | 26 | 433 (200–750) | 747 (373–1902) | 5697 (3942–7094) |
+| MS-20-rumpuiskut | 137 | 167 (44–621) | 245 (61–1251) | 1071 |
+| Modulaariperkussio | 81 | 52 (15–527) | 228 (41–906) | 1358 (279–5544) |
+| Lo-fi-samplerin rumpuiskut | 224 | 91 (41–261) | 193 (92–551) | 1484; kaistan yläraja 8,2 kHz (0,7–11,7) |
+| Trance-kick ("drums") | 22 | 146 (101–220) | 180 (149–268) | 60; perustaajuus 55 Hz (51–62) |
+| Trance-clap / -hatti / -virveli | 12 / 32 / 10 | 87 / 120 / 187 | – / 149 / 243 | 2105 / 6379 / 2953 |
+
+Havaintoja: **akustinen avoin hatti on tummempi kuin suljettu** (6,9 vs. 8,2 kHz) ja akustiset hatit soivat noin 1,5–2 kertaa
+pidempään kuin rumpukoneiden (suljettu 73 vs. 44 ms, avoin 487 vs. 237 ms): suoraan ACOUSTIC-tilan (PALAUTE 33) OPENNESS-säätimen
+alueet. Essential Drumkitin **toisen TR-808-yksilön** kick soi 50 Hz:ssä (kuten Fischerin 49,8 Hz), mutta hatin vahvin viiva on
+7172 Hz (Fischerin yksilössä 6588 / 6814 Hz): viivojen paikat ovat siis yksilökohtaisia, kaista ja pituus koneen ominaisuuksia.
+Lo-fi-samplerien kaista päättyy noin 8 kHz:iin (LOFI HOUSE CLAPin 18 kHz:n RATE voisi olla matalampi).
