@@ -456,3 +456,17 @@ nimellistä korkeammalta (cowbell 558 / 824 Hz, nimellinen 540 / 800 Hz).
 | 808 COWBELL | 540 Hz -10,9 dB, 800 Hz 0 dB, 2 × 540 Hz -10 dB (oikea -12 / 0 / -13); verho -10 / -15 / -20 / -25 / -39 dB (20 / 40 / 80 / 150 / 300 ms; oikea -11 / -17 / -21 / -25 / -37). |
 | 808 TOM LO | -20 dB 183 → 178 ms, sävel 123 / 110 / 90 → 116 / 99 / 87 Hz (3 / 6 / 10 ms). |
 | 808 RIMSHOT | Karkein: 930 Hz osuu, 1715 Hz jää ~12 dB liian hiljaiseksi (KLIP-mallin suhteet). |
+
+## Dirt-Samples: Drumtraks, DR-55, DR-110, LinnDrum-hatit (mitattu 4.12.2026)
+
+Sama lähde kuin TR-808 (github.com/tidalcycles/Dirt-Samples; kansiot drumtraks, dr55, dr2, linnhats). Pieniä ja osin
+lyhyiksi leikattuja sarjoja, joten näistä saa lähinnä taajuudet ja kaistat, ei luotettavia häntiä.
+
+| Kone | Havainnot |
+|---|---|
+| Sequential Drumtraks (13) | Kick 66 Hz, vain 114 ms (-40 dB 78 ms). Virveli 175 Hz + 252 / 319 Hz, kaista ~10,7 kHz. Tomit 106 ja 142 Hz, puhtaita (yläsävelet -27 dB). Cowbell 425 Hz lähes yksin (915 Hz -17 dB). Clap matala: 650–1200 Hz, kaista vain 3 kHz. Hatit 5,1 kHz:n huippu, kaista 16,5 kHz. Tamburiini 6,1–6,7 kHz. |
+| Boss DR-55 (4) | Kick 59 Hz puhdas sini, -40 dB 71 ms. Virveli 319 Hz + kohina. Rimshot 1357 Hz, 15 ms. Hatti 7,7–8,6 kHz. |
+| Boss DR-110 (6) | **Hatit ja symbaali käyttävät samaa kanttiaaltoperiaatetta kuin 808:** samat viivat joka äänessä (5571 / 6686 / 7101–7183 / 7800 Hz), symbaalissa lisäksi 3343 Hz. Kick 50,5 Hz, -40 dB 90 ms. Clap 820–990 Hz, häntä -40 dB 323 ms (kuten 808). Virveli 245 Hz. |
+| LinnDrum-hatit (6) | Kaista 12–15,9 kHz (ROM), painopiste 7–9,5 kHz; -20 dB 54–220 ms (kuusi eri pituutta = decay-säädin). |
+
+Mahdollinen jatko: WAVE 808 -lähteelle DR-110-viritys (eri oskillaattoritaajuudet), jos halutaan DR-110-hatit.
