@@ -163,3 +163,14 @@ avaimet favs0..favs15), AUTO kertapainalluksena.
   mukaan, RELEASE = kaksi 16-osaa (80–400 ms), THRESHOLD puolitushaulla niin että GR ~4 dB, MAKEUP = RMS-ero (0–6 dB).
   MODEL ja MIX eivät muutu. Tyhjä kuvio = ei muutoksia. Oikea klikkaus = kumoa (yksi taso).
   Auki: AUTO mittaa vain sekvenssin kuvion (ei isännän MIDI-soittoa); padikohtaisille kompressoreille ei AUTOa.
+
+31. **Pohdittavaa (käyttäjä 4.12. klo 22.37): housen keinuva rytmi ja clapin istuvuus.** Käyttäjä kuuntelee paljon
+    housea taustalla (minimaaliset genret, rominimal, lofi house, vähän laulua) ja pitää siitä, miten clap istuu keinuvaan
+    rytmiin ja kompressointiin. Mittaus: docs/SAMPLEPAKETIT.md, osio House Percussion. Ideoita Pumiin (ei tehdä ilman lupaa):
+    (a) **HOUSE-svengi**: sekvensserin SWING-oletukseksi tai pikavalinnaksi 56 % (16-osat +14 ms 127 BPM:ssä); tarkistettava,
+    svengaako Pumin SWING juuri parittomia 16-osia.
+    (b) **Clapin LATE BODY**: ensimmäinen purske ruudussa, pääpurske 15–30 ms myöhemmin (purskeiden tasot nousevat loppua
+    kohti kuten 808:ssa); tarkistettava nykyisten clap-lähtöpisteiden huipun ajoitus.
+    (c) **GLUE-lähtöpiste master-kompressoriin** (tai AUTOn tavoitteeksi "house"): hidas attack (kick läpi), release noin
+    8-osa, niin että iskujen välit nousevat 2–3 dB; mittarina iskun sisäinen tasoprofiili (kuten mittauksessa).
+    (d) Sidechain-idea (kohta 20) liittyy tähän: sama hengitys ilman, että kickin oma taso muuttuu.

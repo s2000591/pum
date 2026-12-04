@@ -470,3 +470,28 @@ lyhyiksi leikattuja sarjoja, joten näistä saa lähinnä taajuudet ja kaistat, 
 | LinnDrum-hatit (6) | Kaista 12–15,9 kHz (ROM), painopiste 7–9,5 kHz; -20 dB 54–220 ms (kuusi eri pituutta = decay-säädin). |
 
 Mahdollinen jatko: WAVE 808 -lähteelle DR-110-viritys (eri oskillaattoritaajuudet), jos halutaan DR-110-hatit.
+
+## House Percussion (SampleRadar, käyttäjän lataama, mitattu 4.12.2026): svengi, clapin ajoitus ja käsittely
+
+429 WAVia: 48 neljän tahdin luuppia (kaikki 127,0 BPM) kolmena versiona (original, processed, processed no kick) ja
+jokaisesta viisi sooloraitaa (individual parts), lisäksi kittikohtaisia combi-luuppeja. Samplet eivät mene repoon.
+Kysymys (käyttäjä): miksi housen rytmi keinuu ja miksi clap "istuu" eikä kuulosta ulkopuoliselta.
+
+**1. Svengi on 16-osien svengiä, noin 56 %.** Sooloraitojen iskut 16-osaruudukkoa vasten (2800–4000 iskua):
+neljäsosat ja 8-osien takapotkut ovat ruudussa (huippu 0 ms), mutta **parittomat 16-osat myöhästyvät 10–15 ms**
+(selvä huippu; 127 BPM:ssä 14 ms = 56 % svengi, MPC:n klassinen asetus). Luuppikohtaisesti: noin puolet luupeista
+55–56 %, loput suoria (50–53 %). Svengi on siis pieni ja tasan sama kaikilla raidoilla, ei satunnaista "humanisointia".
+
+**2. Clap alkaa tasan ruudussa, mutta sen pääosa tulee myöhässä.** Yhdeksän backbeat-raitaa (clap / snare iskuilla 2 ja 4):
+ensimmäinen purske alkaa samalla hetkellä kuin kick (ero alle 2 ms), mutta **voimakkain kohta on 12–35 ms iskun jälkeen**
+(mediaani 14 ms; viidessä yhdeksästä yli 12 ms). Clap ei siis kilpaile kickin transientin kanssa, vaan kick lyö ensin ja
+clapin runko täyttää heti sen jälkeisen hetken. (Vrt. oikea 808-clap: pääpurske 37 ms.)
+
+**3. Käsittely on väyläkompressiota, joka nostaa iskujen välit.** Original vs. processed (47 paria, sama huipputaso):
+crest 12,7 → 9,6 dB, RMS +2,4 dB. Yhden iskun (neljäsosan) sisällä: kickin kohdalla taso laskee 0,6–1,7 dB ja **iskun
+loppupuoli nousee 1,5–3,5 dB** (suurin nosto juuri ennen 8-osan takapotkua). Kick siis painaa koko väylää ja muu
+materiaali "hengittää" sen tahdissa: tämä liimaa clapin, hatit ja kickin samaan liikkeeseen. Sävy: 120 Hz – 1 kHz +1 dB
+(lievä saturaatio), muuten ennallaan.
+
+Yhteenveto: keinunta = 56 %:n 16-osasvengi + väyläkompression pumppaus neljäsosien tahdissa; clapin istuvuus = alku
+ruudussa, runko 15–30 ms myöhemmin, ja sama kompressori kuin kickillä.
