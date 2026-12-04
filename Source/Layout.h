@@ -194,7 +194,7 @@ inline bool descForGen (int idx, int gen)
     if (gen == gPerc) return isPercIdx (idx);
     return ! isHatIdx (idx) && ! isKickIdx (idx) && ! isSnareIdx (idx) && ! isSampleIdx (idx) && ! isPercIdx (idx);
 }
-inline const char* const* hatWaveNames() { static const char* n[] = { "SINE", "TRI", "SQUARE", "SAW", "808" }; return n; }
+inline const char* const* hatWaveNames() { static const char* n[] = { "SINE", "TRI", "SQUARE", "SAW", "808", "DR-110" }; return n; }
 inline const char* const* offOn() { static const char* n[] = { "OFF", "ON" }; return n; }
 
 // Taulukon järjestys = näyttöjärjestys osioittain.
@@ -365,12 +365,12 @@ inline const std::vector<Desc>& descs()
         { iHatBell, "CORE", "BELL", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Kellon iskuosat (riden kupu)." },
         { iHatDarken, "CORE", "DARKEN", -0.5f, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Korkeat osasävelet vaimenevat nopeammin (lisäys tyypin omaan): soitto tummuu ajan myötä." },
         { iHatCore, "CORE", "CORE DECAY", 0.05f, 10, 0.75f, 1, uSec, 0.2f, 6, nullptr, 0, "Ytimen oma soiton pituus sekunteina (ennen VCA:ta ja ROMin loppua)." },
-        { iHatRomLen, "CORE", "ROM LEN", 0.02f, 2, 0.519f, 0.3f, uSec, 0.1f, 1.2f, nullptr, 0, "ROMin pituus sekunteina: ääni katkeaa tähän, vaikka VCA olisi pidempi (909: suljettu 260 ms, avoin 519 ms, crash ja ride 32 K näytettä)." },
+        { iHatRomLen, "CORE", "ROM LEN", 0.02f, 4, 0.519f, 0.3f, uSec, 0.1f, 1.2f, nullptr, 0, "ROMin pituus sekunteina: ääni katkeaa tähän, vaikka VCA olisi pidempi (909: suljettu 260 ms, avoin 519 ms, crash ja ride 32 K näytettä)." },
         { iHatRomRate, "CORE", "ROM RATE", 8000, 48000, 31570, 25000, uHz, 22000, 40000, nullptr, 0, "ROMin näytetaajuus. Ilman jälkisuodinta sen puolikkaan yli peilautuu 'heleys' (909: hatit 31,6 kHz, crash 33,7 kHz, ride 38,6 kHz)." },
         { iHatBits, "CORE", "BITS", 2, 16, 6, 0, uInt, 5, 8, nullptr, 0, "ROMin bittisyys (909: 6). Vähemmän = rakeisempi." },
         // MOTION
-        { iHatWave, "CORE", "WAVE", 0, 4, 0, 0, uChoice, 0, 0, hatWaveNames(), 5,
-          "Osasävelten aaltomuoto. SINE = 909. TRI, SQUARE ja SAW lisäävät jokaiselle osasävelelle yläsäveliä: vähillä osasävelillä helisevä, monilla karkea ja tiheä metalli. 808 = oikean TR-808:n lähde: kuusi kanttiaaltoa ja kaistanpäästöt (MODES, METAL ja PARTIALS eivät vaikuta; TONE virittää, crash ja ride: TILT painottaa ala- tai yläkaistaa, CORE DECAY = alakaistan pituus)." },
+        { iHatWave, "CORE", "WAVE", 0, 5, 0, 0, uChoice, 0, 0, hatWaveNames(), 6,
+          "Osasävelten aaltomuoto. SINE = 909. TRI, SQUARE ja SAW lisäävät jokaiselle osasävelelle yläsäveliä: vähillä osasävelillä helisevä, monilla karkea ja tiheä metalli. 808 = oikean TR-808:n lähde: kuusi kanttiaaltoa ja kaistanpäästöt (MODES, METAL ja PARTIALS eivät vaikuta; TONE virittää, crash ja ride: TILT painottaa ala- tai yläkaistaa, CORE DECAY = alakaistan pituus). DR-110 = sama periaate Boss DR-110:n mitatuilla viivoilla (1114 Hz:n kerrannaiset 5,6 / 6,7 / 7,8 kHz ja 7,1-7,2 kHz; likiarvo neljästä mitatusta viivasta)." },
         { iHatPartials, "CORE", "PARTIALS +/-", -1, 1, 0, 0, uPct, -0.3f, 0.3f, nullptr, 0, "Oikeasta 909:stä mitattujen kiinteiden osasävelten taso (lisäys tyypin omaan; vain hatit). - = pelkkä sihinä, + = soivampi ja metallisempi." },
         { iHatGrit, "CORE", "GRIT TAIL", 0, 1, 0, 0, uChoice, 0, 0, offOn(), 2, "ON = vaimeneminen tallennetaan ROMiin, jolloin häntä hajoaa 6-bittiseksi kohinaksi (suhiseva, likainen loppu). OFF = verho tehdään soitossa kuten 909:ssä." },
         { iHatShimmer, "MOTION", "SHIMMER", 0, 1, 0.5f, 0, uPct, 0.2f, 0.7f, nullptr, 0, "Osasävelten nopea huojunta: elävä pinta." },
@@ -500,7 +500,7 @@ struct Kit
 {
     Kit();   // MIXER-MODUULI: padien efektien ja mikserin oletukset (Mixer.h)
     std::array<PadData, kPads> pad;
-    std::array<std::atomic<float>, 32> mix {};   // MIXER-MODUULI: väylät ja master (Mixer.h, kMixFloats)
+    std::array<std::atomic<float>, 48> mix {};   // MIXER-MODUULI: väylät ja master (Mixer.h, kMixFloats)
     // sekvensseri: askeleen arvo, ks. Steps.h (voimakkuus 0 tyhjä / 1 isku / 2 aksentti / 3 haamu, rulla, crescendo)
     std::array<std::array<std::atomic<uint8_t>, kSteps>, kPads> seq {};
     std::atomic<float> bpm { 120.0f }, swing { 0.0f };
@@ -579,13 +579,13 @@ inline kdrum::RomCymbal::Shape hatShape (const LayerSnap& s)
     h.tone = s[iHatTone]; h.tilt = s[iHatTilt]; h.seed = (uint32_t) std::lround (std::max (0.0f, s[iHatSeed]));
     h.metal = std::clamp (s[iHatMetal], 0.0f, 1.0f); h.modes = std::clamp ((int) std::lround (s[iHatModes]), 8, 1000);
     h.bell = std::clamp (s[iHatBell], 0.0f, 1.0f); h.darken = s[iHatDarken];
-    h.coreDecay = std::clamp (s[iHatCore], 0.05f, 10.0f); h.romLen = std::clamp (s[iHatRomLen], 0.02f, 2.0f);
+    h.coreDecay = std::clamp (s[iHatCore], 0.05f, 10.0f); h.romLen = std::clamp (s[iHatRomLen], 0.02f, 4.0f);
     h.romRate = std::clamp (s[iHatRomRate], 8000.0f, 48000.0f); h.bits = std::clamp (s[iHatBits], 2.0f, 16.0f);
     h.shimmer = std::clamp (s[iHatShimmer], 0.0f, 1.0f); h.fmShare = std::clamp (s[iHatFm], 0.0f, 1.0f);
     h.swing = std::clamp (s[iHatSwing], 0.0f, 1.0f); h.bloom = std::clamp (s[iHatBloom], 0.0f, 1.0f);
     h.hit = std::clamp (s[iHatHit], 0.0f, 1.0f); h.click = std::clamp (s[iHatClick], 0.0f, 1.0f); h.attack = std::clamp (s[iHatAttack], 0.0f, 20.0f);
     // jatko: 0 = tyypin oletus (vanhoissa tiloissa nämä ovat nollia)
-    h.wave = std::clamp ((int) std::lround (s[iHatWave]), 0, 4);
+    h.wave = std::clamp ((int) std::lround (s[iHatWave]), 0, 5);
     if (s[iHatPartials] != 0.0f) h.partials = std::clamp (kdrum::RomCymbal::typePartials (h.type) + 2.0 * (double) s[iHatPartials], 0.0, 2.0);
     if (s[iHatSplash] != 0.0f) h.splash = std::clamp (kdrum::RomCymbal::typeSplash (h.type) + 2.0 * (double) s[iHatSplash], 0.0, 2.0);
     if (s[iHatGrit] >= 0.5f) h.romFlat = 0.0;

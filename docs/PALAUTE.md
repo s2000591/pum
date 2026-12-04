@@ -222,3 +222,15 @@ käyttäjä palaa, kun jaksaa ("ne ovat jo erittäin hyvällä tolalla").
 **Tehty v0.29.0 (5.12.2026): erä 1, sidechain.** pScSrc / pScDepth (padi), mScHold / mScRel / mScShape (kitti). Verho käynnistyy
 Engine::triggerPad -> Mixer::scTrigger; vaimennus ketjun lopussa (myös sendit), 1,5 ms:n pehmennys. Auki: REV- ja DLY-paluille
 ei omaa sidechainia (mikserin paikat loppuivat: kMixFloats 32 on täynnä); mikserinäkymässä ei vaimennusmittaria.
+
+**Tehty v0.30.0 (5.12.2026): erä 2 ja osa erästä 3.** Tyylit HOUSE ja MINIMAL (Styles.h; koskevat äänen parametreja, EIVÄT muuta
+svengiä tai master-kompressoria: F2 on padin satunnaistus, joten kitin asetuksiin koskeminen olisi yllätys; jos halutaan,
+tehdään erillinen "kitin tyyli" -toiminto). GLUE-valikko (4 / 6 / 10 dB). TAPE (mTape; kMixFloats 32 -> 48). Lähtöpisteet:
+MINIMAL-ryhmä, CLICK LAYER, ACOUSTIC HAT CLOSED / OPEN, DR-110 CLOSED / OPEN (WAVE 5, likiarvo neljästä mitatusta viivasta).
+ROM LEN 4 s ja 808 CYMBAL täyteen pituuteen, 808 RIMSHOT kahdella kerroksella.
+**Korjattu bugi (tuli v0.29.0:ssa):** MIX A / B -tallenne oli paikkasidonnainen ja pFxLastin kasvu siirsi vanhojen sessioiden
+B-miksauksen arvot väärille paikoille. Nyt tallenteen alussa tunniste + asettelu; vanha muoto päätellään pituudesta.
+Vanhan muodon lukua EI ole testattu oikealla vanhalla sessiotiedostolla (liittyy erän 4 lataustestiin).
+Hatin VEL > TONE jäi tekemättä: ROM rakennetaan muodon mukaan, joten iskukohtainen sävy vaatisi ROMin uudelleenrakennuksen
+tai erillisen suotimen; akustisissa hateissa on nyt vain VEL > DECAY. Virvelin "kova isku pidempi" on jo GHOST FEELissä.
+**Jäljellä:** erä 3: README:n ääninäytteet; erät 4, 5 ja 6 kokonaan.

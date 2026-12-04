@@ -623,7 +623,7 @@ void PumProcessor::compAutoUndo (int which, const std::array<float, 8>& prev)
     if (which != 1) { int k = 0; for (int i : kAutoMaster) kit.mix[(size_t) i].store (prev[(size_t) k++]); }
     else { int k = 0; for (int i : kAutoMb) kit.mix[(size_t) i].store (prev[(size_t) k++]); }
 }
-juce::String PumProcessor::compAuto (int which, std::array<float, 8>& prev)
+juce::String PumProcessor::compAuto (int which, std::array<float, 8>& prev, float glueGr)
 {
     const juce::ScopedLock sl (offlineLock);
     const double fsr = currentSampleRate();
@@ -692,7 +692,7 @@ juce::String PumProcessor::compAuto (int which, std::array<float, 8>& prev)
         const float atk = glue ? 30.0f : crest > 12.0 ? 20.0f : 10.0f;
         const float rel = (float) juce::jlimit (80.0, 400.0, (glue ? 2.0 : 2.0) * 60000.0 / bpm / 4.0);   // kaksi 16-osaa = 8-osa: ehtii palautua iskujen välissä
         ms.mix[pum::mCompRatio] = ratio; ms.mix[pum::mCompAtk] = atk; ms.mix[pum::mCompRel] = rel;
-        const float target = glue ? 6.0f : 4.0f;   // tavoite 3-6 dB:n keskeltä; GLUE painaa enemmän
+        const float target = glue ? juce::jlimit (2.0f, 14.0f, glueGr) : 4.0f;   // tavoite 3-6 dB:n keskeltä; GLUE: LIGHT 4 / MEDIUM 6 / HEAVY 10
         float lo = -48.0f, hi = 0.0f; Res wet = dry;
         auto bisect = [&] (int iters)
         {
@@ -1084,9 +1084,13 @@ float PumProcessor::lufsIntegrated() const
 }
 
 // miksauksen A/B: padien miksausarvot (taso, pan, ketju ja sendit, lähtö) ja kitin mikseri
+// v0.30: alussa tunniste ja asettelu (kMixABMagic, pFxLast, kMixFloats), jotta tallennettu miksaus osuu oikeisiin paikkoihin,
+// vaikka padin tai mikserin taulukot kasvavat. Vanha muoto (ei tunnistetta): 31 mikseriarvoa ja padin arvojen määrä päätellään pituudesta.
+static constexpr float kMixABMagic = -98765.0f;
 static void mixCapture (const pum::Kit& kit, std::vector<float>& v)
 {
     v.clear();
+    v.push_back (kMixABMagic); v.push_back ((float) pum::pFxLast); v.push_back ((float) pum::kMixFloats);
     for (int p = 0; p < pum::kPads; ++p)
     {
         v.push_back (kit.pad[(size_t) p].p[pum::pLevel].load()); v.push_back (kit.pad[(size_t) p].p[pum::pPan].load());
@@ -1097,13 +1101,24 @@ static void mixCapture (const pum::Kit& kit, std::vector<float>& v)
 static void mixApply (pum::Kit& kit, const std::vector<float>& v)
 {
     size_t k = 0;
-    auto next = [&] (std::atomic<float>& a) { if (k < v.size()) a.store (v[k++]); };
+    auto skip = [] (int i) { return i == pum::pMute || i == pum::pSolo || i == pum::pQuick1 || i == pum::pQuick2; };
+    int lastFx = pum::pFxLast, nMix = pum::kMixFloats;
+    if (v.size() >= 3 && v[0] == kMixABMagic) { lastFx = (int) std::lround (v[1]); nMix = (int) std::lround (v[2]); k = 3; }
+    else
+    {
+        // vanha muoto: 16 × (2 + n) + 31 arvoa; n kertoo, mihin indeksiin padin ketju silloin päättyi
+        nMix = 32;
+        const int n = ((int) v.size() - 31) / pum::kPads - 2;
+        lastFx = pum::pFxFirst - 1;
+        for (int i = pum::pFxFirst, c = 0; i < pum::kPadFloats && c < n; ++i) if (! skip (i)) { ++c; lastFx = i; }
+    }
+    auto next = [&] (std::atomic<float>* a) { if (k < v.size()) { if (a != nullptr) a->store (v[k]); ++k; } };
     for (int p = 0; p < pum::kPads; ++p)
     {
-        next (kit.pad[(size_t) p].p[pum::pLevel]); next (kit.pad[(size_t) p].p[pum::pPan]);
-        for (int i = pum::pFxFirst; i <= pum::pFxLast; ++i) if (i != pum::pMute && i != pum::pSolo && i != pum::pQuick1 && i != pum::pQuick2) next (kit.pad[(size_t) p].p[(size_t) i]);
+        next (&kit.pad[(size_t) p].p[pum::pLevel]); next (&kit.pad[(size_t) p].p[pum::pPan]);
+        for (int i = pum::pFxFirst; i <= lastFx; ++i) if (! skip (i)) next (i < pum::kPadFloats ? &kit.pad[(size_t) p].p[(size_t) i] : nullptr);
     }
-    for (int i = 0; i < pum::kMixFloats; ++i) if (i != pum::mBypass) next (kit.mix[(size_t) i]);
+    for (int i = 0; i < nMix; ++i) if (i != pum::mBypass) next (i < pum::kMixFloats ? &kit.mix[(size_t) i] : nullptr);
 }
 void PumProcessor::mixAB (int slot)
 {

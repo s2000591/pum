@@ -292,6 +292,7 @@ private:
     juce::TextButton cmpAuto { "AUTO" }, mbAuto { "AUTO" };   // v0.27: globaalien kompressorien AUTO (kertapainallus; oikea klikkaus = kumoa)
     std::array<float, 8> cmpPrev {}, mbPrev {}; bool cmpHasPrev = false, mbHasPrev = false;
     void compAutoNow (int which, bool undo);
+    float glueGr = 6.0f;
     void mouseDown (const juce::MouseEvent& e) override   // AUTO-nappien oikea klikkaus = kumoa
     {
         if (! e.mods.isPopupMenu()) return;

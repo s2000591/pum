@@ -152,7 +152,7 @@ public:
     // 2 = MASTER COMP GLUE (v0.28: house-tyyppinen "hengitys": ATTACK 3 / 10 ms ja RELEASE puolikas / koko 16-osa kokeillaan, valitaan
     // se, jolla iskujen välit nousevat eniten suhteessa iskuihin; vaimennus ~6 dB).
     // Palauttaa selityksen tilariville; tyhjä kuvio = ei muutoksia. prev saa aiemmat arvot (kumoaminen).
-    juce::String compAuto (int which, std::array<float, 8>& prev);
+    juce::String compAuto (int which, std::array<float, 8>& prev, float glueGr = 6.0f);
     void compAutoUndo (int which, const std::array<float, 8>& prev);
     float phaseSearch (int pad, int ref, double offsetSec, double& gainDb);   // vaihtaa: nykyinen talteen, toinen käyttöön (tyhjä B = kopio A:sta)
     std::array<std::atomic<float>, 3> grMb {};

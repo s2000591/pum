@@ -950,6 +950,15 @@ int main (int argc, char** argv)
                 MemoryBlock sb; sc.getStateInformation (sb); PumProcessor s2; s2.setStateInformation (sb.getData(), (int) sb.getSize());
                 check (s2.kit.pad[12].p[pum::pScSrc].load() == 9.0f && s2.kit.pad[12].p[pum::pScDepth].load() == 18.0f && s2.kit.mix[pum::mScRel].load() == 250.0f, "sidechain: tallentuu tilaan, verhon oletukset 20 / 250 ms");
             }
+            {   // v0.30: TAPE (masterin nauhaväri) pienentää crest-kerrointa ja pysyy äärellisenä; tyylit HOUSE ja MINIMAL ovat olemassa
+                PumProcessor tp; tp.prepareToPlay (SR, 512);
+                const std::vector<Ev> ev { { 0.05, pum::kFirstNote + 8, 127 }, { 0.3, pum::kFirstNote + 0, 127 }, { 0.55, pum::kFirstNote + 8, 127 } };
+                auto crest = [] (const AudioBuffer<float>& a) { return Decibels::gainToDecibels (a.getMagnitude (0, 0, a.getNumSamples()) / jmax (1e-9f, a.getRMSLevel (0, 0, a.getNumSamples()))); };
+                const auto d0 = render (tp, ev, 1.0); tp.kit.mix[pum::mTape].store (1.0f); const auto d1 = render (tp, ev, 1.0);
+                bool fin = true; for (int i = 0; i < d1.getNumSamples(); ++i) fin &= std::isfinite (d1.getSample (0, i));
+                check (fin && crest (d1) < crest (d0) - 0.5f, String::formatted ("TAPE: crest %.1f -> %.1f dB", crest (d0), crest (d1)));
+                check (String (pum::randStyleName (pum::rsHouse)) == "HOUSE" && ! pum::styleRanges (pum::rsMinimal).empty(), "tyylit HOUSE ja MINIMAL");
+            }
             // suosikit: lisäys, raja 5, poisto (palautetaan koneen asetukset ennalleen)
             const int g = pum::gKick; const auto before = ca.favs (g);
             for (int i : before) ca.toggleFav (g, i);

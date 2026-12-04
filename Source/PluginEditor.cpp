@@ -1508,7 +1508,20 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     }
     cmpAuto.addMouseListener (this, false); mbAuto.addMouseListener (this, false);
     cmpGlue.setTooltip (juce::String::fromUTF8 ("MASTER COMP GLUE (kertapainallus): house-tyyppinen väyläkompressio, joka saa clapin ja hatit hengittämään kickin tahdissa. Kokeilee nopean ATTACKin (3 / 10 ms) ja lyhyen RELEASEn (puolikas / koko 16-osa tempon mukaan) ja valitsee parin, jolla iskujen välit nousevat eniten; RATIO 4, THRESHOLD niin että vaimennus on noin 6 dB, MAKEUP palauttaa äänekkyyden. Tilarivi kertoo, paljonko iskujen välit nousivat (mitatuissa house-luupeissa +1,5...3,5 dB). Oikea klikkaus = kumoa."));
-    cmpGlue.onClick = [this] { compAutoNow (2, false); };
+    cmpGlue.onClick = [this]
+    {
+        juce::PopupMenu m;
+        m.addSectionHeader ("MASTER COMP GLUE");
+        m.addItem (1, "LIGHT   (GR 4 dB)"); m.addItem (2, "MEDIUM  (GR 6 dB)"); m.addItem (3, "HEAVY   (GR 10 dB, like the measured house loops)");
+        m.addSeparator(); m.addItem (9, "UNDO", cmpHasPrev);
+        juce::Component::SafePointer<PumEditor> sp (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&cmpGlue), [sp] (int r)
+        {
+            if (sp == nullptr || r <= 0) return;
+            if (r == 9) { sp->compAutoNow (0, true); return; }
+            sp->glueGr = r == 1 ? 4.0f : r == 2 ? 6.0f : 10.0f; sp->compAutoNow (2, false);
+        });
+    };
     cmpGlue.addMouseListener (this, false); addChildComponent (cmpGlue);
     mixTabs = std::make_unique<ui::MixTabs>();
     mixTabs->onPage = [this] (int pg) { showMode (pg == 1 ? 7 : 6); };
@@ -1669,6 +1682,7 @@ void PumEditor::buildMixRows()
         mixD.push_back ({ mPhRot, "MASTER PHASE", "ROTATE", 0, 360, 0, 90, uDeg, 0, 360, nullptr, 0, "Masterin vaihekierto (taso ei muutu), ennen monikaistaa ja kompressoria: koko kitin alapää kerralla, esim. kickin ja basson yhteensovitus tai huipun tasaus." });
         mixD.push_back ({ mPhBand, "MASTER PHASE", "BAND", 0, 2000, 120, 250, uHz, 60, 300, nullptr, 0, "Vain tämän alapuoli kierretään (0 = koko signaali). Oletus 120 Hz: alapää, iskut ennallaan." });
         mixD.push_back ({ mLimit, "LIMITER", "DRIVE", 0, 18, 0, 0, uDb, 0, 6, nullptr, 0, "Limitteri: tulon vahvistus kattoon -0,3 dBFS (0 = pois)." });
+        mixD.push_back ({ mTape, "LIMITER", "TAPE", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "Masterin nauhaväri (kompressorin jälkeen, ennen limitteriä): matala pää +3,7 dB (60 Hz:n alapuoli), yläpää pehmeämpi ja huiput kyllästyvät. Mitattu samojen luuppien Tape-versioista (crest -2,4 dB). 0 = pois." });
         static const char* scShapeN[] = { "COMP", "GATE" };
         mixD.push_back ({ mScHold, "~SC", "SC HOLD", 0, 300, 20, 60, uMs, 0, 80, nullptr, 0, "Sidechain-verho (kaikille padeille yhteinen): täysi vaimennus pysyy näin kauan iskun jälkeen." });
         mixD.push_back ({ mScRel, "~SC", "SC RELEASE", 20, 1500, 250, 300, uMs, 100, 500, nullptr, 0, "Palautumisaika. COMP: aika, jossa vaimennuksesta on jäljellä 10 %. GATE: aika pidosta täyteen tasoon. Neljäsosapumppu 125 BPM:ssä: noin 250-350 ms (mitattu: -3 dB:iin noin puolessa iskuvälistä)." });
@@ -2103,7 +2117,7 @@ void PumEditor::chooseRandStyle()
     juce::PopupMenu m;
     m.addSectionHeader ("F2 RAND STYLE");
     const int cur = randStyleSetting (proc);
-    for (int s = 0; s < rsCount; ++s) m.addItem (s + 1, randStyleName (s), true, s == cur);
+    for (int s = 0; s < rsCount; ++s) m.addItem (s + 1, juce::String (randStyleName (s)) + ((s == rsHouse || s == rsMinimal) && ui::newOn (ctx) && pum::uutta::key ("styles.house") ? "   [NEW]" : ""), true, s == cur);
     juce::Component::SafePointer<PumEditor> sp (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&fbar), [sp] (int r)
     {
@@ -2168,7 +2182,7 @@ void PumEditor::applyStart()
     {
         juce::PopupMenu sub;
         for (int i = 0; i < (int) s.size(); ++i) if (gname == s[(size_t) i].group) sub.addItem (i + 1, s[(size_t) i].name);
-        const bool fresh = ui::newOn (ctx) && ((gname == "TR-808" && pum::uutta::key ("starts.tr808")) || (gname == "HOUSE" && pum::uutta::key ("starts.house")));
+        const bool fresh = ui::newOn (ctx) && ((gname == "TR-808" && pum::uutta::key ("starts.tr808")) || (gname == "HOUSE" && pum::uutta::key ("starts.house")) || (gname == "MINIMAL" && pum::uutta::key ("starts.minimal")));
         m.addSubMenu (fresh ? gname + "   [NEW]" : gname, sub);
     }
     juce::Component::SafePointer<PumEditor> sp (this);
@@ -2473,7 +2487,7 @@ void PumEditor::compAutoNow (int which, bool undo)
     else
     {
         std::array<float, 8> p {};
-        const auto msg = proc.compAuto (which, p);
+        const auto msg = proc.compAuto (which, p, glueGr);
         if (msg.isEmpty()) { if (ctx.status) ctx.status ("AUTO: the sequencer pattern is empty or silent (AUTO measures the pattern)"); return; }
         prev = p; has = true;
         if (ctx.status) ctx.status (msg);

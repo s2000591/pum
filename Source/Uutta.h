@@ -10,7 +10,7 @@
 
 namespace pum::uutta
 {
-constexpr const char* kVersion = "0.29.0";
+constexpr const char* kVersion = "0.30.0";
 
 // KÄYTTÄJÄN OHJE 4.12.2026: merkintöjä EI poisteta uuden version myötä. Ne pysyvät, kunnes käyttäjä antaa luvan
 // ("kun olen testannut tarpeeksi"). Uudet lisätään vanhojen perään.
@@ -24,7 +24,7 @@ inline bool layer (int idx)
 // padin ketjun parametrit (F12 CHAIN)
 inline bool pad (int idx) { return idx == pTrAtk || idx == pTrSus || idx == pScSrc || idx == pScDepth; }   // v0.29: sidechain                                                // v0.24
 // kitin mikseri (F12 CHAIN)
-inline bool mix (int idx) { return idx == mPhRot || idx == mPhBand || idx == mScHold || idx == mScRel || idx == mScShape; }   // v0.29: sidechain-verho                                               // v0.24
+inline bool mix (int idx) { return idx == mPhRot || idx == mPhBand || idx == mScHold || idx == mScRel || idx == mScShape || idx == mTape; }   // v0.29: sidechain-verho                                               // v0.24
 // muut käyttöliittymän kohdat avaimella
 inline bool key (const char* k)
 {
@@ -36,6 +36,7 @@ inline bool key (const char* k)
         "seq.mutesolo", "seq.namemenu", "env.hatdrag", "header.version",   // v0.25
         "starts.tr808",                                                // v0.26: lähtöpisteryhmä TR-808
         "mixer.favs", "chain.compauto",                                // v0.27: suosikit, kompressorien AUTO
+        "starts.minimal", "styles.house",                              // v0.30: MINIMAL-lähtöpisteet, HOUSE / MINIMAL -tyylit (F2)
         "chain.glue", "seq.swingquick", "starts.house",               // v0.28: GLUE, SWING-pikavalinnat, house-clapit
     };
     for (auto* x : keys) if (std::strcmp (x, k) == 0) return true;

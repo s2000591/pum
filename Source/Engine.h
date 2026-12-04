@@ -541,7 +541,7 @@ public:
     bool active = false;
     int pad = 0, layer = 0, choke = 0;
     uint32_t age = 0;
-    static constexpr size_t kRomMax = 96000 + 16;   // 2 s × 48 kHz
+    static constexpr size_t kRomMax = 192000 + 16;   // 4 s × 48 kHz (v0.30: 808-symbaalin pitkä decay)
 
     void prepare (double sampleRate)
     {

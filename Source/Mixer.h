@@ -50,9 +50,10 @@ enum MixIdx
     mBypass,                         // 1 = kaikki efektit ohi (padien ketjut, väylät, master)
     mPhRot, mPhBand,                 // v0.24 masterin vaihekierto (asteet) ja kaista (Hz, 0 = koko signaali); ennen monikaistaa
     mScHold, mScRel, mScShape,       // v0.29 sidechain-verho (yhteinen): pito ms, palautuminen ms, muoto 0 = COMP, 1 = GATE
+    mTape,                           // v0.30 masterin nauhaväri 0..1 (kompressorin jälkeen, ennen limitteriä)
     kMixUsed,
 };
-constexpr int kMixFloats = 32;
+constexpr int kMixFloats = 48;   // v0.30: 32 -> 48 (vanhat tilat: puuttuvat arvot = oletukset)
 static_assert (kMixUsed <= kMixFloats, "mikseri ei mahdu");
 
 inline const char* const* fxOnNames() { static const char* n[] = { "ON", "BYPASS" }; return n; }
@@ -212,6 +213,12 @@ public:
                 kfx::Vaihekierto::Params vp; vp.rotateDeg = m[mPhRot]; vp.stages = 0; vp.dispHz = 150.0; vp.bandHz = m[mPhBand] >= 20.0f ? m[mPhBand] : 0.0;
                 mPh.set (vp); mPhOn = std::abs (m[mPhRot]) > 0.5f && std::abs (m[mPhRot] - 360.0f) > 0.5f;
             }
+            {
+                const double ta = std::clamp ((double) m[mTape], 0.0, 1.0);
+                tapeOn = ta > 0.005;
+                tpLoA = 1.0 - std::exp (-2.0 * 3.141592653589793 * 60.0 / fs); tpLoG = (std::pow (10.0, 3.7 / 20.0) - 1.0) * ta;
+                tpHiA = 1.0 - std::exp (-2.0 * 3.141592653589793 * 5000.0 / fs); tpHiG = 0.22 * ta; tpD = 1.0 + 0.8 * ta;
+            }
             scHoldN = std::clamp ((double) m[mScHold], 0.0, 500.0) * 0.001 * fs;
             scRelN = (m[mScRel] < 1.0f ? 250.0 : std::clamp ((double) m[mScRel], 10.0, 2000.0)) * 0.001 * fs;
             scGate = m[mScShape] > 0.5f; scSm = 1.0 - std::exp (-1.0 / (0.0015 * fs));   // 1,5 ms:n pehmennys: ei naksu pudotuksessa
@@ -350,7 +357,7 @@ public:
         // master: monikaista -> kompressori -> limitteri
         const bool mbOn = cur.mix[mMbLow] > 0.0005f || cur.mix[mMbMid] > 0.0005f || cur.mix[mMbHigh] > 0.0005f;
         if (bypassAll) { grMaster = grLim = 0; grMb[0] = grMb[1] = grMb[2] = 0; return; }
-        if (mbOn || mComp.active() || limOn || mPhOn)
+        if (mbOn || mComp.active() || limOn || mPhOn || tapeOn)
         {
             float gm = 0, gb[3] = {}, gl = 0;
             for (int i = 0; i < n; ++i)
@@ -360,6 +367,16 @@ public:
                 if (mbOn) { mb.process (l, r); for (int b = 0; b < 3; ++b) gb[b] = std::max (gb[b], (float) mb.gainReductionDb (b)); }
                 inMaster = std::max (inMaster, (float) std::max (std::abs (l), std::abs (r)));
                 if (mComp.active()) { mComp.process (l, r); gm = std::max (gm, (float) mComp.gainReductionDb()); }
+                if (tapeOn)
+                {
+                    // nauhaväri (mitattu Vintage House & Techno -paketin Tape-versioista: 20-60 Hz +3,7 dB, 2-8 kHz -1 dB,
+                    // crest -2,4 dB): matala korostus, pehmeä yläpää ja tanh-kyllästys (pienet tasot ennallaan)
+                    tpLoL += tpLoA * (l - tpLoL); tpLoR += tpLoA * (r - tpLoR);
+                    l += tpLoG * tpLoL; r += tpLoG * tpLoR;
+                    tpHiL += tpHiA * (l - tpHiL); tpHiR += tpHiA * (r - tpHiR);
+                    l -= tpHiG * (l - tpHiL); r -= tpHiG * (r - tpHiR);
+                    l = std::tanh (tpD * l) / tpD; r = std::tanh (tpD * r) / tpD;
+                }
                 if (limOn) { l *= limIn; r *= limIn; lim.process (l, r); gl = std::max (gl, (float) lim.gainReductionDb()); l = std::clamp (l, -0.966, 0.966); r = std::clamp (r, -0.966, 0.966); }
                 L[i] = (float) l; R[i] = (float) r;
             }
@@ -404,6 +421,7 @@ private:
     double fs = 48000, bpm = 120;
     std::array<double, kPadsN> scAge = [] { std::array<double, kPadsN> a; a.fill (1e12); return a; }();
     int prevN = 0; double scHoldN = 960, scRelN = 12000, scSm = 0.02; bool scGate = false;
+    bool tapeOn = false; double tpLoA = 0, tpLoG = 0, tpHiA = 0, tpHiG = 0, tpD = 1, tpLoL = 0, tpLoR = 0, tpHiL = 0, tpHiR = 0;
     std::array<PadChain, kPadsN> pads;
     std::array<float, kBlk> revL {}, revR {}, dlyL {}, dlyR {};
     bool revUsed = false, dlyUsed = false, first = true, dirtyDly = true, limOn = false, bypassAll = false;

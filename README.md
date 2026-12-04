@@ -276,6 +276,12 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **5.12.2026, v0.30.0:** F2-satunnaistukseen tyylit **HOUSE** ja **MINIMAL** (mitatuista paketeista). **GLUE** on nyt valikko
+  (LIGHT / MEDIUM / HEAVY / UNDO). Masteriin **TAPE** (LIMITER-osio): nauhaväri mitatun mukaan. Uudet lähtöpisteet: ryhmä
+  **MINIMAL** (MIN CLICK, TICK, BLIP, POP, SCRATCH, CLICK LAYER), ACOUSTIC HAT CLOSED / OPEN (kova isku soi pidempään),
+  DR-110 CLOSED / OPEN (hattien WAVE: **DR-110**). 808 CYMBAL soi nyt täyden pituuden (ROM LEN -raja 2 → 4 s), 808 RIMSHOT sai
+  ylimmän osasävelensä. **Korjaus:** v0.29.0 luki vanhoissa sessioissa tallennetun MIX B -miksauksen väärille paikoille; nyt
+  tallenteessa on asettelutieto ja vanha muoto tunnistetaan pituudesta.
 - **5.12.2026, v0.29.0:** **Sidechain** (F12 CHAIN, REVERB-sarakkeen alla): padin SOURCE-valinnalla padi vaimenee aina,
   kun valittu lähdepadi (esim. kick) iskee, ja palautuu verhon mukaan. DEPTH padikohtainen; SC HOLD, SC RELEASE ja SC SHAPE
   (COMP / GATE, mitattu oikeista sidechain-luupeista) ovat kitille yhteiset. Ei audioreititystä: lähdepadin isku käynnistää

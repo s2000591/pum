@@ -33,8 +33,8 @@
 
 namespace pum
 {
-enum RandStyle { rsFree = 0, rsRom80s, rsModern, rsTrance, rsTechno, rsDnb, rsCount };
-inline const char* randStyleName (int s) { static const char* n[] = { "FREE", "80S ROM", "MODERN HW", "TRANCE", "TECHNO", "DNB / JUNGLE" }; return n[s >= 0 && s < rsCount ? s : 0]; }
+enum RandStyle { rsFree = 0, rsRom80s, rsModern, rsTrance, rsTechno, rsDnb, rsHouse, rsMinimal, rsCount };
+inline const char* randStyleName (int s) { static const char* n[] = { "FREE", "80S ROM", "MODERN HW", "TRANCE", "TECHNO", "DNB / JUNGLE", "HOUSE", "MINIMAL" }; return n[s >= 0 && s < rsCount ? s : 0]; }
 
 struct StyleRange
 {
@@ -134,7 +134,31 @@ inline const std::vector<StyleRange>& styleRanges (int style)
         // sampleri: kevyt lo-fi (breakin sävy)
         { iSmRate, 26000, 44100 }, { iSmBits, 12, 16 },
     };
-    return style == rsRom80s ? rom : style == rsModern ? modern : style == rsTrance ? trance : style == rsTechno ? techno : style == rsDnb ? dnb : none;
+    // HOUSE: House Percussion-, Vintage House & Techno-, Ultimate Hi-hat- ja Drum Samples -pakettien mittauksista (5.12.2026):
+    // clapin purskeet tiheässä (runko 12-25 ms iskun jälkeen), häntä 200-350 ms ja pieni huone; suljettu hatti -20 dB 40-80 ms
+    // (VCA 110-230 ms), avoin 150-450 ms; kick 50-58 Hz, keskipitkä; virveli 180-210 Hz, matto ~2-3 kHz.
+    static const std::vector<StyleRange> house = {
+        { iBursts, 3, 4 }, { iSpacing, 6, 8 }, { iBurstLen, 7, 10 }, { iBodyHz, 950, 1400 }, { iTailLen, 200, 350 }, { iTailLevel, 0.2f, 0.4f },
+        { iLpHz, 8000, 11000 }, { iRoomMix, 0.1f, 0.3f }, { iRoomSize, 0.35f, 0.55f },
+        { iHatDecay, 110, 230, StyleRange::hatType, 0 }, { iHatDecay, 420, 1200, StyleRange::hatType, 1 },
+        { iHatDecay, 800, 1800, StyleRange::hatType, 2 }, { iHatDecay, 800, 1800, StyleRange::hatType, 3 }, { iHatTone, -0.15f, 0.2f },
+        { iKTune, 50, 58 }, { iKPitch, 18, 30 }, { iKPitchT, 8, 18 }, { iKDecay, 250, 480 }, { iKCurve, 0, 0.4f },
+        { iSnTune, 180, 210 }, { iSnBodyDecay, 110, 190 }, { iSnWireDecay, 170, 300 }, { iSnWireHz, 2200, 3600 }, { iSnSnap, 0.15f, 0.45f },
+        { iPcDecay, 0.7f, 1.2f, StyleRange::rel }, { iPcHard, 0.6f, 0.95f },
+    };
+    // MINIMAL: Minimal House- ja Minimal Percussion -pakettien mittauksista: kaikki lyhyttä ja kuivaa. Perkussiot -40 dB 55-140 ms,
+    // clap pieni ja kuiva (runko ~12 ms), hatit hyvin lyhyitä, kick tiukka ja puhdas.
+    static const std::vector<StyleRange> minimal = {
+        { iBursts, 2, 3 }, { iSpacing, 5, 7 }, { iBurstLen, 5, 8 }, { iBodyHz, 1300, 2200 }, { iBodyQ, 1.5f, 3 }, { iHpHz, 450, 800 },
+        { iTailLen, 70, 150 }, { iTailLevel, 0.05f, 0.2f }, { iLpHz, 7000, 10000 }, { iRoomMix, 0, 0.08f },
+        { iHatDecay, 50, 120, StyleRange::hatType, 0 }, { iHatDecay, 180, 420, StyleRange::hatType, 1 },
+        { iHatDecay, 500, 1000, StyleRange::hatType, 2 }, { iHatDecay, 500, 1000, StyleRange::hatType, 3 }, { iHatHp, 600, 2500 },
+        { iKTune, 48, 56 }, { iKPitch, 12, 24 }, { iKPitchT, 6, 14 }, { iKDecay, 160, 300 }, { iKClick, 0.05f, 0.3f },
+        { iSnTune, 190, 260 }, { iSnBodyDecay, 60, 120 }, { iSnWireDecay, 90, 180 }, { iSnWireHz, 2500, 5000 }, { iSnSnap, 0.2f, 0.6f },
+        { iPcDecay, 0.25f, 0.7f, StyleRange::rel }, { iPcHard, 0.8f, 1 }, { iPcNoise, 0, 0.2f }, { iPcLife, 0.05f, 0.25f },
+    };
+    return style == rsRom80s ? rom : style == rsModern ? modern : style == rsTrance ? trance : style == rsTechno ? techno : style == rsDnb ? dnb
+         : style == rsHouse ? house : style == rsMinimal ? minimal : none;
 }
 
 // arpoo tyylin parametrit; get / set / rnd01 / locked annetaan kutsujalta. Palauttaa muutettujen määrän.
