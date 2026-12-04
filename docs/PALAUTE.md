@@ -7,11 +7,12 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
 
 1. **Sekvensseri (F5): padin nimen klikkaus vasemmalla aktivoi rumpuäänen.** Nyt nimipalkki ei reagoi mitenkään
    (`SeqView::mouseDown` käsittelee vain ruudukon). Tarkennus: klikkaus **vain soittaa äänen** kuultavaksi
-   (ei vaihda valittua padia).
+   (ei vaihda valittua padia). **Tehty v0.23.0.**
 2. **Sekvensseri: joka neljäs sarake korostettuna** (tai tahtilajin mukaan). Nyt korostus on vain sarakenumeron
    kirkkaus ja tyhjän askeleen pisteen sävy, joka hukkuu. Ehdotus: iskun alkavien sarakkeiden tausta hieman
    vaaleampi (kuten trackereissa joka 4. rivi), tahdin alku vielä selvemmin. Tahtilaji: nyt kiinteä 4/4 ja 16-osat;
    ryhmäkoko (3, 4, 6 ...) voisi olla oma asetuksensa, esim. 3 = kolmimuunteinen tai 12/8-tuntuma.
+   **Tehty v0.23.0:** iskujen sarakkeet vaaleampia, tahdin alku selvemmin, GROUP 2..8 (vain näyttö, tallentuu kittiin).
 3. **Mikseriin perinteinen mikserinäkymä:** kaikkien 16 padin (ja paluuväylien ja masterin) tasot rinnakkain
    pystyfadereina, mieluiten myös pan, mute / solo ja tasomittari kanavaa kohden. Nyt F12 näyttää vain valitun padin
    ketjun ja padin tason pitää säätää padikohtaisesti. Huom: mute / solo on jo SUUNNITELMA.md:ssä "ei vielä" -listalla,
@@ -48,3 +49,5 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    1,5 kHz:n ympäri), (b) TONE ja TILT näkyvälle paikalle (osion alkuun tai omaksi pikasäädöksi, ks. kohta 6),
    (c) LEVEL TILT -> esim. BURST DYNAMICS, jotta sitä ei sekoita sävyyn. Tarkistettava sama muista generaattoreista:
    onko jokaisella yksi selvä sävynsäätö.
+9. **Koko ohjelman tilan tallennus ja jatkaminen myöhemmin** (nappi). SETUP-sivulle SESSION: SAVE / LOAD
+   (.pum-tiedosto: kitti, sekvenssi, mikseri, asetukset; samplet tallennuksen EMBED-asetuksen mukaan).

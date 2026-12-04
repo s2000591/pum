@@ -927,12 +927,18 @@ void SeqView::paint (juce::Graphics& g)
     const int len = seqLenOf (ctx);
     const float cw = gr.getWidth() / (float) len, ch = gr.getHeight() / (float) kPads;
     g.setFont (mono (len > 16 ? 11.0f : 13.0f));
+    const int grp = juce::jlimit (2, 8, ctx.proc.kit.seqGroup.load());
     for (int s = 0; s < len; ++s)
     {
         const float x = gr.getX() + s * cw;
+        if (s % grp == 0)   // iskun alku: sarake hieman vaaleampi (kuten trackerin joka 4. rivi), tahdin alku selvemmin
+        {
+            g.setColour (c.dim.withAlpha (s % 16 == 0 ? 0.30f : 0.17f));
+            g.fillRect (juce::Rectangle<float> (x, (float) gr.getY(), cw, (float) gr.getHeight()));
+        }
         if (s == step) { g.setColour (c.dim.withAlpha (0.5f)); g.fillRect (juce::Rectangle<float> (x, (float) gr.getY(), cw, (float) gr.getHeight())); }
         if (s == 16) { g.setColour (c.mid.withAlpha (0.6f)); g.fillRect (juce::Rectangle<float> (x - 1.0f, (float) gr.getY() - 16, 1.5f, (float) gr.getHeight() + 16)); }
-        g.setColour (s % 4 == 0 ? c.mid : c.dim);
+        g.setColour (s % grp == 0 ? c.mid : c.dim);
         g.drawText (juce::String (s % 16 + 1), juce::Rectangle<float> (x, (float) gr.getY() - 16, cw, 14), juce::Justification::centred);
     }
     for (int p = 0; p < kPads; ++p)
@@ -950,7 +956,7 @@ void SeqView::paint (juce::Graphics& g)
             const auto r = juce::Rectangle<float> (gr.getX() + s * cw, y, cw, ch).reduced (2.0f);
             const uint8_t v = ctx.proc.kit.seq[(size_t) p][(size_t) s].load();
             const int lv = steps::level (v), n = steps::hits (v);
-            if (lv == 0) { g.setColour (s % 4 == 0 ? c.dim : c.dim.withAlpha (0.55f)); g.fillRect (r.withSizeKeepingCentre (3, 3)); continue; }
+            if (lv == 0) { g.setColour (s % grp == 0 ? c.dim : c.dim.withAlpha (0.55f)); g.fillRect (r.withSizeKeepingCentre (3, 3)); continue; }
             const auto col = lv == steps::lvAccent ? c.bright : lv == steps::lvGhost ? c.dim : c.mid;
             const auto body = lv == steps::lvAccent ? r : lv == steps::lvGhost ? r.reduced (r.getWidth() * 0.3f, r.getHeight() * 0.3f)
                                                                               : r.reduced (r.getWidth() * 0.15f, r.getHeight() * 0.15f);
@@ -972,6 +978,13 @@ void SeqView::paint (juce::Graphics& g)
 void SeqView::mouseDown (const juce::MouseEvent& e)
 {
     const auto gr = grid();
+    if (e.x < gr.getX() && e.y >= gr.getY() && e.y < gr.getBottom() && ! e.mods.isPopupMenu())
+    {
+        // nimipalkki: vain soittaa padin äänen (valittu padi ei vaihdu)
+        const int p = (int) ((e.y - gr.getY()) / (gr.getHeight() / (float) kPads));
+        if (juce::isPositiveAndBelow (p, kPads)) ctx.proc.hitFromUi (p, 1.0f);
+        return;
+    }
     if (! gr.contains (e.getPosition())) return;
     const int len = seqLenOf (ctx);
     const int s = (int) ((e.x - gr.getX()) / (gr.getWidth() / (float) len));
@@ -1561,12 +1574,14 @@ void PumEditor::buildRows()
     auto ln = std::make_unique<ui::BarRow> (ctx, lenDesc, [this] { return proc.kit.seqLen.load() > 16 ? 1.0f : 0.0f; }, [this] (float v) { proc.kit.seqLen.store (v > 0.5f ? 32 : 16); seq.repaint(); });
     auto gv = std::make_unique<ui::BarRow> (ctx, grDesc, [this] { return proc.kit.groove.load(); }, [this] (float v) { proc.kit.groove.store (v); });
     auto va = std::make_unique<ui::BarRow> (ctx, vaDesc, [this] { return proc.kit.vary.load(); }, [this] (float v) { proc.kit.vary.store (v); });
+    static const Desc grpDesc { 0, "SEQ", "GROUP", 2, 8, 4, 0, uInt, 3, 6, nullptr, 0, "Korostettavien sarakkeiden väli (askelta): 4 = neljäsosat (4/4), 3 = kolmijakoinen / 12/8-tuntuma, 6 = puolitahdit kolmijakoisessa. Vain näyttö, ei vaikuta soittoon." };
+    auto gp = std::make_unique<ui::BarRow> (ctx, grpDesc, [this] { return (float) proc.kit.seqGroup.load(); }, [this] (float v) { proc.kit.seqGroup.store (juce::jlimit (2, 8, juce::roundToInt (v))); seq.repaint(); });
     b->setBounds (264 + 150, 314, 180, 18); s->setBounds (264 + 336, 314, 180, 18); ln->setBounds (264 + 522, 314, 80, 18);
     // toinen rivi ruudukon numeroiden yläpuolella (sekvensserin ylälaidan tyhjä kaista)
-    gv->setBounds (264 + 150, 335, 180, 16); va->setBounds (264 + 336, 335, 180, 16);
-    for (auto* r : { b.get(), s.get(), ln.get(), gv.get(), va.get() }) addChildComponent (*r);
+    gv->setBounds (264 + 150, 335, 180, 16); va->setBounds (264 + 336, 335, 180, 16); gp->setBounds (264 + 612, 335, 128, 16);
+    for (auto* r : { b.get(), s.get(), ln.get(), gv.get(), va.get(), gp.get() }) addChildComponent (*r);
     seqRows.push_back (std::move (b)); seqRows.push_back (std::move (s)); seqRows.push_back (std::move (ln));
-    seqRows.push_back (std::move (gv)); seqRows.push_back (std::move (va));
+    seqRows.push_back (std::move (gv)); seqRows.push_back (std::move (va)); seqRows.push_back (std::move (gp));
     breakBtn.setBounds (264 + 522, 334, 80, 18);
     breakBtn.setTooltip (juce::String::fromUTF8 ("Break-generaattori: kuvio tyylin mukaan padeille kategorian perusteella (kick, virveli/taputus, hatti, symbaali), DNB-äänet padeille 1-6, kumoa."));
     breakBtn.onClick = [this] { breakMenu(); };

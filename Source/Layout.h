@@ -497,6 +497,7 @@ struct Kit
     std::array<std::array<std::atomic<uint8_t>, kSteps>, kPads> seq {};
     std::atomic<float> bpm { 120.0f }, swing { 0.0f };
     std::atomic<int> seqLen { 16 };                     // 16 tai 32 askelta
+    std::atomic<int> seqGroup { 4 };                    // korostettava iskuryhmä (askelta), 2..8: 4 = 4/4, 3 = kolmijakoinen
     std::atomic<float> groove { 0.0f }, vary { 0.0f };  // BREAK-groove (0..1) ja soiton muunnelma (0..1)
 };
 

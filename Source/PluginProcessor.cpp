@@ -318,7 +318,7 @@ void PumProcessor::getStateInformation (juce::MemoryBlock& destData)
     root.setAttribute ("version", kStateVersion);
     root.setAttribute ("bpm", (double) kit.bpm.load());
     root.setAttribute ("swing", (double) kit.swing.load());
-    root.setAttribute ("seqLen", kit.seqLen.load()); root.setAttribute ("groove", (double) kit.groove.load()); root.setAttribute ("vary", (double) kit.vary.load());
+    root.setAttribute ("seqLen", kit.seqLen.load()); root.setAttribute ("seqGroup", kit.seqGroup.load()); root.setAttribute ("groove", (double) kit.groove.load()); root.setAttribute ("vary", (double) kit.vary.load());
     if (auto x = apvts.copyState().createXml()) root.addChildElement (x.release());
     for (int p = 0; p < kPads; ++p)
     {
@@ -377,6 +377,7 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
     kit.bpm.store ((float) xml->getDoubleAttribute ("bpm", 120.0));
     kit.swing.store ((float) xml->getDoubleAttribute ("swing", 0.0));
     kit.seqLen.store (xml->getIntAttribute ("seqLen", 16) > 16 ? 32 : 16);
+    kit.seqGroup.store (juce::jlimit (2, 8, xml->getIntAttribute ("seqGroup", 4)));
     kit.groove.store ((float) xml->getDoubleAttribute ("groove", 0.0)); kit.vary.store ((float) xml->getDoubleAttribute ("vary", 0.0));
     if (auto* ps = xml->getChildByName (apvts.state.getType()))
         apvts.replaceState (juce::ValueTree::fromXml (*ps));
