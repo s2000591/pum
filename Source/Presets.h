@@ -731,8 +731,12 @@ inline Pads minBlip() { return one (perc (PM::mKlup, { { iPcTune, 620 }, { iPcDe
 inline Pads minPop() { return one (perc (PM::mTom, { { iPcTune, 420 }, { iPcDecay, 110 }, { iPcPitch, 9 }, { iPcPitchT, 10 }, { iPcTone, -1 }, { iPcStrike, 0 }, { iPcNoise, 0.05f }, { iPcHard, 0.7f } })); }
 inline Pads minScratch() { return one (perc (PM::mShaker, { { iPcTune, 4200 }, { iPcDecay, 70 }, { iPcLife, 0.3f } })); }
 inline Pads clickLayer() { return one (hatv (0, { { iHatDecay, 25 }, { iHatHp, 3500 }, { iHatAttack, 0 }, { iHatClick, 0.6f } })); }
-inline Pads acHatClosed() { return one (hatv (0, { { iHatDecay, 190 }, { iHatVelDecay, 0.75f }, { iHatVelLevel, 0.8f }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, -0.1f }, { iHatHit, 0.35f } })); }
-inline Pads acHatOpen() { return one (hatv (1, { { iHatDecay, 1500 }, { iHatVelDecay, 0.5f }, { iHatVelLevel, 0.8f }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, -0.1f }, { iHatRomLen, 1.6f }, { iHatCore, 3 } })); }
+// ACOUSTIC-tila (v0.33): avoimen hatin ROM (pitkä), DECAY = suljetun pituus, OPENNESS avaa; kova isku kirkkaampi ja pidempi
+inline LayerSnap acHat (float open) { return hatv (1, { { iHatDecay, 250 }, { iHatOpen, open }, { iHatVelDecay, 0.6f }, { iHatVelTone, 0.7f }, { iHatVelLevel, 0.8f }, { iHatBits, 16 },
+                                                         { iHatRomRate, 48000 }, { iHatTone, 0.4f }, { iHatRomLen, 2.0f }, { iHatCore, 8 }, { iHatHit, 0.3f } }); }
+inline Pads acHatClosed() { return one (acHat (0.0f)); }
+inline Pads acHatHalf() { return one (acHat (0.45f)); }
+inline Pads acHatOpen() { return one (acHat (1.0f)); }
 inline Pads dr110Closed() { auto p = hat808c(); p[0][iHatWave] = 5; p[0][iHatDecay] = 170; return p; }
 inline Pads dr110Open() { auto p = hat808o(); p[0][iHatWave] = 5; p[0][iHatDecay] = 1900; return p; }
 inline Pads maracas808() { return one (perc (PM::mShaker, { { iPcTune, 10500 }, { iPcDecay, 28 } })); }
@@ -1041,6 +1045,7 @@ inline const std::vector<Start>& starts()
         { "MIN POP", "MINIMAL", minPop, catPerc, 0 }, { "MIN SCRATCH", "MINIMAL", minScratch, catPerc, 0 }, { "CLICK LAYER", "MINIMAL", clickLayer, catHat, 0 },
         { "ACOUSTIC HAT CLOSED", "ACOUSTIC", acHatClosed, catHat, 1 }, { "ACOUSTIC HAT OPEN", "ACOUSTIC", acHatOpen, catHat, 1 },
         { "DR-110 CLOSED", "ROM 80S", dr110Closed, catHat, 1 }, { "DR-110 OPEN", "ROM 80S", dr110Open, catHat, 1 },
+        { "ACOUSTIC HAT HALF", "ACOUSTIC", acHatHalf, catHat, 1 },   // v0.33
     };
     return s;
 }
@@ -1091,7 +1096,7 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, 0.6f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -3.6f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -7.0f, -5.9f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.6f, 3.3f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, 0.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f, 0.2f, 0.0f, 0.2f, -1.5f, -2.6f, -2.0f, 1.2f, -0.3f, 0.2f, -1.1f, -0.1f, -1.3f, -1.3f, -0.0f, -1.0f, -2.0f, -4.7f, 1.1f, 1.1f, -2.0f, -2.4f, -2.8f, -3.2f, 0.7f, -1.2f, -1.4f, 1.6f, 0.7f, -0.7f, -1.8f, 0.3f, 0.4f, -0.0f, -0.2f, 0.7f, -0.2f, -2.5f, -1.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.6f, 1.7f, -3.6f, -2.2f, -0.9f, -2.9f, -2.9f, -2.7f, -2.8f, -2.4f, -2.1f, 5.5f, 5.0f, 1.0f, -0.7f, -0.9f, -2.6f, -2.5f, 3.5f, 9.0f, 2.9f, 5.2f, 6.3f, 3.1f };
+    static const float t[] = { -1.0f, 0.6f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -3.6f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -7.0f, -5.9f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.6f, 3.3f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, 0.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f, 0.2f, 0.0f, 0.2f, -1.5f, -2.6f, -2.0f, 1.2f, -0.3f, 0.2f, -1.1f, -0.1f, -1.3f, -1.3f, -0.0f, -1.0f, -2.0f, -4.7f, 1.1f, 1.1f, -2.0f, -2.4f, -2.8f, -3.2f, 0.7f, -1.2f, -1.4f, 1.6f, 0.7f, -0.7f, -1.8f, 0.3f, 0.4f, -0.0f, -0.2f, 0.7f, -0.2f, -2.5f, -1.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.6f, 1.7f, -3.6f, -2.2f, -0.9f, -2.9f, -2.9f, -2.7f, -2.8f, -2.4f, -2.1f, 5.5f, 5.0f, 1.0f, -0.7f, -0.9f, -2.6f, -2.5f, 3.5f, 9.0f, 6.5f, 6.1f, 6.3f, 3.1f, 5.8f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum

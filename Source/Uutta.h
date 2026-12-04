@@ -10,7 +10,7 @@
 
 namespace pum::uutta
 {
-constexpr const char* kVersion = "0.32.0";
+constexpr const char* kVersion = "0.33.0";
 
 // KÄYTTÄJÄN OHJE 4.12.2026: merkintöjä EI poisteta uuden version myötä. Ne pysyvät, kunnes käyttäjä antaa luvan
 // ("kun olen testannut tarpeeksi"). Uudet lisätään vanhojen perään.
@@ -20,7 +20,7 @@ inline bool layer (int idx)
 {
     return idx == iSnGhost || idx == iPcMaterial || idx == iPcModel /* KELLO */ || idx == iBodyType /* MS-20 LP */   // v0.24
         || idx == iHatWave /* WAVE 808 */ || idx == iSnTone2 /* 808 TONE */
-        || idx == iSnDampLo /* v0.31: DAMP TO */;                                        // v0.26
+        || idx == iSnDampLo /* v0.31: DAMP TO */ || idx == iHatVelTone || idx == iHatOpen /* v0.33: ACOUSTIC */;                                        // v0.26
 }
 // padin ketjun parametrit (F12 CHAIN)
 inline bool pad (int idx) { return idx == pTrAtk || idx == pTrSus || idx == pScSrc || idx == pScDepth; }   // v0.29: sidechain                                                // v0.24

@@ -276,6 +276,9 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **5.12.2026, v0.33.0:** hatin **ACOUSTIC-tila** (AMP-osio): **VEL > TONE** (hiljainen isku on tummempi) ja **OPENNESS**
+  (yksi säädin kiinni → puoliavoin → auki). Lähtöpisteet ACOUSTIC HAT CLOSED / HALF / OPEN käyttävät näitä; alueet mitattu
+  akustisista hateista (suljettu -20 dB 73 ms, avoin 487 ms ja hieman tummempi).
 - **5.12.2026, v0.32.0:** **PAD COMP AUTO** (F12 CHAIN, padin COMP-otsikossa): kertapainallus asettaa padin kompressorin lähtöpisteen iskun huipun ja pituuden mukaan. Oikea klikkaus = kumoa.
 - **5.12.2026, v0.31.0:** virvelin WIRES-osioon väliaikainen valinta **DAMP TO 700 Hz / 1500 Hz** (WIRE DAMPin alaraja;
   vertailua varten, toinen poistuu päätöksen jälkeen). Testeihin vanhojen sessioiden lataustesti (tests/sessions/).

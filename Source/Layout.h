@@ -82,6 +82,7 @@ enum Idx
     iSnGhost = 486,                  // v0.24: virvelin haamuvaste (hiljainen isku lyhyempi ja pehmeämpi; 0 = pois)
     iPcMaterial = 487,               // v0.24: PERC KELLO -mallin materiaali 0..3 (kieli, puu, kello, lasi)
     iSnTone2 = 488,                  // v0.26: TR-808-virvelin toinen sointi (0 = pois)
+    iHatVelTone = 490, iHatOpen = 491,   // v0.33 hatin ACOUSTIC-tila: velocity -> kirkkaus, OPENNESS (kiinni -> auki)
     iSnDampLo = 489,                 // v0.31 (väliaikainen vertailu): WIRE DAMPin alaraja 0 = 700 Hz, 1 = 1500 Hz
 };
 enum EnvId { eBurst = 0, eTail = 1, eFilter = 2 };
@@ -180,7 +181,7 @@ inline const char* const* decayUnitNames() { static const char* n[] = { "MS", "1
 inline const char* const* cymbalNames() { static const char* n[] = { "909 CLOSED", "909 OPEN", "909 CRASH", "909 RIDE" }; return n; }
 inline const char* const* expLin() { static const char* n[] = { "EXP", "LINEAR" }; return n; }
 // kuuluuko parametri generaattorille (editorin rivit, satunnaistus, variaatiot)
-inline bool isHatIdx (int idx) { return (idx >= iHatFirst && idx <= iHatLast) || (idx >= iHatWave && idx <= iHat2Last) || idx == iHatCurve || idx == iHatWidth; }
+inline bool isHatIdx (int idx) { return (idx >= iHatFirst && idx <= iHatLast) || (idx >= iHatWave && idx <= iHat2Last) || idx == iHatCurve || idx == iHatWidth || idx == iHatVelTone || idx == iHatOpen; }
 inline bool isKickIdx (int idx) { return (idx >= iKModel && idx <= iKKnockHz) || (idx >= iKKnockDecay && idx <= iKLast); }
 inline bool isSnareIdx (int idx) { return (idx >= iSnFirst && idx <= iSnLast) || idx == iSnWireDamp || idx == iSnHold || idx == iSnGhost || idx == iSnTone2 || idx == iSnDampLo; }
 // generaattorit, joilla ei ole taputuksen purskeverhoja (oma näkymä editorissa)
@@ -394,6 +395,8 @@ inline const std::vector<Desc>& descs()
         { iHatWidth, "AMP", "WIDTH", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "Stereoleveys: häntä levenee, isku pysyy keskellä. Monona summa ei muutu." },
         { iHatVelLevel, "AMP", "VEL > LEVEL", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Velocityn vaikutus tasoon." },
         { iHatVelDecay, "AMP", "VEL > DECAY", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "Hiljaisempi isku = lyhyempi decay." },
+        { iHatVelTone, "AMP", "VEL > TONE", 0, 1, 0, 0, uPct, 0, 0.5f, nullptr, 0, "ACOUSTIC: hiljaisempi isku = tummempi (alipäästö laskee velocityn mukana). Mitattu akustisesta kitistä: 10 dB hiljaisempi isku on noin 0,8 oktaavia tummempi mitatussa kitissä; 100 % vastaa suunnilleen sitä (painopiste 11 -> 6,4 kHz). 0 = pois (909: sama sävy joka iskulla)." },
+        { iHatOpen, "AMP", "OPENNESS", 0, 1, 0, 0, uPct, 0, 0, nullptr, 0, "ACOUSTIC: hatin avautuminen yhdellä säätimellä: 0 = kiinni (DECAY sellaisenaan), 100 % = auki (decay noin 6,7-kertainen ja sävy hieman tummempi, kuten mitatuissa akustisissa hateissa: suljettu -20 dB 73 ms / 8,2 kHz, avoin 487 ms / 6,9 kHz). Väliarvot = puoliavoin. ROM LEN rajoittaa pituutta: käytä avoimen hatin tyyppiä tai pitkää ROMia. F2 ei arvo tätä." },
         { iHatJitter, "AMP", "LEVEL JITTER", 0, 6, 0, 0, uDb, 0, 1.5f, nullptr, 0, "Joka iskussa pieni tasoero." },
         // KICK (kdrum::Kick)
         { iKModel, "KICK", "MODEL", 0, 7, 0, 0, uChoice, 0, 7, kickModelNames(), 8,

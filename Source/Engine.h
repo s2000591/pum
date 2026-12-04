@@ -574,14 +574,19 @@ public:
         const double speed = std::exp2 (std::clamp (P (iHatTune), -24.0f, 24.0f) / 12.0);
         rc.setSpeed (speed);
         const bool lin = P (iHatLinear) > 0.5f;
-        const double dec = 0.001 * std::max (10.0f, P (iHatDecay)) * (1.0 - 0.7 * P (iHatVelDecay) * (1.0 - vel)) / (lin ? speed : 1.0);
+        // ACOUSTIC (v0.33): OPENNESS pidentää decayta (mitattu suljettu -> avoin noin 6,7 x) ja VEL > TONE / OPENNESS tummentavat
+        const float openA = std::clamp (P (iHatOpen), 0.0f, 1.0f), velTone = std::clamp (P (iHatVelTone), 0.0f, 1.0f);
+        const double dec = 0.001 * std::max (10.0f, P (iHatDecay)) * std::exp2 (2.75 * openA) * (1.0 - 0.7 * P (iHatVelDecay) * (1.0 - vel)) / (lin ? speed : 1.0);
         rc.setDecay (dec, lin);
         rc.setHighpass (std::clamp (P (iHatHp), 20.0f, 4000.0f));
         curve = std::clamp (P (iHatCurve), -1.0f, 1.0f); curveLin = lin; curveT = std::max (1.0, (lin ? 1.0 : 0.7) * dec * fs); tS = 0; cg = 1.0f;
         widthAmt = std::clamp (P (iHatWidth), 0.0f, 1.0f);
         if (widthAmt > 0.001f) { wide.set (fs, 2.9, 4.3, 6.1, 0.55f); wide.clear(); }
-        lpOn = P (iHatLp) < 19500.0f;
-        if (lpOn) { lp.set (P (iHatLp), 0.707, fs); }
+        float lpHz = P (iHatLp);
+        if (velTone > 0.001f || openA > 0.001f)   // 10 dB:n tasoero (vel ~0,32) = noin 0,8 oktaavia; avoin 0,25 oktaavia tummempi
+            lpHz = std::min (lpHz, (float) (17000.0 * std::exp2 (-6.0 * velTone * (1.0 - std::pow ((double) vel, 0.5)) - 0.35 * openA)));
+        lpOn = lpHz < 19500.0f;
+        if (lpOn) { lp.set (std::clamp (lpHz, 800.0f, 19500.0f), 0.707, fs); }
         lp.reset();
         wait = (int) (P (iDelay) * 0.001 * fs);
         rc.trigger (1.0f);

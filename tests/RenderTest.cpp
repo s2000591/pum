@@ -996,6 +996,17 @@ int main (int argc, char** argv)
                 pa.padCompAutoUndo (8, pv);
                 check (pa.kit.pad[8].p[pum::pCompThr].load() == t0 && pa.kit.pad[8].p[pum::pCompRatio].load() == 1.0f, "PAD COMP AUTO: kumoaminen");
             }
+            {   // v0.33: hatin ACOUSTIC-tila: OPENNESS pidentää, hiljainen isku on tummempi (VEL > TONE)
+                pum::Engine e9 (8); e9.prepare (SR); std::vector<float> hl, hr;
+                auto startOf = [&] (const char* nm) { for (int i = 0; i < (int) pum::starts().size(); ++i) if (String (pum::starts()[(size_t) i].name) == nm) return i; return 0; };
+                auto hf = [&] (int n) { double lo = 0, hi = 0, z = 0; const double a = 1.0 - std::exp (-2.0 * MathConstants<double>::pi * 6000.0 / SR);
+                                        for (int i = 0; i < n; ++i) { z += a * (hl[(size_t) i] - z); lo += z * z; const double h = hl[(size_t) i] - z; hi += h * h; } return 10.0 * std::log10 ((hi + 1e-12) / (lo + 1e-12)); };
+                auto lc = pum::makeStart (startOf ("ACOUSTIC HAT CLOSED")); auto lo = pum::makeStart (startOf ("ACOUSTIC HAT OPEN"));
+                const int nc = pum::renderHit (e9, lc, 0.0f, 0.0f, 1.0f, 7u, hl, hr); const double bright = hf (nc);
+                const int ns = pum::renderHit (e9, lc, 0.0f, 0.0f, 0.3f, 7u, hl, hr); const double dark = hf (ns);
+                const int no = pum::renderHit (e9, lo, 0.0f, 0.0f, 1.0f, 7u, hl, hr);
+                check (no > 3 * nc && bright > dark + 3.0, String::formatted ("hatin ACOUSTIC-tila: avoin %.0f ms vs. suljettu %.0f ms, hiljainen isku %.1f dB tummempi (yli / alle 6 kHz)", no * 1000.0 / SR, nc * 1000.0 / SR, bright - dark));
+            }
             // suosikit: lisäys, raja 5, poisto (palautetaan koneen asetukset ennalleen)
             const int g = pum::gKick; const auto before = ca.favs (g);
             for (int i : before) ca.toggleFav (g, i);

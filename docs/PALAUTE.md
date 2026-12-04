@@ -264,3 +264,8 @@ README-näytteet, erät 5 ja 6.
 
 Käyttäjä 5.12. klo 01.24: käy ensin samplepaketit läpi (kahdeksan paketin luupit, svengi ja lo-fi-vertailu), sitten työjono
 ehdotetussa järjestyksessä: hatin ACOUSTIC-tila (33), erän 4 loput, README-näytteet, erät 5 ja 6.
+
+**Tehty v0.33.0 (5.12.2026): kohta 33, hatin ACOUSTIC-tila.** iHatVelTone (490), iHatOpen (491): OPENNESS kertoo decayn
+2^(2,75 x arvo) ja tummentaa 0,35 okt; VEL > TONE laskee hatin alipäästöä (Engine, ROMin jälkeen). Sovitus: suljettu kova
+-20 dB 73 ms (mitattu 73), painopiste 7,4 kHz (8,2); avoin 369 ms (487) / 6,8 kHz (6,9); hiljainen isku ~0,9 okt tummempi.
+Ei tehty: pedaalin "tsik", kaksi lautasta / kapulan kohta (vaatisi oman generaattorin).
