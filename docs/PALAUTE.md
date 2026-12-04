@@ -35,3 +35,8 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    sampleri PITCH, START, DECAY. Määrä 2–5 generaattorin mukaan. **Päätös: aluksi kiinteät.** Myöhemmin (kun
    käyttäjä on käyttänyt Pumia enemmän) mahdollisesti pari omaa valittavaa paikkaa, esim. oikea klikkaus
    parametriin -> "näytä mikserissä". Se on myöhemmän toteutuksen asia.
+7. **Verhonäyttöihin soittokohdan osoitin:** kun valittu padi soi, verhokäyrän (F7) päällä liikkuu pystyviiva tai
+   piste, joka näyttää, missä kohtaa verhoa ääni on menossa (kuten monissa syntikoissa). Toteutusvihje: äänisäie
+   merkitsee jo iskut (`padFlash`); lisäksi tarvitaan iskun aikaleima padikohtaisesti, ja editori piirtää viivan
+   kohtaan "aika iskusta" (30 Hz:n ajastin riittää). Päällekkäisillä iskuilla näytetään uusin. Koskee kaikkia
+   verhonäyttöjä (kickin sävel- ja tasoverho, virveli, taputuksen purskeet, hatin VCA, samplerin verho).
