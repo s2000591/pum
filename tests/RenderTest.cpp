@@ -915,6 +915,26 @@ int main (int argc, char** argv)
             const String mm = ca.compAuto (1, prev);
             const float lo = ca.kit.mix[pum::mMbLow].load(), mid = ca.kit.mix[pum::mMbMid].load(), hi = ca.kit.mix[pum::mMbHigh].load();
             check (mm.isNotEmpty() && lo >= 0.0f && lo <= 1.0f && lo + mid + hi > 0.05f, "MULTIBAND AUTO: " + mm.upToFirstOccurrenceOf ("(", false, false));
+            {   // v0.28: GLUE nostaa iskujen välejä suhteessa iskuihin; house-clapien runko tulee 10-30 ms iskun jälkeen
+                ca.compAutoUndo (1, prev);
+                const double t0g = Time::getMillisecondCounterHiRes();
+                const String gm = ca.compAuto (2, prev);
+                const double tg = Time::getMillisecondCounterHiRes() - t0g;
+                const int lp = gm.indexOf ("gaps "); const float lift = lp >= 0 ? gm.substring (lp + 5).getFloatValue() : -99.0f;
+                check (gm.startsWith ("MASTER COMP GLUE") && lift > 1.0f, String::formatted ("GLUE: iskujen välit %+.1f dB suhteessa iskuihin (ATK %.0f ms, REL %.0f ms; haku %.0f ms)", lift, ca.kit.mix[pum::mCompAtk].load(), ca.kit.mix[pum::mCompRel].load(), tg));
+                ca.compAutoUndo (2, prev);
+                pum::Engine e8 (8); e8.prepare (SR); std::vector<float> cl, cr; String rep; bool okc = true;
+                for (auto* nm : { "HOUSE CLAP LATE", "MINIMAL CLAP", "LOFI HOUSE CLAP" })
+                {
+                    int si = -1; for (int i = 0; i < (int) pum::starts().size(); ++i) if (String (pum::starts()[(size_t) i].name) == nm) si = i;
+                    if (si < 0) { okc = false; continue; }
+                    auto ll = pum::makeStart (si); const int nn = pum::renderHit (e8, ll, 0.0f, 0.0f, 1.0f, 7u, cl, cr);
+                    int pi = 0; float pv = 0; double ev = 0; const int w = (int) (0.0015 * SR);
+                    for (int i = 0; i < nn; ++i) { ev += cl[(size_t) i] * cl[(size_t) i]; if (i >= w) ev -= cl[(size_t) (i - w)] * cl[(size_t) (i - w)]; if ((float) ev > pv) { pv = (float) ev; pi = i; } }
+                    const double ms = pi * 1000.0 / SR; okc &= ms > 9.0 && ms < 32.0; rep << nm << " " << String (ms, 0) << " ms  ";
+                }
+                check (okc, "house-clapit: runko myöhässä (10-30 ms): " + rep);
+            }
             // suosikit: lisäys, raja 5, poisto (palautetaan koneen asetukset ennalleen)
             const int g = pum::gKick; const auto before = ca.favs (g);
             for (int i : before) ca.toggleFav (g, i);

@@ -63,6 +63,7 @@ public:
     BarRow (Ctx& c, const pum::Desc& d, std::function<float()> get, std::function<void (float)> set, int lockIndex = -1);
     int area = -1;   // väriteeman alue (-1 = sijainnin mukaan)
     bool fresh = false;   // uusi ominaisuus (Uutta.h): NEW-merkki
+    std::vector<std::pair<juce::String, float>> quick;   // oikean klikkauksen valikon pikavalinnat (v0.28: esim. SWING)
     int favGen = -1;      // kerroksen parametri, jonka voi lisätä mikserin suosikkeihin (generaattori; -1 = ei)
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
@@ -287,13 +288,14 @@ private:
     std::vector<MixSec> mixSections;
     void buildMixRows();
     float inHoldPad = -100.0f, inHoldMaster = -100.0f;   // kompressorien tulotason näyttö (laskeutuu)
+    juce::TextButton cmpGlue { "GLUE" };   // v0.28: house-tyyppinen väyläkompressio (kertapainallus)
     juce::TextButton cmpAuto { "AUTO" }, mbAuto { "AUTO" };   // v0.27: globaalien kompressorien AUTO (kertapainallus; oikea klikkaus = kumoa)
     std::array<float, 8> cmpPrev {}, mbPrev {}; bool cmpHasPrev = false, mbHasPrev = false;
     void compAutoNow (int which, bool undo);
     void mouseDown (const juce::MouseEvent& e) override   // AUTO-nappien oikea klikkaus = kumoa
     {
         if (! e.mods.isPopupMenu()) return;
-        if (e.eventComponent == &cmpAuto) compAutoNow (0, true); else if (e.eventComponent == &mbAuto) compAutoNow (1, true);
+        if (e.eventComponent == &cmpAuto || e.eventComponent == &cmpGlue) compAutoNow (0, true); else if (e.eventComponent == &mbAuto) compAutoNow (1, true);
     }
     juce::TextButton phAuto { "AUTO" }, phAlign { "ALIGN" };   // MIXER-MODUULI: PHASE AUTO ja kohdistus (v0.24)
     void phaseAutoNow();

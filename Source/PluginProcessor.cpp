@@ -618,7 +618,7 @@ const int kAutoMb[] = { pum::mMbLow, pum::mMbMid, pum::mMbHigh, pum::mMbSpeed };
 }
 void PumProcessor::compAutoUndo (int which, const std::array<float, 8>& prev)
 {
-    if (which == 0) { int k = 0; for (int i : kAutoMaster) kit.mix[(size_t) i].store (prev[(size_t) k++]); }
+    if (which != 1) { int k = 0; for (int i : kAutoMaster) kit.mix[(size_t) i].store (prev[(size_t) k++]); }
     else { int k = 0; for (int i : kAutoMb) kit.mix[(size_t) i].store (prev[(size_t) k++]); }
 }
 juce::String PumProcessor::compAuto (int which, std::array<float, 8>& prev)
@@ -639,7 +639,7 @@ juce::String PumProcessor::compAuto (int which, std::array<float, 8>& prev)
     if (ev.empty()) return {};
     std::stable_sort (ev.begin(), ev.end(), [] (const E& x, const E& y) { return x.at < y.at; });
     std::vector<float> L ((size_t) (2 * loopN)), R ((size_t) (2 * loopN));
-    struct Res { double peakDb, rmsDb; float gr, grMb[3]; };
+    struct Res { double peakDb, rmsDb; float gr, grMb[3]; double head, gap; };   // head / gap: iskun (neljäsosan) alkuneljänneksen ja loppupuoliskon RMS (dB)
     // kuvio kahdesti, mittaus toisesta kierroksesta (hännät mukana)
     auto run = [&] (const pum::MixSnap& ms)
     {
@@ -647,7 +647,7 @@ juce::String PumProcessor::compAuto (int which, std::array<float, 8>& prev)
         eng->prepare (fsr); eng->setTempo (bpm); eng->setMix (ms);
         std::fill (L.begin(), L.end(), 0.0f); std::fill (R.begin(), R.end(), 0.0f);
         juce::Random rnd (1234);
-        Res r { -120, -120, 0, { 0, 0, 0 } };
+        Res r { -120, -120, 0, { 0, 0, 0 }, -120, -120 };
         size_t e = 0;
         for (int pos = 0; pos < 2 * loopN; )
         {
@@ -662,37 +662,72 @@ juce::String PumProcessor::compAuto (int which, std::array<float, 8>& prev)
         double pk = 0, sq = 0;
         for (int i = loopN; i < 2 * loopN; ++i) { pk = std::max (pk, (double) std::max (std::abs (L[(size_t) i]), std::abs (R[(size_t) i]))); sq += 0.5 * ((double) L[(size_t) i] * L[(size_t) i] + (double) R[(size_t) i] * R[(size_t) i]); }
         r.peakDb = 20.0 * std::log10 (pk + 1e-9); r.rmsDb = 10.0 * std::log10 (sq / std::max (1, loopN) + 1e-12);
+        double hs = 0, gs = 0; long hn = 0, gn = 0; const double beat = 4.0 * spx;
+        for (int i = loopN; i < 2 * loopN; ++i)
+        {
+            const double ph = std::fmod ((double) (i - loopN), beat) / beat;
+            const double e = 0.5 * ((double) L[(size_t) i] * L[(size_t) i] + (double) R[(size_t) i] * R[(size_t) i]);
+            if (ph < 0.25) { hs += e; ++hn; } else if (ph >= 0.5) { gs += e; ++gn; }
+        }
+        r.head = 10.0 * std::log10 (hs / std::max (1L, hn) + 1e-12); r.gap = 10.0 * std::log10 (gs / std::max (1L, gn) + 1e-12);
         return r;
     };
     pum::MixSnap ms; readMix (ms);
     ms.mix[pum::mLimit] = 0; ms.mix[pum::mBypass] = 0;   // limitteri ei saa peittää mittausta
-    if (which == 0)
+    if (which == 0 || which == 2)
     {
+        const bool glue = which == 2;
         { int k = 0; for (int i : kAutoMaster) prev[(size_t) k++] = kit.mix[(size_t) i].load(); }
         ms.mix[pum::mCompRatio] = 1; ms.mix[pum::mCompMakeup] = 0;
         const Res dry = run (ms);
         if (dry.peakDb < -60.0) return {};
         const double crest = dry.peakDb - dry.rmsDb;
         // huippuinen materiaali (iso crest): isompi suhde ja hitaampi attack (iskut läpi); tasainen: pieni suhde
-        const float ratio = crest > 16.0 ? 4.0f : crest > 10.0 ? 3.0f : 2.0f;
-        const float atk = crest > 12.0 ? 20.0f : 10.0f;
-        const float rel = (float) juce::jlimit (80.0, 400.0, 2.0 * 60000.0 / bpm / 4.0);   // kaksi 16-osaa: ehtii palautua iskujen välissä
+        // GLUE (house-mittaus, docs/SAMPLEPAKETIT.md): kompressori painaa iskun kohdalla ja palautuu ennen seuraavaa 8-osaa,
+        // jolloin iskujen välit nousevat (mitattu käsitellyistä house-luupeista: iskut -0,6...-1,7 dB, välit +1,5...3,5 dB).
+        // ATTACK ja RELEASE haetaan alempana kokeilemalla.
+        const float ratio = glue ? 4.0f : crest > 16.0 ? 4.0f : crest > 10.0 ? 3.0f : 2.0f;
+        const float atk = glue ? 30.0f : crest > 12.0 ? 20.0f : 10.0f;
+        const float rel = (float) juce::jlimit (80.0, 400.0, (glue ? 2.0 : 2.0) * 60000.0 / bpm / 4.0);   // kaksi 16-osaa = 8-osa: ehtii palautua iskujen välissä
         ms.mix[pum::mCompRatio] = ratio; ms.mix[pum::mCompAtk] = atk; ms.mix[pum::mCompRel] = rel;
-        const float target = 4.0f;   // tavoite 3-6 dB:n keskeltä
+        const float target = glue ? 6.0f : 4.0f;   // tavoite 3-6 dB:n keskeltä; GLUE painaa enemmän
         float lo = -48.0f, hi = 0.0f; Res wet = dry;
-        for (int it = 0; it < 8; ++it)
+        auto bisect = [&] (int iters)
         {
-            const float thr = 0.5f * (lo + hi);
-            ms.mix[pum::mCompThr] = thr; wet = run (ms);
-            if (wet.gr > target) lo = thr; else hi = thr;
+            lo = -48.0f; hi = 0.0f;
+            for (int it = 0; it < iters; ++it)
+            {
+                const float thr = 0.5f * (lo + hi);
+                ms.mix[pum::mCompThr] = thr; wet = run (ms);
+                if (wet.gr > target) lo = thr; else hi = thr;
+            }
+        };
+        if (glue)
+        {
+            // kokeillaan muutama ATTACK / RELEASE -pari ja valitaan se, jolla iskujen välit nousevat eniten suhteessa iskuihin
+            const double s16 = 60000.0 / bpm / 4.0;
+            const float atks[] = { 3.0f, 10.0f }; const double rels[] = { 0.5 * s16, s16 };   // hitaammat eivät ehdi palautua iskun aikana (kokeiltu)
+            double best = -1e9; float bA = 10.0f, bR = (float) s16;
+            for (float a : atks) for (double rl : rels)
+            {
+                ms.mix[pum::mCompAtk] = a; ms.mix[pum::mCompRel] = (float) juce::jlimit (30.0, 400.0, rl);
+                bisect (4);
+                const double lift = (wet.gap - dry.gap) - (wet.head - dry.head);
+                if (lift > best) { best = lift; bA = a; bR = (float) juce::jlimit (30.0, 400.0, rl); }
+            }
+            ms.mix[pum::mCompAtk] = bA; ms.mix[pum::mCompRel] = std::round (bR);
         }
+        bisect (8);
+        const float atkF = ms.mix[pum::mCompAtk], relF = ms.mix[pum::mCompRel];
         const float thr = std::round (0.5f * (lo + hi) * 2.0f) / 2.0f;
         ms.mix[pum::mCompThr] = thr; wet = run (ms);
         const float makeup = (float) juce::jlimit (0.0, 6.0, std::round ((dry.rmsDb - wet.rmsDb) * 2.0) / 2.0);   // äänekkyys ennallaan (A/B-vertailu reilu)
-        kit.mix[pum::mCompThr].store (thr); kit.mix[pum::mCompRatio].store (ratio); kit.mix[pum::mCompAtk].store (atk);
-        kit.mix[pum::mCompRel].store (rel); kit.mix[pum::mCompMakeup].store (makeup);
-        return "MASTER COMP AUTO: THR " + juce::String (thr, 1) + " dB, RATIO " + juce::String (ratio, 0) + ", ATK " + juce::String (atk, 0) + " ms, REL " + juce::String (rel, 0)
-             + " ms, MAKEUP +" + juce::String (makeup, 1) + " dB  (GR " + juce::String (wet.gr, 1) + " dB, crest " + juce::String (crest, 0) + " dB; right-click AUTO = undo)";
+        kit.mix[pum::mCompThr].store (thr); kit.mix[pum::mCompRatio].store (ratio); kit.mix[pum::mCompAtk].store (atkF);
+        kit.mix[pum::mCompRel].store (relF); kit.mix[pum::mCompMakeup].store (makeup);
+        if (glue) kit.mix[pum::mCompMix].store (1.0f);
+        const double lift = (wet.gap - dry.gap) - (wet.head - dry.head);
+        return juce::String (glue ? "MASTER COMP GLUE: THR " : "MASTER COMP AUTO: THR ") + juce::String (thr, 1) + " dB, RATIO " + juce::String (ratio, 0) + ", ATK " + juce::String (atkF, 0) + " ms, REL " + juce::String (relF, 0)
+             + " ms, MAKEUP +" + juce::String (makeup, 1) + " dB  (GR " + juce::String (wet.gr, 1) + " dB, gaps " + (lift >= 0 ? "+" : "") + juce::String (lift, 1) + " dB vs. hits; right-click = undo)";
     }
     { int k = 0; for (int i : kAutoMb) prev[(size_t) k++] = kit.mix[(size_t) i].load(); }
     ms.mix[pum::mCompRatio] = 1;   // monikaista on ennen master-kompressoria: mitataan yksin

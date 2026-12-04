@@ -276,6 +276,10 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **4.12.2026, v0.28.0:** house-mittauksesta (docs/SAMPLEPAKETIT.md): **MASTER COMP GLUE** (F12 CHAIN, kertapainallus):
+  väyläkompressio, joka nostaa iskujen välejä kickin tahdissa (tilarivi kertoo, paljonko). **SWING-pikavalinnat**
+  (sekvensserin SWING-rivin oikea klikkaus): HOUSE 24 % = MPC 56 % ym. Uudet clapit ryhmään HOUSE: **HOUSE CLAP LATE,
+  MINIMAL CLAP, LOFI HOUSE CLAP** (alku ruudussa, runko 13–22 ms myöhemmin, kuten mitatuissa house-clapeissa).
 - **4.12.2026, v0.27.0:** **Suosikkiparametrit mikseriin:** editorissa parametrin oikea klikkaus avaa valikon (LOCK,
   ADD TO MIXER FAVORITES). Enintään 5 suosikkia generaattorityyppiä kohti, tallentuvat koneen asetuksiin. Mikserin alariville
   ilmestyy QUICK: DEFAULT / FAVS, joka vaihtaa pikasäädinrivit 1–5 suosikkeihin. Huom: parametrin lukitus (satunnaistus

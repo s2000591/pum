@@ -359,6 +359,30 @@ inline Pads deepHouse()
     s[iTransient] = -0.2f;
     return one (s);
 }
+// House-clapit mitatun ajoituksen mukaan (docs/SAMPLEPAKETIT.md, House Percussion): ensimmäinen purske on ruudussa, mutta
+// voimakkain kohta tulee 12-35 ms myöhemmin (purskeiden tasot nousevat loppua kohti), jolloin kick lyö ensin ja clap täyttää
+inline Pads houseLate()
+{
+    auto s = tr909()[0];
+    s[iBursts] = 4; s[iSpacing] = 7; s[iBurstLen] = 8; s[iBarT + 2] = 0; s[iBarT + 3] = 0;
+    bars (s, { 0.3f, 0.45f, 0.7f, 1.0f });
+    s[iBodyHz] = 1100; s[iBodyAmt] = 0.4f; s[iLpHz] = 9000; s[iTailLevel] = 0.3f; s[iTailLen] = 300; s[iRoomMix] = 0.2f; s[iRoomSize] = 0.45f;
+    return one (s);
+}
+inline Pads minimalClap()   // rominimal / minimal: lyhyt, kuiva, pieni; runko ~12 ms iskun jälkeen
+{
+    auto s = tr909()[0];
+    s[iBursts] = 3; s[iSpacing] = 6; s[iBurstLen] = 6; s[iBarT + 2] = 0; s[iBarT + 3] = 0;
+    bars (s, { 0.35f, 0.6f, 1.0f });
+    s[iHpHz] = 500; s[iBodyHz] = 1500; s[iBodyAmt] = 0.5f; s[iBodyQ] = 2.0f; s[iLpHz] = 8000; s[iTailLevel] = 0.1f; s[iTailLen] = 110; s[iRoomMix] = 0;
+    return one (s);
+}
+inline Pads lofiHouseClap()   // lofi house: sama ajoitus, 12-bittinen ja tumma, kevyt särö ja huone
+{
+    auto s = houseLate()[0];
+    s[iBits] = 10; s[iRate] = 18000; s[iLpHz] = 5200; s[iDriveType] = D::ts808; s[iDriveAmt] = 0.3f; s[iDriveTone] = 0.4f; s[iRoomMix] = 0.3f; s[iRoomSize] = 0.5f;
+    return one (s);
+}
 inline Pads disco()
 {
     auto s = crowd()[0];
@@ -993,6 +1017,8 @@ inline const std::vector<Start>& starts()
         { "808 RIMSHOT", "TR-808", rim808, catPerc, 0 }, { "808 MARACAS", "TR-808", maracas808, catPerc, 0 },
         { "808 TOM LO", "TR-808", tom808Lo, catTom, 0 }, { "808 TOM MID", "TR-808", tom808Mid, catTom, 0 }, { "808 TOM HI", "TR-808", tom808Hi, catTom, 0 },
         { "808 CONGA LO", "TR-808", conga808Lo, catPerc, 0 }, { "808 CONGA MID", "TR-808", conga808Mid, catPerc, 0 }, { "808 CONGA HI", "TR-808", conga808Hi, catPerc, 0 },
+        // v0.28: house-clapit mitatulla ajoituksella (runko 12-25 ms iskun jälkeen)
+        { "HOUSE CLAP LATE", "HOUSE", houseLate }, { "MINIMAL CLAP", "HOUSE", minimalClap }, { "LOFI HOUSE CLAP", "HOUSE", lofiHouseClap },
     };
     return s;
 }
@@ -1043,7 +1069,7 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, 0.6f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -3.6f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -7.0f, -5.9f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.6f, 3.3f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, 0.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f, 0.2f, 0.0f, 0.2f, -1.5f, -2.6f, -2.0f, 1.2f, -0.3f, 0.2f, -1.1f, -0.1f, -1.3f, -1.3f, -0.0f, -1.0f, -2.0f, -4.7f, 1.1f, 1.1f, -2.0f, -2.4f, -2.8f, -3.2f, 0.7f, -1.2f, -1.4f, 1.6f, 0.7f, -0.7f, -1.8f, 0.3f, 0.4f, -0.0f, -0.2f, 0.7f, -0.2f, -2.5f, -1.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.3f, 1.7f, -3.6f, -0.4f, -0.9f, -2.9f, -2.9f, -2.7f, -2.8f, -2.4f, -2.1f };
+    static const float t[] = { -1.0f, 0.6f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -3.6f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -7.0f, -5.9f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.6f, 3.3f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, 0.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f, 0.2f, 0.0f, 0.2f, -1.5f, -2.6f, -2.0f, 1.2f, -0.3f, 0.2f, -1.1f, -0.1f, -1.3f, -1.3f, -0.0f, -1.0f, -2.0f, -4.7f, 1.1f, 1.1f, -2.0f, -2.4f, -2.8f, -3.2f, 0.7f, -1.2f, -1.4f, 1.6f, 0.7f, -0.7f, -1.8f, 0.3f, 0.4f, -0.0f, -0.2f, 0.7f, -0.2f, -2.5f, -1.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.3f, 1.7f, -3.6f, -0.4f, -0.9f, -2.9f, -2.9f, -2.7f, -2.8f, -2.4f, -2.1f, 5.5f, 5.0f, 1.0f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum

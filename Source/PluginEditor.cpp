@@ -261,7 +261,7 @@ void BarRow::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu())
     {
         // v0.27: oikea klikkaus avaa valikon (ennen: lukitsi suoraan). Pelkkä klikkaus ei muuta mitään.
-        if (lockIdx < 0 && favGen < 0) return;
+        if (lockIdx < 0 && favGen < 0 && quick.empty()) return;
         juce::PopupMenu m;
         m.addSectionHeader (juce::String (desc.section) + " " + desc.name);
         if (lockIdx >= 0) m.addItem (1, "LOCK (randomize skips this)", true, ctx.locks[(size_t) lockIdx]);
@@ -272,10 +272,12 @@ void BarRow::mouseDown (const juce::MouseEvent& e)
             if (on) m.addItem (2, "REMOVE FROM MIXER FAVORITES");
             else m.addItem (2, n >= PumProcessor::kFavMax ? "MIXER FAVORITES FULL (5 / 5): remove one first" : "ADD TO MIXER FAVORITES (" + juce::String (n) + " / 5)", n < PumProcessor::kFavMax);
         }
+        for (int q = 0; q < (int) quick.size(); ++q) m.addItem (100 + q, quick[(size_t) q].first, true, std::abs (getter() - quick[(size_t) q].second) < 0.005f);
         juce::Component::SafePointer<BarRow> sp (this);
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [sp] (int r)
         {
             if (sp == nullptr || r <= 0) return;
+            if (r >= 100 && r - 100 < (int) sp->quick.size()) sp->setter (sp->quick[(size_t) (r - 100)].second);
             if (r == 1) sp->ctx.locks[(size_t) sp->lockIdx] = ! sp->ctx.locks[(size_t) sp->lockIdx];
             if (r == 2)
             {
@@ -1505,6 +1507,9 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
         addChildComponent (*b);
     }
     cmpAuto.addMouseListener (this, false); mbAuto.addMouseListener (this, false);
+    cmpGlue.setTooltip (juce::String::fromUTF8 ("MASTER COMP GLUE (kertapainallus): house-tyyppinen väyläkompressio, joka saa clapin ja hatit hengittämään kickin tahdissa. Kokeilee nopean ATTACKin (3 / 10 ms) ja lyhyen RELEASEn (puolikas / koko 16-osa tempon mukaan) ja valitsee parin, jolla iskujen välit nousevat eniten; RATIO 4, THRESHOLD niin että vaimennus on noin 6 dB, MAKEUP palauttaa äänekkyyden. Tilarivi kertoo, paljonko iskujen välit nousivat (mitatuissa house-luupeissa +1,5...3,5 dB). Oikea klikkaus = kumoa."));
+    cmpGlue.onClick = [this] { compAutoNow (2, false); };
+    cmpGlue.addMouseListener (this, false); addChildComponent (cmpGlue);
     mixTabs = std::make_unique<ui::MixTabs>();
     mixTabs->onPage = [this] (int pg) { showMode (pg == 1 ? 7 : 6); };
     addChildComponent (*mixerView); addChildComponent (*mixTabs);
@@ -1677,7 +1682,7 @@ void PumEditor::buildMixRows()
             const juce::String name (sec);
             const int gr = name == "COMP" ? 0 : name == "MASTER COMP" ? 16 : name == "MULTIBAND" ? 17 : -1;
             mixSections.push_back ({ name, { x, y, colW, hdrH - 2 }, isPad, gr });
-            if (name == "MASTER COMP") cmpAuto.setBounds (x + colW - 48, y + 2, 48, 16);
+            if (name == "MASTER COMP") { cmpAuto.setBounds (x + colW - 48, y + 2, 48, 16); cmpGlue.setBounds (x + colW - 98, y + 2, 48, 16); }
             if (name == "MULTIBAND") mbAuto.setBounds (x + colW - 48, y + 2, 48, 16);
             if (name == "PHASE") { phAuto.setBounds (x + colW - 98, y + 2, 46, 16); phAlign.setBounds (x + colW - 48, y + 2, 48, 16); }
             y += hdrH;
@@ -1817,9 +1822,11 @@ void PumEditor::buildRows()
 
     // sekvensserin rivit
     static const Desc bpmDesc { 0, "SEQ", "BPM", 40, 240, 120, 0, uInt, 70, 180, nullptr, 0, "Sekvensserin tempo (isännän tempo, jos isäntä soittaa)." };
-    static const Desc swDesc { 0, "SEQ", "SWING", 0, 0.75f, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Joka toinen kuudestoistaosa myöhemmin." };
+    static const Desc swDesc { 0, "SEQ", "SWING", 0, 0.75f, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Joka toinen kuudestoistaosa myöhemmin. Oikea klikkaus = pikavalinnat. HOUSE 24 % = MPC:n 56 % (mitattu house-luupeista: 16-osat +14 ms 127 BPM:ssä). MPC-prosentti = 50 + arvo / 4." };
     auto b = std::make_unique<ui::BarRow> (ctx, bpmDesc, [this] { return proc.kit.bpm.load(); }, [this] (float v) { proc.kit.bpm.store (v); });
     auto s = std::make_unique<ui::BarRow> (ctx, swDesc, [this] { return proc.kit.swing.load(); }, [this] (float v) { proc.kit.swing.store (v); });
+    s->quick = { { "STRAIGHT  0 %", 0.0f }, { "LIGHT  12 %  (MPC 53)", 0.12f }, { "HOUSE  24 %  (MPC 56, measured)", 0.24f }, { "MPC 58  32 %", 0.32f }, { "MPC 62  48 %", 0.48f }, { "TRIPLET  67 %  (MPC 66)", 0.667f } };
+    s->fresh = pum::uutta::key ("seq.swingquick");
     static const char* lenNames[] = { "16", "32" };
     static const Desc lenDesc { 0, "SEQ", "STEPS", 0, 1, 0, 0, uChoice, 0, 1, lenNames, 2, "Kuvion pituus: 16 tai 32 askelta (2 tahtia). Askeleet 17-32 säilyvät, vaikka pituus olisi 16." };
     static const Desc grDesc { 0, "SEQ", "GROOVE", 0, 1, 0, 0, uPct, 0, 1, nullptr, 0, "BREAK-groove: mikroajoitus mitatuista nopeutetuista funk-breakeistä (noin 9 ms, osa 16-osista myöhässä). 100 % = mitattu." };
@@ -1978,6 +1985,7 @@ void PumEditor::paint (juce::Graphics& g)
             g.drawHorizontalLine (s.r.getBottom(), (float) s.r.getX() + 120, (float) s.r.getRight());
             if (ui::newOn (ctx))   // uudet (Uutta.h): PHASE AUTO / ALIGN, kynnysviiva
             {
+                if (s.name == "MASTER COMP" && pum::uutta::key ("chain.glue")) ui::newBadge (g, { (float) cmpGlue.getX() + 10.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);
                 if (s.name == "MASTER COMP" && pum::uutta::key ("chain.compauto")) ui::newBadge (g, { (float) cmpAuto.getX() + 10.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);
                 if (s.name == "MULTIBAND" && pum::uutta::key ("chain.compauto")) ui::newBadge (g, { (float) mbAuto.getX() + 10.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);
                 if (s.name == "PHASE" && pum::uutta::key ("chain.phaseauto")) ui::newBadge (g, { (float) phAuto.getX(), (float) s.r.getY() - 5.0f, 28.0f, 10.0f }, false);
@@ -2051,8 +2059,8 @@ void PumEditor::showMode (int m)
     setup.setVisible (m == 3);
     for (auto& r : mixRows) r->setVisible (m == 6);   // MIXER-MODUULI
     eqGraph->setVisible (m == 6);
-    phAuto.setVisible (m == 6); phAlign.setVisible (m == 6); cmpAuto.setVisible (m == 6); mbAuto.setVisible (m == 6);
-    if (m == 6) { cmpAuto.toFront (false); mbAuto.toFront (false); }
+    phAuto.setVisible (m == 6); phAlign.setVisible (m == 6); cmpAuto.setVisible (m == 6); mbAuto.setVisible (m == 6); cmpGlue.setVisible (m == 6);
+    if (m == 6) { cmpAuto.toFront (false); mbAuto.toFront (false); cmpGlue.toFront (false); }
     if (m == 6) { phAuto.toFront (false); phAlign.toFront (false); }
     if (m == 6 || m == 7) mixPage = m;
     if (m == 7 && ! mixerView->isVisible()) mixerView->resetMeters();
@@ -2151,7 +2159,7 @@ void PumEditor::applyStart()
     {
         juce::PopupMenu sub;
         for (int i = 0; i < (int) s.size(); ++i) if (gname == s[(size_t) i].group) sub.addItem (i + 1, s[(size_t) i].name);
-        const bool fresh = ui::newOn (ctx) && gname == "TR-808" && pum::uutta::key ("starts.tr808");
+        const bool fresh = ui::newOn (ctx) && ((gname == "TR-808" && pum::uutta::key ("starts.tr808")) || (gname == "HOUSE" && pum::uutta::key ("starts.house")));
         m.addSubMenu (fresh ? gname + "   [NEW]" : gname, sub);
     }
     juce::Component::SafePointer<PumEditor> sp (this);
@@ -2446,12 +2454,12 @@ void PumEditor::filesDropped (const juce::StringArray& files, int x, int y)
 // MIXER-MODUULI: PHASE AUTO ja ALIGN (PumProcessor::phaseSearch)
 void PumEditor::compAutoNow (int which, bool undo)
 {
-    auto& prev = which == 0 ? cmpPrev : mbPrev; bool& has = which == 0 ? cmpHasPrev : mbHasPrev;
+    auto& prev = which != 1 ? cmpPrev : mbPrev; bool& has = which != 1 ? cmpHasPrev : mbHasPrev;
     if (undo)
     {
         if (! has) { if (ctx.status) ctx.status ("AUTO: nothing to undo"); return; }
         proc.compAutoUndo (which, prev); has = false;
-        if (ctx.status) ctx.status (which == 0 ? "MASTER COMP AUTO: undone" : "MULTIBAND AUTO: undone");
+        if (ctx.status) ctx.status (which != 1 ? "MASTER COMP: undone" : "MULTIBAND AUTO: undone");
     }
     else
     {

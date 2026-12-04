@@ -148,7 +148,9 @@ public:
     // summataan padin ref iskuun (ref alkaa offsetSec aiemmin) ja valitaan kulma, jolla alapää (< 200 Hz) on voimakkain.
     // Palauttaa kulman; gainDb = säästö (huippu) tai lisäys (alapään energia) verrattuna kulmaan 0.
     // KOMPRESSORIN AUTO (v0.27, kertapainallus): renderöi sekvenssin kuvion offline ja hakee globaalin kompressorin asetukset.
-    // which 0 = MASTER COMP (kynnys haetaan niin, että vaimennus on ~4 dB), 1 = MULTIBAND (kaistojen määrät ~3 dB:iin).
+    // which 0 = MASTER COMP (kynnys haetaan niin, että vaimennus on ~4 dB), 1 = MULTIBAND (kaistojen määrät ~3 dB:iin),
+    // 2 = MASTER COMP GLUE (v0.28: house-tyyppinen "hengitys": ATTACK 3 / 10 ms ja RELEASE puolikas / koko 16-osa kokeillaan, valitaan
+    // se, jolla iskujen välit nousevat eniten suhteessa iskuihin; vaimennus ~6 dB).
     // Palauttaa selityksen tilariville; tyhjä kuvio = ei muutoksia. prev saa aiemmat arvot (kumoaminen).
     juce::String compAuto (int which, std::array<float, 8>& prev);
     void compAutoUndo (int which, const std::array<float, 8>& prev);

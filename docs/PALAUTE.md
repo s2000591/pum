@@ -174,3 +174,9 @@ avaimet favs0..favs15), AUTO kertapainalluksena.
     (c) **GLUE-lähtöpiste master-kompressoriin** (tai AUTOn tavoitteeksi "house"): hidas attack (kick läpi), release noin
     8-osa, niin että iskujen välit nousevat 2–3 dB; mittarina iskun sisäinen tasoprofiili (kuten mittauksessa).
     (d) Sidechain-idea (kohta 20) liittyy tähän: sama hengitys ilman, että kickin oma taso muuttuu.
+
+**Tehty v0.28.0 (4.12.2026), käyttäjän luvalla ("voit toteuttaa nuo ideat"):** kohdan 31 (a) SWING-pikavalinnat (BarRow::quick,
+oikean klikkauksen valikko; HOUSE 24 % = MPC 56 %), (b) kolme house-clapia (pääpurske 13–22 ms; purskeiden tasot nousevat),
+(c) MASTER COMP GLUE (compAuto (2)): ensimmäinen arvaus ATTACK 30 ms / RELEASE 8-osa nosti välejä vain +0,4 dB, joten nyt
+kokeillaan ATTACK 3 / 10 ms × RELEASE puolikas / koko 16-osa ja valitaan paras (testikuviolla +2,0 dB, ATK 3 ms, REL 63 ms).
+Auki: (d) sidechain (kohta 20) tekemättä; GLUE-haku kestää muutaman sekunnin (käyttöliittymä odottaa sen ajan).
