@@ -1746,15 +1746,30 @@ void PumEditor::paint (juce::Graphics& g)
             ui::header (g, s.r, s.pad ? "PAD " + juce::String (ctx.pad + 1).paddedLeft ('0', 2) + " " + s.name : s.name);
             g.setColour (ui::pal().dim.withAlpha (0.6f));
             g.drawHorizontalLine (s.r.getBottom(), (float) s.r.getX() + 120, (float) s.r.getRight());
-            juce::String gr;
-            if (s.gr >= 0 && s.gr < 16) { const float v = proc.grPad[(size_t) ctx.pad].load(); if (v > 0.05f) gr = "GR -" + juce::String (v, 1); }
-            else if (s.gr == 16) { const float v = proc.grMaster.load(); if (v > 0.05f) gr = "GR -" + juce::String (v, 1); }
-            else if (s.gr == 17)
+            // vaimennusmittari: palkki oikealta vasemmalle (0 .. -12 dB), ledi syttyy yli 0,5 dB:n vaimennuksella, lukema
+            if (s.gr < 0) continue;
+            float v[3] {}; int nb = 1;
+            if (s.gr < 16) v[0] = proc.grPad[(size_t) ctx.pad].load();
+            else if (s.gr == 16) v[0] = proc.grMaster.load();
+            else { nb = 3; for (int b = 0; b < 3; ++b) v[b] = proc.grMb[(size_t) b].load(); }
+            const auto& pc = ui::pal();
+            const int w = nb == 1 ? 50 : 16, x1 = s.r.getRight();
+            for (int b = 0; b < nb; ++b)
             {
-                const float a = proc.grMb[0].load(), b = proc.grMb[1].load(), d = proc.grMb[2].load();
-                if (a + b + d > 0.05f) gr = juce::String (a, 1) + " " + juce::String (b, 1) + " " + juce::String (d, 1);
+                const auto bar = juce::Rectangle<float> ((float) (x1 - (nb - b) * (w + 3)), (float) s.r.getBottom() - 9.0f, (float) w, 6.0f);
+                g.setColour (pc.dim.withAlpha (0.5f)); g.drawRect (bar, 1.0f);
+                const float f = juce::jlimit (0.0f, 1.0f, v[b] / 12.0f);
+                g.setColour (v[b] > 6.0f ? pc.bright : pc.mid);
+                g.fillRect (bar.withLeft (bar.getRight() - bar.getWidth() * f));
             }
-            if (gr.isNotEmpty()) { g.setColour (c.bright); g.setFont (ui::mono (12.0f)); g.drawText (gr, s.r.withTrimmedLeft (80), juce::Justification::bottomRight); }
+            const float mx = std::max (v[0], std::max (v[1], v[2]));
+            const auto led = juce::Rectangle<float> ((float) (x1 - nb * (w + 3) - 10), (float) s.r.getBottom() - 9.5f, 7.0f, 7.0f);
+            g.setColour (mx > 0.5f ? pc.bright : pc.dim.withAlpha (0.5f)); g.fillEllipse (led);
+            if (mx > 0.05f)
+            {
+                g.setColour (pc.bright); g.setFont (ui::mono (11.0f));
+                g.drawText ("-" + juce::String (mx, 1), juce::Rectangle<int> ((int) led.getX() - 36, s.r.getY(), 33, s.r.getHeight()), juce::Justification::bottomRight);
+            }
         }
     if (mode == 1 || mode == 4)
     {
