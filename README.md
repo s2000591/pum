@@ -276,6 +276,10 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **5.12.2026, v0.29.0:** **Sidechain** (F12 CHAIN, REVERB-sarakkeen alla): padin SOURCE-valinnalla padi vaimenee aina,
+  kun valittu lähdepadi (esim. kick) iskee, ja palautuu verhon mukaan. DEPTH padikohtainen; SC HOLD, SC RELEASE ja SC SHAPE
+  (COMP / GATE, mitattu oikeista sidechain-luupeista) ovat kitille yhteiset. Ei audioreititystä: lähdepadin isku käynnistää
+  verhon (toimii myös, kun lähde on mykistetty).
 - **4.12.2026, v0.28.1:** NEW-merkit palautettu kaikille v0.24–v0.28:n uusille ominaisuuksille; merkit pysyvät, kunnes käyttäjä antaa luvan poistaa.
 - **4.12.2026, v0.28.0:** house-mittauksesta (docs/SAMPLEPAKETIT.md): **MASTER COMP GLUE** (F12 CHAIN, kertapainallus):
   väyläkompressio, joka nostaa iskujen välejä kickin tahdissa (tilarivi kertoo, paljonko). **SWING-pikavalinnat**

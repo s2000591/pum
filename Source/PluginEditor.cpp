@@ -1643,6 +1643,9 @@ void PumEditor::buildMixRows()
         padD.push_back ({ pTrAtk, "TRANSIENT", "ATTACK", -1, 1, 0, 0, uPct, -0.5f, 0.5f, nullptr, 0, "Transienttimuokkain: iskun voimistus (+) tai pehmennys (-). Tasosta riippumaton (nopea ja hidas verhonseuraaja). Vaihekierron jälkeen, ennen kompressoria." });
         padD.push_back ({ pTrSus, "TRANSIENT", "SUSTAIN", -1, 1, 0, 0, uPct, -0.5f, 0.5f, nullptr, 0, "Hännän voimistus (+) tai lyhennys (-): esim. tiukempi kick, pidempi virvelin matto, huone esiin." });
         padD.push_back ({ pClip, "CLIP", "DRIVE", 0, 24, 0, 0, uDb, 0, 6, nullptr, 0, "Clipperin ajo (0 = pois). Katto 0 dBFS." });
+        static const char* scSrcN[] = { "OFF", "PAD 01", "PAD 02", "PAD 03", "PAD 04", "PAD 05", "PAD 06", "PAD 07", "PAD 08", "PAD 09", "PAD 10", "PAD 11", "PAD 12", "PAD 13", "PAD 14", "PAD 15", "PAD 16" };
+        padD.push_back ({ pScSrc, "SIDECHAIN", "SOURCE", 0, 16, 0, 0, uChoice, 0, 0, scSrcN, 17, "Sidechain: tämä padi vaimenee aina, kun valittu lähdepadi (esim. kick) iskee, ja palautuu verhon mukaan (SC HOLD, SC RELEASE, SC SHAPE alla; yhteiset koko kitille). Ei audioreititystä: lähdepadin isku käynnistää verhon, joten toimii myös, vaikka lähde olisi mykistetty. Vaimennus on ketjun lopussa, joten myös padin sendit vaimenevat." });
+        padD.push_back ({ pScDepth, "SIDECHAIN", "DEPTH", 1, 30, 12, 0, uDb, 3, 18, nullptr, 0, "Vaimennuksen syvyys. Mitatuissa sidechain-luupeissa (padit, atmosfäärit) 15-23 dB; rummuille ja bassolle 3-9 dB riittää hengitykseen." });
         // kitin mikseri
         mixD.push_back ({ mRevType, "REVERB", "TYPE", 0, 2, 0, 0, uChoice, 0, 0, revTypeNames(), 3, "ROOM (kuvalähdehuone), PLATE (Dattorro), HALL (FDN)." });
         mixD.push_back ({ mRevSize, "REVERB", "SIZE", 0, 1, 0.5f, 0, uPct, 0.2f, 0.8f, nullptr, 0, "Tilan koko." });
@@ -1666,26 +1669,32 @@ void PumEditor::buildMixRows()
         mixD.push_back ({ mPhRot, "MASTER PHASE", "ROTATE", 0, 360, 0, 90, uDeg, 0, 360, nullptr, 0, "Masterin vaihekierto (taso ei muutu), ennen monikaistaa ja kompressoria: koko kitin alapää kerralla, esim. kickin ja basson yhteensovitus tai huipun tasaus." });
         mixD.push_back ({ mPhBand, "MASTER PHASE", "BAND", 0, 2000, 120, 250, uHz, 60, 300, nullptr, 0, "Vain tämän alapuoli kierretään (0 = koko signaali). Oletus 120 Hz: alapää, iskut ennallaan." });
         mixD.push_back ({ mLimit, "LIMITER", "DRIVE", 0, 18, 0, 0, uDb, 0, 6, nullptr, 0, "Limitteri: tulon vahvistus kattoon -0,3 dBFS (0 = pois)." });
+        static const char* scShapeN[] = { "COMP", "GATE" };
+        mixD.push_back ({ mScHold, "~SC", "SC HOLD", 0, 300, 20, 60, uMs, 0, 80, nullptr, 0, "Sidechain-verho (kaikille padeille yhteinen): täysi vaimennus pysyy näin kauan iskun jälkeen." });
+        mixD.push_back ({ mScRel, "~SC", "SC RELEASE", 20, 1500, 250, 300, uMs, 100, 500, nullptr, 0, "Palautumisaika. COMP: aika, jossa vaimennuksesta on jäljellä 10 %. GATE: aika pidosta täyteen tasoon. Neljäsosapumppu 125 BPM:ssä: noin 250-350 ms (mitattu: -3 dB:iin noin puolessa iskuvälistä)." });
+        mixD.push_back ({ mScShape, "~SC", "SC SHAPE", 0, 1, 0, 0, uChoice, 0, 0, scShapeN, 2, "COMP = tasainen eksponentiaalinen palautuminen (mitattu dbx-kompressorista). GATE = pohja pysyy lähes loppuun ja palautuu nopeasti (mitattu Drawmer DS201 -gatesta)." });
     }
     // sarakkeet: { osiot }, alku-y
-    struct Col { std::vector<const char*> secs; int y; bool pad; };
+    struct Col { std::vector<const char*> secs; int y; bool pad; int xc = -1; };   // xc: sarakkeen paikka (-1 = oma järjestysnumero)
     const std::vector<Col> cols = {
         { { "EQ 1", "EQ 2" }, y0 + 180, true }, { { "EQ 3", "SENDS", "TRANSIENT" }, y0 + 180, true }, { { "COMP", "CLIP", "PHASE", "STRETCH" }, y0, true },
-        { { "REVERB", "DELAY", "MASTER PHASE" }, y0, false }, { { "MASTER COMP", "MULTIBAND", "LIMITER" }, y0, false } };
+        { { "REVERB", "DELAY", "MASTER PHASE" }, y0, false }, { { "MASTER COMP", "MULTIBAND", "LIMITER" }, y0, false },
+        { { "SIDECHAIN" }, y0 + 312, true, 3 }, { { "~SC" }, y0 + 312 + hdrH + 2 * rowH + 2, false, 3 } };   // v0.29: padin sidechain ja yhteinen verho REVERB-sarakkeen alla
     for (int ci = 0; ci < (int) cols.size(); ++ci)
     {
         int y = cols[(size_t) ci].y;
-        const int x = x0 + ci * (colW + gap);
+        const int x = x0 + (cols[(size_t) ci].xc >= 0 ? cols[(size_t) ci].xc : ci) * (colW + gap);
         const bool isPad = cols[(size_t) ci].pad;
         for (auto* sec : cols[(size_t) ci].secs)
         {
             const juce::String name (sec);
             const int gr = name == "COMP" ? 0 : name == "MASTER COMP" ? 16 : name == "MULTIBAND" ? 17 : -1;
-            mixSections.push_back ({ name, { x, y, colW, hdrH - 2 }, isPad, gr });
+            const bool noHdr = name.startsWith ("~");   // jatko-osio ilman otsikkoa
+            if (! noHdr) mixSections.push_back ({ name, { x, y, colW, hdrH - 2 }, isPad, gr });
             if (name == "MASTER COMP") { cmpAuto.setBounds (x + colW - 48, y + 2, 48, 16); cmpGlue.setBounds (x + colW - 98, y + 2, 48, 16); }
             if (name == "MULTIBAND") mbAuto.setBounds (x + colW - 48, y + 2, 48, 16);
             if (name == "PHASE") { phAuto.setBounds (x + colW - 98, y + 2, 46, 16); phAlign.setBounds (x + colW - 48, y + 2, 48, 16); }
-            y += hdrH;
+            if (! noHdr) y += hdrH;
             for (const auto& d : isPad ? padD : mixD)
             {
                 if (name != d.section) continue;

@@ -413,6 +413,7 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
             const int n = t.size() <= 16 ? juce::jmin (t.size(), (int) pFxFirst) : juce::jmin (t.size(), kPadFloats);
             for (int i = 0; i < n; ++i) pf[i] = t[i].getFloatValue();
             if (pf[pDispHz] < 20.0f) pf[pDispHz] = 150.0f;   // 0.17-tiloissa paikka oli tyhjä
+            if (pf[pScDepth] < 0.5f) { pf[pScSrc] = 0; pf[pScDepth] = 12.0f; }   // ennen v0.29: paikat tyhjiä
         }
         for (int i = 0; i < kPadFloats; ++i) kit.pad[(size_t) p].p[(size_t) i].store (pf[i]);
         const auto sq = pe->getStringAttribute ("seq");
@@ -452,6 +453,7 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
     {   // MIXER-MODUULI: puuttuu vanhoista tiloista -> oletukset (väylät ja master neutraalit)
         float m[kMixFloats]; mixDefaults (m);
         if (auto* me = xml->getChildByName ("MIX")) stringToFloats (me->getStringAttribute ("v"), m, kMixFloats);
+        if (m[mScRel] < 1.0f) { m[mScHold] = 20.0f; m[mScRel] = 250.0f; m[mScShape] = 0.0f; }   // ennen v0.29: paikat tyhjiä
         for (int i = 0; i < kMixFloats; ++i) kit.mix[(size_t) i].store (m[i]);
         mixSlot = 0; mixSlotUsed[0] = true; mixSlotUsed[1] = false; mixStore[0].clear(); mixStore[1].clear();
         if (auto* ab = xml->getChildByName ("MIXAB"))

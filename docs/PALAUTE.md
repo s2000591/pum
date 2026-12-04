@@ -196,3 +196,29 @@ palautettiin v0.28.1:ssä (Source/Uutta.h), ja merkit kertyvät nyt versiosta to
     (d) **Velocity-vasteet akustisesta kitistä:** hatin VEL > DECAY ja VEL > TONE (kova = pidempi ja kirkkaampi), virvelin
     kova isku pidempi; tarkistus nykyisiin oletuksiin (GHOST FEEL osuu samaan suuntaan).
     (e) **Minimal-perkussiolähtöpisteet** PERC-generaattoriin (klikit ja napsut, −40 dB 55–140 ms).
+
+## TYÖJONO (käyttäjän lupa 4.12. klo 23.56: "tee kaikki muut paitsi vanhemmista ideoista vain klikkikerros, sekvensserin kellot ja pillit, mikserin viimeistely")
+
+Sidechainin laukaisu: **valittu padi** (käyttäjä 23.52). Järjestys erissä, jokaisesta oma versio:
+
+- **Erä 1 (v0.29):** sidechain (kohta 20 / 32 b).
+- **Erä 2:** kohta 32: HOUSE- ja MINIMAL-tyylit F2-satunnaistukseen (myös svengi ja master-kompressori), GLUE säädettäväksi /
+  voimakkaammaksi, TAPE-väri masteriin, hatin ja virvelin velocity-vaste akustisen kitin mukaan, minimal-perkussiolähtöpisteet,
+  DR-110-viritys 808-lähteelle, klikkikerros lähtöpisteeksi.
+- **Erä 3:** 808-jäänteet: symbaalin pisin decay (ROM-raja 2 → 4 s), rimshotin ylin osasävel, README:n ääninäytteet uusiksi.
+- **Erä 4:** huolet ja rajoitukset: vanhojen sessioiden lataustesti julkaisukohtaisilla tiedostoilla, lähtöpisteiden haku /
+  suosikit selaimeen, mitattu / mukailtu -merkintä, AUTO padikohtaisille kompressoreille, AUTO / GLUE taustasäikeeseen (ei
+  jäädytä käyttöliittymää), AUTO isännän MIDI-soitosta (äänitetty mittaus), PluginEditor.cpp jakoon näkymittäin,
+  virvelimuutoksen (kohta 28) A/B-näyte käyttäjälle.
+- **Erä 5:** mikserin viimeistely: sendien pre / post, choke häivytysajalla, padikohtainen velocity-käyrä, ketjupresetit ja padin
+  snapshotit, gated reverb väylään.
+- **Erä 6:** sekvensserin kellot ja pillit: askelkohtaiset parametrilukot, ehdot (1:2, fill, ensimmäinen kerta) ja
+  todennäköisyys, rullat ja ratchetit, mikroajoitus, raitakohtainen pituus (polymetria), kuvion vienti MIDInä.
+
+**Siirretty myöhemmäksi (käyttäjä: "kun olen käyttänyt softaa enemmän"):** 909-nuppien asennot, suhinapohja 909 B -clapiin,
+uudelleensamplaus ja WAVin veto DAWiin, kitin makrot ja EQ-sovitus, logiikan jatko, venyvä asettelu. Symbaalien viritys:
+käyttäjä palaa, kun jaksaa ("ne ovat jo erittäin hyvällä tolalla").
+
+**Tehty v0.29.0 (5.12.2026): erä 1, sidechain.** pScSrc / pScDepth (padi), mScHold / mScRel / mScShape (kitti). Verho käynnistyy
+Engine::triggerPad -> Mixer::scTrigger; vaimennus ketjun lopussa (myös sendit), 1,5 ms:n pehmennys. Auki: REV- ja DLY-paluille
+ei omaa sidechainia (mikserin paikat loppuivat: kMixFloats 32 on täynnä); mikserinäkymässä ei vaimennusmittaria.

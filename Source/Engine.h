@@ -798,6 +798,7 @@ public:
     // isku padille: kerrokset tilannekuvina
     void triggerPad (int pad, const std::array<LayerSnap, kLayers>& layers, int choke, float padGainDb, float padPan, float vel, uint32_t hitSeed)
     {
+        mixer.scTrigger (pad);   // MIXER-MODUULI: sidechain-verho padeille, jotka kuuntelevat tätä padia
         if (choke > 0)
         {
             for (auto& v : voices) if (v.active && v.choke == choke && v.pad != pad) v.release();

@@ -31,7 +31,8 @@ enum PadFxIdx
     pQuick1 = 38, pQuick2 = 39,      // mikserinäkymän omat pikasäätimet: kerroksen parametri + 1 (0 = tyhjä)
     pTrAtk = 40, pTrSus = 41,        // v0.24 transienttimuokkain -1..1 (vaiheenkiertäjän jälkeen, ennen kompressoria)
     pGroup = 42,                     // v0.24 mikserin kanavaryhmä 0 = ei, 1..4
-    pFxFirst = pEqBase, pFxLast = pTrSus,   // 43..47 vapaita
+    pScSrc = 43, pScDepth = 44,      // v0.29 sidechain: lähdepadi (0 = pois, 1..16) ja syvyys dB; verho ks. mScHold / mScRel / mScShape
+    pFxFirst = pEqBase, pFxLast = pScDepth,   // 45..47 vapaita
 };
 constexpr int kAuxOuts = 7;
 inline const char* const* outNames() { static const char* n[] = { "MAIN", "OUT 2", "OUT 3", "OUT 4", "OUT 5", "OUT 6", "OUT 7", "OUT 8" }; return n; }
@@ -48,6 +49,7 @@ enum MixIdx
     mLimit,
     mBypass,                         // 1 = kaikki efektit ohi (padien ketjut, väylät, master)
     mPhRot, mPhBand,                 // v0.24 masterin vaihekierto (asteet) ja kaista (Hz, 0 = koko signaali); ennen monikaistaa
+    mScHold, mScRel, mScShape,       // v0.29 sidechain-verho (yhteinen): pito ms, palautuminen ms, muoto 0 = COMP, 1 = GATE
     kMixUsed,
 };
 constexpr int kMixFloats = 32;
@@ -91,6 +93,7 @@ inline void padFxDefaults (float* p)
     p[pRotate] = 0; p[pDisperse] = 0; p[pDispHz] = 150; p[pPhaseBand] = 0;
     p[pStretch] = 1; p[pGrainMs] = 40; p[pStretchMix] = 1; p[pStretchJit] = 0;
     p[pMute] = 0; p[pSolo] = 0; p[pQuick1] = 0; p[pQuick2] = 0; p[pTrAtk] = 0; p[pTrSus] = 0; p[pGroup] = 0;
+    p[pScSrc] = 0; p[pScDepth] = 12;
 }
 inline void mixDefaults (float* m)
 {
@@ -101,6 +104,7 @@ inline void mixDefaults (float* m)
     m[mMbLow] = 0; m[mMbMid] = 0; m[mMbHigh] = 0; m[mMbSpeed] = 0.5f; m[mMbMix] = 1; m[mMbXLo] = 150; m[mMbXHi] = 2500; m[mMbModel] = 0;
     m[mLimit] = 0;
     m[mPhRot] = 0; m[mPhBand] = 120;
+    m[mScHold] = 20; m[mScRel] = 250; m[mScShape] = 0;
 }
 
 // tilannekuva äänisäikeelle
@@ -169,6 +173,8 @@ public:
             c.clipOn = a[pClip] > 0.01f; c.clipG = std::pow (10.0f, a[pClip] / 20.0f);
             c.sRev = std::max (0.0f, a[pSendRev]); c.sDly = std::max (0.0f, a[pSendDly]);
             c.out = std::clamp ((int) std::lround (a[pOut]), 0, kAuxOuts);
+            c.scSrc = std::clamp ((int) std::lround (a[pScSrc]), 0, kPadsN); if (c.scSrc == p + 1) c.scSrc = 0;   // ei omasta iskusta
+            c.scDepth = std::clamp (a[pScDepth], 0.0f, 36.0f);
             c.fx = c.st.active() || c.eq.active() || c.ph.active() || c.trOn || c.comp.active() || c.clipOn;
             if (a[pFxBypass] > 0.5f || s.mix[mBypass] > 0.5f) { c.fx = false; c.sRev = c.sDly = 0.0f; }   // ohitus
         }
@@ -206,6 +212,9 @@ public:
                 kfx::Vaihekierto::Params vp; vp.rotateDeg = m[mPhRot]; vp.stages = 0; vp.dispHz = 150.0; vp.bandHz = m[mPhBand] >= 20.0f ? m[mPhBand] : 0.0;
                 mPh.set (vp); mPhOn = std::abs (m[mPhRot]) > 0.5f && std::abs (m[mPhRot] - 360.0f) > 0.5f;
             }
+            scHoldN = std::clamp ((double) m[mScHold], 0.0, 500.0) * 0.001 * fs;
+            scRelN = (m[mScRel] < 1.0f ? 250.0 : std::clamp ((double) m[mScRel], 10.0, 2000.0)) * 0.001 * fs;
+            scGate = m[mScShape] > 0.5f; scSm = 1.0 - std::exp (-1.0 / (0.0015 * fs));   // 1,5 ms:n pehmennys: ei naksu pudotuksessa
             kfx::Monikaista::Params mp;
             mp.low = m[mMbLow]; mp.mid = m[mMbMid]; mp.high = m[mMbHigh]; mp.speed = m[mMbSpeed]; mp.mix = m[mMbMix];
             mp.xLo = std::clamp ((double) m[mMbXLo], 40.0, 1000.0); mp.xHi = std::clamp ((double) m[mMbXHi], 500.0, 12000.0);
@@ -221,6 +230,19 @@ public:
         last = s; first = false; cur = s;
     }
 
+    // SIDECHAIN (v0.29): lähdepadin isku käynnistää verhon; sitä kuuntelevat padit vaimenevat DEPTH dB ja palautuvat.
+    // Verho on mitattu oikeista sidechain-luupeista (docs/SAMPLEPAKETIT.md): nopea pudotus, pito, sitten COMP = tasainen
+    // eksponentiaalinen palautuminen (dbx) tai GATE = pohja pysyy ja palautuu nopeasti lopussa (DS201).
+    void scTrigger (int p) { if (p >= 0 && p < kPadsN) scAge[(size_t) p] = -(double) prevN; }
+    double scEnv (double age) const
+    {
+        if (age < scHoldN) return 1.0;
+        const double t = (age - scHoldN) / scRelN;
+        if (scGate) return t < 0.7 ? 1.0 - 0.15 * (t / 0.7) : std::max (0.0, 0.85 * (1.0 - (t - 0.7) / 0.3));
+        return t > 4.0 ? 0.0 : std::exp (-2.3 * t);   // REL = aika, jossa vaimennuksesta on jäljellä 10 %
+    }
+    float scGainDb (int p) const { return pads[(size_t) p].duckDb; }   // mittari: nykyinen vaimennus dB (>= 0)
+
     // lähtö padille: multi-out-väylä, jos se on käytössä (auxL/R != nullptr), muuten pääväylä
     int padOut (int p) const { return pads[(size_t) p].out; }
     // padin puskuri lisätään summaan (L, R) ketjun ja sendien kautta. used = padin ääni soi tässä lohkossa.
@@ -232,10 +254,13 @@ public:
         else if (c.tail <= 0) { c.g = c.gT; return; }   // hiljainen padi: mute / solo heti (ei vuotoa seuraavaan iskuun)
         else c.tail -= n;
         const bool sends = c.sRev > 0.0f || c.sDly > 0.0f;
+        const double scA = c.scSrc > 0 ? scAge[(size_t) (c.scSrc - 1)] : 1e12;
+        const bool duck = c.scSrc > 0 && c.scDepth > 0.05f && ! bypassAll && (scA < scHoldN + 4.0 * scRelN || c.duckG < 0.9995);
+        if (! duck) { c.duckG = 1.0; c.duckDb = 0.0f; }
         float inPk = 0.0f;
         const float gStep = 1.0f / (float) (0.005 * fs);   // mute / solo: 5 ms:n häivytys
         float pk = 0.0f;
-        if (! c.fx && ! sends && c.g == 1.0f && c.gT == 1.0f)
+        if (! c.fx && ! sends && ! duck && c.g == 1.0f && c.gT == 1.0f)
         {
             for (int i = 0; i < n; ++i) { L[i] += inL[i]; R[i] += inR[i]; pk = std::max (pk, std::max (std::abs (inL[i]), std::abs (inR[i]))); }
             pkPad[(size_t) p] = std::max (pkPad[(size_t) p], pk);
@@ -264,6 +289,11 @@ public:
                 c.comp.process (l, r);
                 if (c.clipOn) { l = clip (l * c.clipG); r = clip (r * c.clipG); }
             }
+            if (duck)
+            {
+                const double tg = std::pow (10.0, -c.scDepth * scEnv (scA + i) / 20.0);
+                c.duckG += scSm * (tg - c.duckG); l *= c.duckG; r *= c.duckG;
+            }
             if (c.g != c.gT) c.g = c.g < c.gT ? std::min (c.gT, c.g + gStep) : std::max (c.gT, c.g - gStep);
             l *= c.g; r *= c.g;
             pk = std::max (pk, (float) std::max (std::abs (l), std::abs (r)));
@@ -271,6 +301,7 @@ public:
             if (sends) { revL[i] += (float) l * c.sRev; revR[i] += (float) r * c.sRev; dlyL[i] += (float) l * c.sDly; dlyR[i] += (float) r * c.sDly; }
         }
         if (sends) { revUsed = true; dlyUsed = true; }
+        if (duck) c.duckDb = (float) (-20.0 * std::log10 (std::max (1e-6, c.duckG)));
         grPad[(size_t) p] = (float) c.comp.gainReductionDb();
         pkPad[(size_t) p] = std::max (pkPad[(size_t) p], pk);
         inPad[(size_t) p] = std::max (inPad[(size_t) p], inPk);
@@ -278,6 +309,8 @@ public:
 
     void beginBlock (int n)
     {
+        for (auto& a : scAge) if (a < 1e9) a += prevN;
+        prevN = n;
         std::fill (revL.begin(), revL.begin() + n, 0.0f); std::fill (revR.begin(), revR.begin() + n, 0.0f);
         std::fill (dlyL.begin(), dlyL.begin() + n, 0.0f); std::fill (dlyR.begin(), dlyR.begin() + n, 0.0f);
         revUsed = dlyUsed = false;
@@ -365,9 +398,12 @@ private:
     {
         kfx::ParamEq eq; kfx::Vaihekierto ph; kfx::Venytys st; kfx::KompMalli comp;
         bool clipOn = false, fx = false, trOn = false; float clipG = 1, sRev = 0, sDly = 0, g = 1, gT = 1, trA = 0, trS = 0; int tail = 0, out = 0;
+        int scSrc = 0; float scDepth = 0, duckDb = 0; double duckG = 1.0;   // sidechain
         double eF = 0, eS = 0;
     };
     double fs = 48000, bpm = 120;
+    std::array<double, kPadsN> scAge = [] { std::array<double, kPadsN> a; a.fill (1e12); return a; }();
+    int prevN = 0; double scHoldN = 960, scRelN = 12000, scSm = 0.02; bool scGate = false;
     std::array<PadChain, kPadsN> pads;
     std::array<float, kBlk> revL {}, revR {}, dlyL {}, dlyR {};
     bool revUsed = false, dlyUsed = false, first = true, dirtyDly = true, limOn = false, bypassAll = false;

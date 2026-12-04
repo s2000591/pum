@@ -935,6 +935,21 @@ int main (int argc, char** argv)
                 }
                 check (okc, "house-clapit: runko myöhässä (10-30 ms): " + rep);
             }
+            {   // v0.29: sidechain. Padi 13 (hatti) kuuntelee padia 9 (kick): hatti vaimenee kickin iskun jälkeen ja palautuu
+                PumProcessor sc; sc.prepareToPlay (SR, 512);
+                auto lvl = [&] (const AudioBuffer<float>& a, double t0, double t1) { return a.getMagnitude (0, (int) (t0 * SR), (int) ((t1 - t0) * SR)); };
+                const std::vector<Ev> ev { { 0.05, pum::kFirstNote + 12, 127 }, { 0.50, pum::kFirstNote + 12, 127 }, { 0.501, pum::kFirstNote + 8, 127 }, { 1.2, pum::kFirstNote + 12, 127 } };
+                sc.kit.pad[8].p[pum::pMute].store (1.0f);   // kick mykistetty: verho laukeaa silti, ja mittaus näkee vain hatin
+                const auto dry = render (sc, ev, 1.6);
+                sc.kit.pad[12].p[pum::pScSrc].store (9.0f); sc.kit.pad[12].p[pum::pScDepth].store (18.0f);
+                const auto wet = render (sc, ev, 1.6);
+                const float h1 = Decibels::gainToDecibels (lvl (wet, 0.05, 0.12) / jmax (1e-6f, lvl (dry, 0.05, 0.12)));       // ennen kickiä: ennallaan
+                const float h2 = Decibels::gainToDecibels (lvl (wet, 0.503, 0.56) / jmax (1e-6f, lvl (dry, 0.503, 0.56)));    // kickin kanssa: vaimenee
+                const float h3 = Decibels::gainToDecibels (lvl (wet, 1.2, 1.27) / jmax (1e-6f, lvl (dry, 1.2, 1.27)));         // 700 ms myöhemmin: palautunut
+                check (std::abs (h1) < 0.2f && h2 < -10.0f && std::abs (h3) < 1.0f, String::formatted ("sidechain: ennen %.1f dB, iskun kanssa %.1f dB, 700 ms jälkeen %.1f dB", h1, h2, h3));
+                MemoryBlock sb; sc.getStateInformation (sb); PumProcessor s2; s2.setStateInformation (sb.getData(), (int) sb.getSize());
+                check (s2.kit.pad[12].p[pum::pScSrc].load() == 9.0f && s2.kit.pad[12].p[pum::pScDepth].load() == 18.0f && s2.kit.mix[pum::mScRel].load() == 250.0f, "sidechain: tallentuu tilaan, verhon oletukset 20 / 250 ms");
+            }
             // suosikit: lisäys, raja 5, poisto (palautetaan koneen asetukset ennalleen)
             const int g = pum::gKick; const auto before = ca.favs (g);
             for (int i : before) ca.toggleFav (g, i);
