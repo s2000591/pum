@@ -987,6 +987,15 @@ int main (int argc, char** argv)
                 }
                 check (nAll > 0 && nOk == nAll, String::formatted ("vanhat sessiot: %d / %d latautuu oikein ", nOk, nAll) + bad);
             }
+            {   // v0.32: padin kompressorin AUTO
+                PumProcessor pa; pa.prepareToPlay (SR, 512); std::array<float, 8> pv {};
+                const float t0 = pa.kit.pad[8].p[pum::pCompThr].load();
+                const String pm = pa.padCompAuto (8, pv);
+                const float thr = pa.kit.pad[8].p[pum::pCompThr].load();
+                check (pm.startsWith ("PAD COMP AUTO") && pa.kit.pad[8].p[pum::pCompRatio].load() == 4.0f && thr < -2.0f && thr > -40.0f && pv[0] == t0, "PAD COMP AUTO: " + pm.upToFirstOccurrenceOf ("(", false, false));
+                pa.padCompAutoUndo (8, pv);
+                check (pa.kit.pad[8].p[pum::pCompThr].load() == t0 && pa.kit.pad[8].p[pum::pCompRatio].load() == 1.0f, "PAD COMP AUTO: kumoaminen");
+            }
             // suosikit: lisäys, raja 5, poisto (palautetaan koneen asetukset ennalleen)
             const int g = pum::gKick; const auto before = ca.favs (g);
             for (int i : before) ca.toggleFav (g, i);

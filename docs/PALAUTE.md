@@ -254,3 +254,5 @@ A/B-asettelun (ei tunnistetta, 36 arvoa / padi, 31 mikseriarvoa) tiedosto, jolla
 **Jäljellä erästä 4:** lähtöpisteiden haku / suosikit, mitattu / mukailtu -merkintä, AUTO padien kompressoreille, AUTO / GLUE
 taustasäikeeseen, AUTO isännän MIDI-soitosta, PluginEditor.cpp jakoon. Sitten erä 4b (hatin ACOUSTIC-tila, kohta 33), erä 3:n
 README-näytteet, erät 5 ja 6.
+
+**Tehty v0.32.0 (5.12.2026):** erästä 4: AUTO padin kompressorille (padCompAuto: sääntöpohjainen, kaksi renderöintiä, ei hakua).

@@ -1131,6 +1131,51 @@ void PumProcessor::mixAB (int slot)
 
 // ---------------------------------------------------------------------------
 // MIXER-MODUULI: PHASE AUTO ja kohdistus
+namespace { const int kAutoPad[] = { pum::pCompThr, pum::pCompRatio, pum::pCompAtk, pum::pCompRel, pum::pCompMakeup }; }
+void PumProcessor::padCompAutoUndo (int pad, const std::array<float, 8>& prev)
+{
+    int k = 0; for (int i : kAutoPad) kit.pad[(size_t) pad].p[(size_t) i].store (prev[(size_t) k++]);
+}
+juce::String PumProcessor::padCompAuto (int pad, std::array<float, 8>& prev)
+{
+    const juce::ScopedLock sl (offlineLock);
+    if (offlineRate != currentSampleRate()) { offline.prepare (currentSampleRate()); offlineRate = currentSampleRate(); }
+    const double fs = currentSampleRate();
+    offline.setTempo (tempoNow.load());
+    pum::MixSnap ms; readMix (ms, true);
+    auto& a = ms.pad[(size_t) pad];
+    a[pum::pClip] = 0; a[pum::pSendRev] = a[pum::pSendDly] = 0; a[pum::pFxBypass] = 0; a[pum::pScSrc] = 0;
+    ms.mix[pum::mCompRatio] = 1; ms.mix[pum::mMbLow] = ms.mix[pum::mMbMid] = ms.mix[pum::mMbHigh] = 0; ms.mix[pum::mLimit] = 0; ms.mix[pum::mTape] = 0; ms.mix[pum::mBypass] = 0;
+    std::vector<float> L, R;
+    auto hit = [&] ()
+    {
+        const auto& pd = kit.pad[(size_t) pad];
+        offline.setMix (ms);
+        const int n = pum::renderHit (offline, padSnap (kit, pad), pd.p[pum::pLevel].load(), pd.p[pum::pPan].load(),
+                                      lastVel[(size_t) pad].load() > 0 ? lastVel[(size_t) pad].load() : 1.0f, lastSeed[(size_t) pad].load(), L, R, 3.0, pad);
+        float pk = 0; int at = 0;
+        for (int i = 0; i < n; ++i) { const float v = std::max (std::abs (L[(size_t) i]), std::abs (R[(size_t) i])); if (v > pk) { pk = v; at = i; } }
+        int end = at; for (int i = at; i < n; ++i) if (std::max (std::abs (L[(size_t) i]), std::abs (R[(size_t) i])) > 0.01f * pk) end = i;   // viimeinen kohta yli -40 dB
+        return std::pair<float, double> (pk, (end - at) * 1000.0 / fs);
+    };
+    { int k = 0; for (int i : kAutoPad) prev[(size_t) k++] = kit.pad[(size_t) pad].p[(size_t) i].load(); }
+    a[pum::pCompRatio] = 1; a[pum::pCompMakeup] = 0;
+    const auto dry = hit();
+    if (dry.first < 1e-4f) return {};
+    const float pkDb = juce::Decibels::gainToDecibels (dry.first);
+    // huippu ~8 dB kynnyksen yli suhteella 4 = noin 6 dB:n vaimennus huipussa; attack päästää iskun alun läpi
+    const float thr = std::round (juce::jlimit (-48.0f, 0.0f, pkDb - 8.0f) * 2.0f) / 2.0f, ratio = 4.0f;
+    const float atk = dry.second > 150.0 ? 10.0f : 3.0f;
+    const float rel = (float) std::round (juce::jlimit (40.0, 300.0, 0.4 * dry.second));
+    a[pum::pCompThr] = thr; a[pum::pCompRatio] = ratio; a[pum::pCompAtk] = atk; a[pum::pCompRel] = rel;
+    const auto wet = hit();
+    const float loss = pkDb - juce::Decibels::gainToDecibels (std::max (1e-6f, wet.first));
+    const float makeup = std::round (juce::jlimit (0.0f, 9.0f, loss) * 2.0f) / 2.0f;   // huippu takaisin entiselle tasolle
+    auto& pp = kit.pad[(size_t) pad].p;
+    pp[pum::pCompThr].store (thr); pp[pum::pCompRatio].store (ratio); pp[pum::pCompAtk].store (atk); pp[pum::pCompRel].store (rel); pp[pum::pCompMakeup].store (makeup);
+    return "PAD COMP AUTO: THR " + juce::String (thr, 1) + " dB, RATIO 4, ATK " + juce::String (atk, 0) + " ms, REL " + juce::String (rel, 0) + " ms, MAKEUP +" + juce::String (makeup, 1)
+         + " dB  (hit peak " + juce::String (pkDb, 1) + " dB, length " + juce::String (dry.second, 0) + " ms; right-click AUTO = undo)";
+}
 float PumProcessor::phaseSearch (int pad, int ref, double offsetSec, double& gainDb)
 {
     const juce::ScopedLock sl (offlineLock);

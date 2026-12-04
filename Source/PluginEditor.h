@@ -288,6 +288,8 @@ private:
     std::vector<MixSec> mixSections;
     void buildMixRows();
     float inHoldPad = -100.0f, inHoldMaster = -100.0f;   // kompressorien tulotason näyttö (laskeutuu)
+    juce::TextButton padAuto { "AUTO" };   // v0.32: padin kompressorin AUTO
+    std::array<float, 8> padPrev {}; int padPrevPad = -1;
     juce::TextButton cmpGlue { "GLUE" };   // v0.28: house-tyyppinen väyläkompressio (kertapainallus)
     juce::TextButton cmpAuto { "AUTO" }, mbAuto { "AUTO" };   // v0.27: globaalien kompressorien AUTO (kertapainallus; oikea klikkaus = kumoa)
     std::array<float, 8> cmpPrev {}, mbPrev {}; bool cmpHasPrev = false, mbHasPrev = false;
@@ -296,6 +298,7 @@ private:
     void mouseDown (const juce::MouseEvent& e) override   // AUTO-nappien oikea klikkaus = kumoa
     {
         if (! e.mods.isPopupMenu()) return;
+        if (e.eventComponent == &padAuto) { compAutoNow (3, true); return; }
         if (e.eventComponent == &cmpAuto || e.eventComponent == &cmpGlue) compAutoNow (0, true); else if (e.eventComponent == &mbAuto) compAutoNow (1, true);
     }
     juce::TextButton phAuto { "AUTO" }, phAlign { "ALIGN" };   // MIXER-MODUULI: PHASE AUTO ja kohdistus (v0.24)

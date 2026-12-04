@@ -154,6 +154,9 @@ public:
     // Palauttaa selityksen tilariville; tyhjä kuvio = ei muutoksia. prev saa aiemmat arvot (kumoaminen).
     juce::String compAuto (int which, std::array<float, 8>& prev, float glueGr = 6.0f);
     void compAutoUndo (int which, const std::array<float, 8>& prev);
+    // PADIN KOMPRESSORIN AUTO (v0.32, kertapainallus): renderöi padin iskun ja asettaa lähtöpisteen sen huipun ja pituuden mukaan.
+    juce::String padCompAuto (int pad, std::array<float, 8>& prev);
+    void padCompAutoUndo (int pad, const std::array<float, 8>& prev);
     float phaseSearch (int pad, int ref, double offsetSec, double& gainDb);   // vaihtaa: nykyinen talteen, toinen käyttöön (tyhjä B = kopio A:sta)
     std::array<std::atomic<float>, 3> grMb {};
     std::atomic<double> tempoNow { 120.0 };                      // isännän tai sekvensserin tempo (kickin 1/16-decay)                        // lopun kompressorin vaimennus (näyttö)
