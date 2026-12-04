@@ -12,3 +12,12 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    kirkkaus ja tyhjän askeleen pisteen sävy, joka hukkuu. Ehdotus: iskun alkavien sarakkeiden tausta hieman
    vaaleampi (kuten trackereissa joka 4. rivi), tahdin alku vielä selvemmin. Tahtilaji: nyt kiinteä 4/4 ja 16-osat;
    ryhmäkoko (3, 4, 6 ...) voisi olla oma asetuksensa, esim. 3 = kolmimuunteinen tai 12/8-tuntuma.
+3. **Mikseriin perinteinen mikserinäkymä:** kaikkien 16 padin (ja paluuväylien ja masterin) tasot rinnakkain
+   pystyfadereina, mieluiten myös pan, mute / solo ja tasomittari kanavaa kohden. Nyt F12 näyttää vain valitun padin
+   ketjun ja padin tason pitää säätää padikohtaisesti. Huom: mute / solo on jo SUUNNITELMA.md:ssä "ei vielä" -listalla,
+   ja padikohtaisia tasomittareita ei vielä ole (moottori mittaa vain kompressorien vaimennuksen).
+4. **Kompressoreihin indikaattori, mitä ne tekevät ja milloin aktivoituvat:** vaimennusmittari (GR) palkkina tai
+   LEDinä. Nyt vaimennus näkyy vain tekstinä "GR -x.x" osion otsikossa ja vain kun se on yli 0,05 dB, joten sen ohittaa
+   helposti. Koskee padin kompressoria, masterin kompressoria ja monikaistaa (3 kaistaa). Moottori mittaa nämä jo
+   (`grPad`, `grMaster`, `grMb`), joten kyse on lähinnä näytöstä. Hyvä lisä: threshold-viiva tulotasomittarin päällä,
+   jolloin näkee, milloin signaali ylittää kynnyksen.
