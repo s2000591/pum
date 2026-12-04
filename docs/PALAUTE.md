@@ -184,3 +184,15 @@ Auki: (d) sidechain (kohta 20) tekemättä; GLUE-haku kestää muutaman sekunnin
 **PYSYVÄ OHJE (käyttäjä 4.12. klo 23.23):** uusia ominaisuuksia tai niiden NEW-korostuksia EI poisteta ennen käyttäjän lupaa
 ("sitten kun annan luvan kun olen testannut tarpeeksi"). v0.25–v0.26 ehtivät poistaa v0.24:n ja v0.25:n merkit; ne
 palautettiin v0.28.1:ssä (Source/Uutta.h), ja merkit kertyvät nyt versiosta toiseen.
+
+32. **Ideoita seitsemän paketin mittauksesta (4.12. myöhäisilta; ei tehdä ilman lupaa):**
+    (a) **Genretyylit F2-satunnaistukseen** (Styles.h, kuten 80S ROM): HOUSE (svengi 54–56, clapin runko 12–25 ms, hatit
+    −20 dB 40–80 ms / avoin 150–450 ms, GLUE) ja MINIMAL (suora tai 58–66, lyhyet perkussiot −40 dB 55–140 ms, kuiva).
+    Tyyli voisi asettaa myös sekvensserin SWINGin ja master-kompressorin, ei vain äänen parametreja.
+    (b) **Sidechain (kohta 20) mitatulla verholla:** DEPTH 0…−24 dB, HOLD 0–30 % jaksosta, RELEASE, muoto COMP (dbx) / GATE
+    (DS201); laukaisu valitusta padista tai neljäsosista.
+    (c) **GLUE voimakkaammaksi / säädettäväksi** (mitattu ero jopa 4–6 dB, nyt +2 dB) ja **TAPE** master-väriksi (sub +3,7 dB,
+    yläpää −1 dB, crest −2,4 dB).
+    (d) **Velocity-vasteet akustisesta kitistä:** hatin VEL > DECAY ja VEL > TONE (kova = pidempi ja kirkkaampi), virvelin
+    kova isku pidempi; tarkistus nykyisiin oletuksiin (GHOST FEEL osuu samaan suuntaan).
+    (e) **Minimal-perkussiolähtöpisteet** PERC-generaattoriin (klikit ja napsut, −40 dB 55–140 ms).

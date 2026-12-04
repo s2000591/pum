@@ -495,3 +495,60 @@ materiaali "hengittää" sen tahdissa: tämä liimaa clapin, hatit ja kickin sam
 
 Yhteenveto: keinunta = 56 %:n 16-osasvengi + väyläkompression pumppaus neljäsosien tahdissa; clapin istuvuus = alku
 ruudussa, runko 15–30 ms myöhemmin, ja sama kompressori kuin kickillä.
+
+## Seitsemän SampleRadar-pakettia (käyttäjän lataamat, mitattu 4.12.2026 myöhäisillalla)
+
+Minimal House (350), Vintage House & Techno (364), Swung & Skippy (500), Sidechained & Gated (558), Minimal Percussion (399),
+Ultimate Hi-hat (954) ja Drum Samples (934, mukana akustisia kittejä nopeuskerroksin). Työkalu: `tools/samplepack/groove.py`
+(svengin tunnistus: iskujen vaihe neljäsosan sisällä sovitetaan 16-osa- ja 8-osasvengin malleihin).
+
+### Svengi genreittäin (MPC-prosentteina, 50 = suora; Pumin SWING = (MPC − 50) × 4)
+
+| Aineisto | Suoria | 16-osasvengi (10 / 50 / 90 %) | 8-osasvengi |
+|---|---|---|---|
+| House Percussion, sooloraidat (218) | 26 % | 68 %: 53 / 54,8 / 66,5 | 6 % |
+| Minimal House, beatit (63) | **70 %** | 30 %: 55 / 58,5 / 66,5 | – |
+| Minimal House, perkussiot (125) | **90 %** | 6 % (55–60) | 4 % |
+| Vintage House & Techno (73) | 53 % | 47 %: 51 / 52,5 / 64 | – |
+| Ultimate Hi-hat, luupit (276) | 54 % | 46 %: 51 / 53 / 60 | – |
+| Minimal Percussion, rytmiluupit (158) | 53 % | 31 %: 54 / 60,5 / 68 | 16 % (64–74) |
+| Swung: rumpukoneet (DrumBrute, DX, TR-8) | 8 % | 90 %: 59 / 66 / 71 (lähes trioli) | – |
+| Swung: MPC Swing (52) | 17 % | 56 %: 55 / 59,5 / 62 | 27 % (56–74) |
+
+Havainto: perushouse svengaa kevyesti (54–56), **minimal house on useimmiten täysin suora**, ja kun se svengaa, se svengaa
+selvästi enemmän (58–66). Rumpukoneiden oma svengi on lähellä triolia (66).
+
+### Käsittelyn vaikutus: sama luuppi neljällä tavalla (Vintage House & Techno, 82 sarjaa: Neutral / Compressed / Tape / Room)
+
+| Käsittely (Mix-luupit, n = 30) | Crest | RMS | Iskun sisäinen profiili (8 viipaletta) | Spektri |
+|---|---|---|---|---|
+| Compressed | 19,6 → 17,9 dB | +1,9 dB | isku −1,7 dB, välit **+2,5 … +4,5 dB** | 250 Hz – 16 kHz +2,4 … +4,1 dB (välien sisältö nousee) |
+| Tape | 19,6 → 17,2 dB | +1,1 dB | alku +1,9 dB, loppu −1,5 dB | 20–60 Hz **+3,7 dB**, 2–8 kHz −1 dB |
+| Room | 19,6 → 17,1 dB | +2,9 dB | lähes ennallaan | 250–500 Hz +1,4 dB, 2–16 kHz −1 … −1,9 dB |
+
+Compressed vahvistaa House Percussion -mittauksen: väyläkompressio painaa iskua ja nostaa välejä, tässä jopa 4–6 dB:n erolla
+(Pumin GLUE antaa testikuviolla +2,0 dB, joten GLUE voisi olla voimakkaampi tai säädettävä).
+
+### Sidechain-pumppauksen muoto (Sidechained & Gated: padit ja atmosfäärit, 558 luuppia, 1/2, 1/4 ja 1/8)
+
+Syvyys **−15 … −23 dB** (mediaani noin −17 dB neljäsosapumpussa). Pudotus on nopea (alle 1/12 jaksosta). Laitteittain:
+dbx (kompressori): välitön pudotus ja tasainen, eksponentiaalinen palautuminen, −3 dB:iin noin 50–60 % jaksosta pudotuksen
+jälkeen; DS201 (gate): tasainen pohja 20–30 % jaksosta ja sitten nopea palautuminen (−3 dB 10–15 %:ssa). −1 dB saavutetaan
+vasta jakson lopussa (80–95 %). Tämä on suoraan sidechain-idean (PALAUTE 20) verhon malli: DEPTH, HOLD, RELEASE ja muoto.
+
+### Akustinen kitti nopeuskerroksin (Drum Samples, Kit 1 close / Kit 2 room)
+
+- **Suljettu hatti:** kovempi isku on kirkkaampi ja pidempi: painopiste 6,4 → 11 kHz ja −20 dB 38 → 130–170 ms (tasoero 10 dB).
+- **Virveli:** huippu −18 → −4 dB; −20 dB 67 → 88 ms (kova soi pidempään); painopiste laskee hieman (3,0 → 2,1 kHz), koska
+  runko (200 Hz) kasvaa enemmän kuin matto. Ilman mattoa: 195 Hz, −20 dB 110–130 ms.
+- **Kick:** 38 Hz, −40 dB 250–330 ms; kovimmissa iskuissa perustaajuus hyppää 57–60 Hz:iin.
+- Kokoelman mediaanit: akustinen virveli −20 dB 77 ms / −40 dB 187 ms / 1,9 kHz; suljettu hatti 78 / 167 ms / 7,1 kHz; avoin
+  hatti 430 / 746 ms; kick 73 / 246 ms, 42 Hz; rimshot 96 / 249 ms; sidestick 59 / 178 ms.
+
+### Hatit ja minimal-perkussiot (iskut; luvut `docs/mittaukset/hihat_minimalperc_hits.json`)
+
+- Ultimate Hi-hat: suljetut −20 dB 37–78 ms, painopiste 7,0–9,0 kHz (elektroniset ja akustiset samalla alueella); avoimet
+  akustiset −20 dB 300–900 ms, elektroniset 140–200 ms (yksi sarja 680 ms).
+- Minimal Percussion (171 iskua): hyvin lyhyitä (−20 dB 9–23 ms, −40 dB 55–137 ms), painopiste tasaisesti 0,5–8 kHz,
+  kolmannes selvästi sävelellisiä (perustaajuus 400–1000 Hz). Sopii PERC-generaattorin KLIP / KLOP / KLUP-malleille
+  lyhyellä decaylla.
