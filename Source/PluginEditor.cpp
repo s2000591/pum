@@ -2181,12 +2181,47 @@ void PumEditor::applyStart()
     juce::PopupMenu m;
     const auto& s = starts();
     m.addItem (1, "INIT");
+    // v0.34: lähtöpisteitä on yli 240, joten löytämisen avuksi SUOSIKIT, VIIMEISIMMÄT ja TYYPIN MUKAAN (koneen asetukset).
+    // Merkki * nimen perässä = sovitettu mittauksiin (oikea kone tai samplepaketti, docs/SAMPLEPAKETIT.md); muut ovat mukaelmia.
+    auto measured = [] (const Start& st)
+    {
+        static const char* grp[] = { "TR-808", "PSY (MEASURED)", "ROM 80S", "HARDWARE", "DNB / JUNGLE", "TECHNO HITS", "TRANCE" };
+        static const char* nm[] = { "909", "909 B (ROB ROY)", "909 KICK", "909 LONG", "909 SHORT", "909 CLOSED", "909 OPEN", "909 CRASH", "909 RIDE", "707", "808", "808 KICK", "808 SNARE",
+                                    "808 CLOSED", "808 OPEN", "ACOUSTIC HAT CLOSED", "ACOUSTIC HAT HALF", "ACOUSTIC HAT OPEN", "HOUSE CLAP LATE", "MINIMAL CLAP", "DR-110 CLOSED", "DR-110 OPEN" };
+        for (auto* g : grp) if (juce::String (st.group) == g) return true;
+        for (auto* n : nm) if (juce::String (st.name) == n) return true;
+        return false;
+    };
+    auto label = [&] (int i) { return juce::String (s[(size_t) i].name) + (measured (s[(size_t) i]) ? " *" : ""); };
+    auto indexOf = [&] (const juce::String& n) { for (int i = 0; i < (int) s.size(); ++i) if (n == s[(size_t) i].name) return i; return -1; };
+    juce::StringArray favs, recent;
+    favs.addTokens (proc.settingString ("startFavs"), "|", ""); recent.addTokens (proc.settingString ("startRecent"), "|", "");
+    favs.removeEmptyStrings(); recent.removeEmptyStrings();
+    const juce::String curName = proc.padNames[ctx.pad];
+    {
+        juce::PopupMenu fm;
+        for (auto& f : favs) if (const int i = indexOf (f); i >= 0) fm.addItem (i + 1, label (i));
+        if (indexOf (curName) >= 0) { fm.addSeparator(); fm.addItem (900001, (favs.contains (curName) ? "REMOVE \"" : "ADD \"") + curName + (favs.contains (curName) ? "\" FROM FAVORITES" : "\" TO FAVORITES")); }
+        m.addSubMenu ("FAVORITES (" + juce::String (favs.size()) + ")" + (ui::newOn (ctx) && pum::uutta::key ("starts.find") ? "   [NEW]" : ""), fm);
+        juce::PopupMenu rm; for (auto& f : recent) if (const int i = indexOf (f); i >= 0) rm.addItem (i + 1, label (i));
+        m.addSubMenu ("RECENT", rm, recent.size() > 0);
+        juce::PopupMenu tm;
+        for (int c = 0; c < 8; ++c)
+        {
+            juce::PopupMenu cm; int n = 0;
+            for (int i = 1; i < (int) s.size(); ++i) if (s[(size_t) i].category == c) { cm.addItem (i + 1, label (i)); ++n; }
+            if (n > 0) tm.addSubMenu (juce::String (categoryName (c)) + " (" + juce::String (n) + ")", cm);
+        }
+        m.addSubMenu ("BY TYPE", tm);
+        m.addSeparator();
+        m.addSectionHeader ("BY STYLE   (* = calibrated to measurements)");
+    }
     juce::StringArray groups;
     for (auto& st : s) if (juce::String (st.group).isNotEmpty()) groups.addIfNotAlreadyThere (st.group);
     for (auto& gname : groups)
     {
         juce::PopupMenu sub;
-        for (int i = 0; i < (int) s.size(); ++i) if (gname == s[(size_t) i].group) sub.addItem (i + 1, s[(size_t) i].name);
+        for (int i = 0; i < (int) s.size(); ++i) if (gname == s[(size_t) i].group) sub.addItem (i + 1, label (i));
         const bool fresh = ui::newOn (ctx) && ((gname == "TR-808" && pum::uutta::key ("starts.tr808")) || (gname == "HOUSE" && pum::uutta::key ("starts.house")) || (gname == "MINIMAL" && pum::uutta::key ("starts.minimal")));
         m.addSubMenu (fresh ? gname + "   [NEW]" : gname, sub);
     }
@@ -2195,7 +2230,21 @@ void PumEditor::applyStart()
     {
         if (sp == nullptr || r <= 0) return;
         auto& e = *sp;
+        if (r == 900001)   // suosikki päälle / pois (nykyisen padin lähtöpiste)
+        {
+            juce::StringArray f; f.addTokens (e.proc.settingString ("startFavs"), "|", ""); f.removeEmptyStrings();
+            const juce::String n = e.proc.padNames[e.ctx.pad];
+            if (f.contains (n)) f.removeString (n); else f.add (n);
+            e.proc.setSetting ("startFavs", f.joinIntoString ("|"));
+            e.ctx.status ((f.contains (n) ? "START FAVORITE ADDED: " : "START FAVORITE REMOVED: ") + n);
+            return;
+        }
         const auto& st = starts()[(size_t) r - 1];
+        {
+            juce::StringArray rc; rc.addTokens (e.proc.settingString ("startRecent"), "|", ""); rc.removeEmptyStrings();
+            rc.removeString (st.name); rc.insert (0, st.name); while (rc.size() > 10) rc.remove (rc.size() - 1);
+            e.proc.setSetting ("startRecent", rc.joinIntoString ("|"));
+        }
         const auto L = makeStart (r - 1);
         for (int l = 0; l < kLayers; ++l) writeLayer (e.proc.kit.pad[(size_t) e.ctx.pad].layer[(size_t) l], L[(size_t) l]);
         e.proc.padNames.set (e.ctx.pad, st.name);

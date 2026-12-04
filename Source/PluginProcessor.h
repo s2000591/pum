@@ -101,6 +101,7 @@ public:
     bool isFav (int gen, int idx) const;
     bool toggleFav (int gen, int idx);   // false = lista täynnä
     bool anyFavs() const;
+    juce::String settingString (const juce::String& key) const;   // koneen asetus tekstinä (tyhjä = ei asetettu)
     bool newMarkersOn() const;   // uusien ominaisuuksien NEW-merkit (Uutta.h)
     double uiScale() const;
     juce::CriticalSection embedLock;

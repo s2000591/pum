@@ -526,6 +526,7 @@ bool PumProcessor::toggleFav (int gen, int idx)
     setSetting ("favs" + juce::String (gen), t.joinIntoString (","));
     return true;
 }
+juce::String PumProcessor::settingString (const juce::String& key) const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getValue (key) : juce::String(); }
 void PumProcessor::setSetting (const juce::String& key, const juce::var& v)
 {
     if (auto* s = settings.getUserSettings()) { s->setValue (key, v); s->saveIfNeeded(); }

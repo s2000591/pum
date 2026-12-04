@@ -276,6 +276,9 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **5.12.2026, v0.34.0:** F8-lähtöpistevalikkoon **FAVORITES** (nykyisen padin lähtöpisteen saa suosikiksi), **RECENT** (10
+  viimeisintä) ja **BY TYPE** (kick, snare, hat ...). Nimen perässä **\*** = sovitettu mittauksiin (oikea kone tai samplepaketti);
+  muut ovat mukaelmia.
 - **5.12.2026, v0.33.0:** hatin **ACOUSTIC-tila** (AMP-osio): **VEL > TONE** (hiljainen isku on tummempi) ja **OPENNESS**
   (yksi säädin kiinni → puoliavoin → auki). Lähtöpisteet ACOUSTIC HAT CLOSED / HALF / OPEN käyttävät näitä; alueet mitattu
   akustisista hateista (suljettu -20 dB 73 ms, avoin 487 ms ja hieman tummempi).

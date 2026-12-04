@@ -269,3 +269,10 @@ ehdotetussa järjestyksessä: hatin ACOUSTIC-tila (33), erän 4 loput, README-n�
 2^(2,75 x arvo) ja tummentaa 0,35 okt; VEL > TONE laskee hatin alipäästöä (Engine, ROMin jälkeen). Sovitus: suljettu kova
 -20 dB 73 ms (mitattu 73), painopiste 7,4 kHz (8,2); avoin 369 ms (487) / 6,8 kHz (6,9); hiljainen isku ~0,9 okt tummempi.
 Ei tehty: pedaalin "tsik", kaksi lautasta / kapulan kohta (vaatisi oman generaattorin).
+
+**Tehty v0.34.0 (5.12.2026):** erästä 4: lähtöpistevalikon FAVORITES / RECENT / BY TYPE (koneen asetukset startFavs, startRecent)
+ja mitattu-merkki (*) ryhmän tai nimen mukaan (lista PumEditorin valikkokoodissa: pidettävä ajan tasalla, kun lähtöpisteitä
+kalibroidaan). Varsinaista tekstihakua ei ole (ponnahdusvalikossa ei voi kirjoittaa). Testattu vain kääntämällä: valikkoa ei näy
+kuvakaappauksissa.
+**Jäljellä:** erä 4: AUTO / GLUE taustasäikeeseen, AUTO isännän MIDI-soitosta, PluginEditor.cpp jakoon; erä 3: README-näytteet;
+erät 5 ja 6; kohta 34 (MRG LPF/a) odottaa videota.
