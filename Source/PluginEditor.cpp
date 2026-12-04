@@ -684,8 +684,10 @@ void EnvEditor::paintCymbal (juce::Graphics& g)
     const float speed = std::exp2 (ctx.get (iHatTune) / 12.0f);
     const float decMs = ctx.get (iHatDecay) / (lin ? speed : 1.0f), romMs = 1000.0f * ctx.get (iHatRomLen) / speed;
     const float viewMs = juce::jlimit (50.0f, 6000.0f, std::max (std::min (decMs, romMs * 1.6f), romMs) * 1.15f);
+    const float curve = juce::jlimit (-1.0f, 1.0f, ctx.get (iHatCurve)), curveT = std::max (1.0f, (lin ? 1.0f : 0.7f) * decMs);
     g.setColour (c.bright); g.setFont (mono (13.0f));
-    g.drawText (juce::String (lin ? "LINEAR " : "EXP ") + formatValue (*descFor (iHatDecay), decMs) + "   ROM " + formatValue (*descFor (iHatRomLen), romMs / 1000.0f),
+    g.drawText (juce::String (lin ? "LINEAR " : "EXP ") + (std::abs (curve) > 0.005f ? "CURVE " + juce::String (juce::roundToInt (curve * 100.0f)) + "% " : juce::String())
+                    + formatValue (*descFor (iHatDecay), decMs) + "   ROM " + formatValue (*descFor (iHatRomLen), romMs / 1000.0f),
                 60, 3, getWidth() - 66, 18, juce::Justification::right);
     const auto r = plot();
     g.setColour (c.dim.withAlpha (0.35f));
@@ -696,6 +698,12 @@ void EnvEditor::paintCymbal (juce::Graphics& g)
     {
         const float t = viewMs * i / 240.0f;
         float v = lin ? std::max (0.0f, 1.0f - t / decMs) : std::exp (-6.9078f * t / decMs);
+        if (curve != 0.0f)   // DECAY CURVE: sama muoto kuin moottorissa (Engine.h, hatin ääni)
+        {
+            const float u = t / curveT;
+            v *= curve > 0.0f ? (u >= 1.0f ? 0.0f : (lin ? 1.0f : std::pow (10.0f, 3.0f * curve * std::min (1.0f, u))) * std::pow (1.0f - u, 3.0f * curve))
+                              : 1.0f + 0.8f * curve + (-0.8f * curve) * std::exp (-u * 14.0f);
+        }
         if (t > romMs) v = 0.0f;
         // näytetään desibeleinä (-60..0 dB), kuten korva kuulee
         const float y = juce::jlimit (0.0f, 1.0f, 1.0f + 20.0f * std::log10 (std::max (1e-6f, v)) / 60.0f);
@@ -712,7 +720,7 @@ void EnvEditor::paintCymbal (juce::Graphics& g)
         g.drawText ("ROM END", (int) x + 3, (int) r.getY() + 2, 70, 12, juce::Justification::left);
     }
     g.setColour (c.dim); g.setFont (mono (11.0f));
-    g.drawText ("dB scale, 0 .. -60 dB   (AMP: DECAY, DECAY SHAPE; CORE: ROM LEN)", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
+    g.drawText ("dB scale, 0 .. -60 dB   (AMP: DECAY, DECAY SHAPE, DECAY CURVE; CORE: ROM LEN)", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
 }
 
 // oheisrumpu: moodit taajuusakselilla (korkeus = taso, kirkkaus = soiton pituus), sävel ja nuotti
@@ -1323,7 +1331,7 @@ void PumEditor::setLayerValue (int idx, float v)
     }
     if (idx == iGen || idx == iLevel || idx == iMute) layers.repaint();
     if (viewGen() != before || idx == iHatType || idx == iKModel || idx == iPcModel) { refreshAll(); envEd.repaint(); }
-    if (viewGen() == gKick || viewGen() == gSnare || viewGen() == gPerc) envEd.repaint();
+    if (viewGen() == gKick || viewGen() == gHat || viewGen() == gSnare || viewGen() == gPerc) envEd.repaint();
     updateGenPanels();
 }
 

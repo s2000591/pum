@@ -276,6 +276,8 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **4.12.2026, v0.22.1:** bugikorjaus: hatin ja symbaalin verhonäyttö piirtää DECAY CURVE -säätimen vaikutuksen
+  (sama kaava kuin äänessä) ja päivittyy hatin säätimiä käännettäessä.
 - **3.12.2026, v0.22.0:** generaattorien muutokset samplepakettien mittauksista (kaikki oletuksena pois, vanhat
   äänet ennallaan). Virveli: **WIRE DAMP** (häntä tummenee) ja **HOLD** (tiivis runko, iskun kärki ei hallitse).
   Hatti ja symbaali: **DECAY CURVE** (kupera kuten sample-hateissa, tai kovera) ja **WIDTH** (häntä levenee,

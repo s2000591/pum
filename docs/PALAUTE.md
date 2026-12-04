@@ -27,7 +27,8 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    lopussa. Matemaattisesti oikein, käytännössä harhaanjohtava, koska valinnan nimet viittaavat amplitudin muotoon.
    Korjausvaihtoehdot: (a) piirretään amplitudi lineaarisella asteikolla (käyrä näyttää nimensä mukaiselta),
    (b) molemmat: amplitudi kiinteänä ja dB katkoviivana, (c) nimet vaihdetaan kuvaamaan kuulokuvaa. Ehdotus: (b).
-   Sama tarkistettava muista verhonäytöistä. Huom: DECAY CURVE (v0.22) ei vielä näy käyrässä lainkaan.
+   Sama tarkistettava muista verhonäytöistä. DECAY CURVE (v0.22) ei näkynyt käyrässä lainkaan, eikä hattinäkymä päivittynyt säätäessä: **bugi korjattu v0.22.1**
+   (käyrä piirretään samalla kaavalla kuin moottori). dB- vai amplitudinäyttö on yhä auki.
 6. **Mikserinäkymään (kohta 3) pikasäätimet äänelle:** jokaisen kanavan liuskassa 2–5 tärkeintä äänen parametria
    (esim. TUNE, TILT, DECAY), joilla ääntä voi viilata suoraan mikseristä menemättä padin editoriin, sekä pääsy padin
    täyteen editoriin (esim. klikkaus kanavan nimeen). Parametrit valitaan generaattorikohtaisesti, esim.:
