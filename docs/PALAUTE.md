@@ -180,3 +180,7 @@ oikean klikkauksen valikko; HOUSE 24 % = MPC 56 %), (b) kolme house-clapia (pä�
 (c) MASTER COMP GLUE (compAuto (2)): ensimmäinen arvaus ATTACK 30 ms / RELEASE 8-osa nosti välejä vain +0,4 dB, joten nyt
 kokeillaan ATTACK 3 / 10 ms × RELEASE puolikas / koko 16-osa ja valitaan paras (testikuviolla +2,0 dB, ATK 3 ms, REL 63 ms).
 Auki: (d) sidechain (kohta 20) tekemättä; GLUE-haku kestää muutaman sekunnin (käyttöliittymä odottaa sen ajan).
+
+**PYSYVÄ OHJE (käyttäjä 4.12. klo 23.23):** uusia ominaisuuksia tai niiden NEW-korostuksia EI poisteta ennen käyttäjän lupaa
+("sitten kun annan luvan kun olen testannut tarpeeksi"). v0.25–v0.26 ehtivät poistaa v0.24:n ja v0.25:n merkit; ne
+palautettiin v0.28.1:ssä (Source/Uutta.h), ja merkit kertyvät nyt versiosta toiseen.

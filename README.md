@@ -276,6 +276,7 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **4.12.2026, v0.28.1:** NEW-merkit palautettu kaikille v0.24–v0.28:n uusille ominaisuuksille; merkit pysyvät, kunnes käyttäjä antaa luvan poistaa.
 - **4.12.2026, v0.28.0:** house-mittauksesta (docs/SAMPLEPAKETIT.md): **MASTER COMP GLUE** (F12 CHAIN, kertapainallus):
   väyläkompressio, joka nostaa iskujen välejä kickin tahdissa (tilarivi kertoo, paljonko). **SWING-pikavalinnat**
   (sekvensserin SWING-rivin oikea klikkaus): HOUSE 24 % = MPC 56 % ym. Uudet clapit ryhmään HOUSE: **HOUSE CLAP LATE,

@@ -1,7 +1,7 @@
 // UUDET OMINAISUUDET -KOROSTUS (testauksen apu; käyttäjä 4.12.2026: "näin aina jatkossakin").
 //
 // Jokainen uusi ominaisuus lisätään tähän, ja käyttöliittymä merkitsee sen (NEW-merkki ja kirkas reunaviiva).
-// Kun uusi versio tehdään, edellisen version merkinnät poistetaan ja tilalle tulevat uudet. SETUP: NEW MARKERS
+// (Vanha käytäntö "edellisen version merkinnät poistetaan" on kumottu, ks. alla.) SETUP: NEW MARKERS
 // ON / OFF (koneen asetus, oletus ON). Merkinnät eivät vaikuta ääneen eivätkä tilaan.
 #pragma once
 #include <cstring>
@@ -10,22 +10,33 @@
 
 namespace pum::uutta
 {
-constexpr const char* kVersion = "0.28.0";
+constexpr const char* kVersion = "0.28.1";
+
+// KÄYTTÄJÄN OHJE 4.12.2026: merkintöjä EI poisteta uuden version myötä. Ne pysyvät, kunnes käyttäjä antaa luvan
+// ("kun olen testannut tarpeeksi"). Uudet lisätään vanhojen perään.
 
 // kerroksen parametrit (descs-indeksit)
-inline bool layer (int i) { return i == iHatWave || i == iSnTone2; }   // v0.26 (jätetty v0.27:ään: julkaistu samana iltana, testaamatta): WAVE 808, 808 TONE
+inline bool layer (int idx)
+{
+    return idx == iSnGhost || idx == iPcMaterial || idx == iPcModel /* KELLO */ || idx == iBodyType /* MS-20 LP */   // v0.24
+        || idx == iHatWave /* WAVE 808 */ || idx == iSnTone2 /* 808 TONE */;                                        // v0.26
+}
 // padin ketjun parametrit (F12 CHAIN)
-inline bool pad (int) { return false; }
+inline bool pad (int idx) { return idx == pTrAtk || idx == pTrSus; }                                                // v0.24
 // kitin mikseri (F12 CHAIN)
-inline bool mix (int) { return false; }
+inline bool mix (int idx) { return idx == mPhRot || idx == mPhBand; }                                               // v0.24
 // muut käyttöliittymän kohdat avaimella
 inline bool key (const char* k)
 {
     static const char* keys[] = {
+        "chain.phaseauto", "chain.align", "chain.threshold",          // v0.24: vaihekierto, kynnysviiva
+        "mixer.quick", "mixer.lufs", "mixer.ab", "mixer.group",        // v0.24: mikserinäkymä
+        "env.perc", "env.sample",                                      // v0.24: soittokohta
+        "setup.newmarkers",                                            // v0.24
+        "seq.mutesolo", "seq.namemenu", "env.hatdrag", "header.version",   // v0.25
         "starts.tr808",                                                // v0.26: lähtöpisteryhmä TR-808
-        "mixer.favs",                                                  // v0.27: suosikkiparametrit (editorin oikea klikkaus -> mikserin FAVS-sivu)
-        "chain.glue", "seq.swingquick", "starts.house",               // v0.28: GLUE, SWING-pikavalinnat, uudet house-clapit
-        "chain.compauto",                                              // v0.27: MASTER COMP ja MULTIBAND AUTO
+        "mixer.favs", "chain.compauto",                                // v0.27: suosikit, kompressorien AUTO
+        "chain.glue", "seq.swingquick", "starts.house",               // v0.28: GLUE, SWING-pikavalinnat, house-clapit
     };
     for (auto* x : keys) if (std::strcmp (x, k) == 0) return true;
     return false;
