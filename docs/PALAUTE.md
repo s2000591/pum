@@ -28,3 +28,9 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    Korjausvaihtoehdot: (a) piirretään amplitudi lineaarisella asteikolla (käyrä näyttää nimensä mukaiselta),
    (b) molemmat: amplitudi kiinteänä ja dB katkoviivana, (c) nimet vaihdetaan kuvaamaan kuulokuvaa. Ehdotus: (b).
    Sama tarkistettava muista verhonäytöistä. Huom: DECAY CURVE (v0.22) ei vielä näy käyrässä lainkaan.
+6. **Mikserinäkymään (kohta 3) pikasäätimet äänelle:** jokaisen kanavan liuskassa 2–5 tärkeintä äänen parametria
+   (esim. TUNE, TILT, DECAY), joilla ääntä voi viilata suoraan mikseristä menemättä padin editoriin, sekä pääsy padin
+   täyteen editoriin (esim. klikkaus kanavan nimeen). Parametrit valitaan generaattorikohtaisesti, esim.:
+   kick TUNE, DECAY, PITCH; virveli TUNE, SNAP, WIRE DECAY; hatti TUNE, DECAY, TONE / TILT; taputus BODY, TAIL;
+   sampleri PITCH, START, DECAY. Määrä 2–5 generaattorin mukaan. Avoin kysymys: kiinteä valinta vai käyttäjän
+   valittavissa (esim. oikea klikkaus parametriin -> "näytä mikserissä").
