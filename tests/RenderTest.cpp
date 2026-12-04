@@ -146,6 +146,13 @@ int main (int argc, char** argv)
         auto gap = [] (const std::vector<float>& x) { float pk = 0; for (auto v : x) pk = std::max (pk, std::abs (v)); double mn = 1e9; const int w = (int) (0.002 * SR);
             for (int a = (int) (0.003 * SR); a + w < (int) (0.025 * SR) && a + w < (int) x.size(); a += w / 2) { double e = 0; for (int i = a; i < a + w; ++i) e += x[(size_t) i] * x[(size_t) i]; mn = std::min (mn, std::sqrt (e / w)); } return 20 * std::log10 (mn / pk + 1e-9); };
         check (gap (L1) > gap (L0) + 6.0, String::formatted ("taputus: SMEAR täyttää purskeiden välit (hiljaisin väli %.1f -> %.1f dB)", gap (L0), gap (L1)));
+        // TILT (4.12.): derivaatan energia / kokonaisenergia = kirkkaus; taso pysyy suunnilleen
+        auto bright = [] (const std::vector<float>& x) { double d = 0, e = 0; for (size_t i = 1; i < x.size(); ++i) { d += std::pow (x[i] - x[i - 1], 2.0); e += x[i] * x[i]; } return 10 * std::log10 (d / std::max (1e-20, e)); };
+        auto rms = [] (const std::vector<float>& x) { double e = 0; for (auto v : x) e += v * v; return 10 * std::log10 (e / std::max<size_t> (1, x.size()) + 1e-20); };
+        std::vector<float> L2, R2;
+        hitOf ("909", { { pum::iClapTilt, 6.0f } }, L1, R1); hitOf ("909", { { pum::iClapTilt, -6.0f } }, L2, R2);
+        check (bright (L1) > bright (L0) + 0.6 && bright (L2) < bright (L0) - 1.2 && std::abs (rms (L1) - rms (L0)) < 4 && std::abs (rms (L2) - rms (L0)) < 4,
+               String::formatted ("taputus: TILT +6 / -6 dB kirkastaa / tummentaa (%.1f / %.1f / %.1f dB), taso %.1f / %.1f dB", bright (L2), bright (L0), bright (L1), rms (L2) - rms (L0), rms (L1) - rms (L0)));
     }
     { // sekvensseri: haamu, rulla, 32 askelta, groove, VARY ja tila
         auto setup = [] (PumProcessor& pr)

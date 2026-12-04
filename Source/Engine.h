@@ -247,6 +247,10 @@ public:
         if (exc > 0.001f) { exciter.prepare (fs); exciter.set (exc, 3500.0); }
         haasD = (int) std::lround (P (iHaas) * 0.001 * fs); haas.clear();
         width = P (iWidth);
+        // TILT: yksinapainen jako 1,5 kHz:ssä, matala -t/2 dB ja korkea +t/2 dB
+        tiltOn = std::abs (P (iClapTilt)) > 0.05f;
+        tiltLoG = std::pow (10.0f, -std::clamp (P (iClapTilt), -12.0f, 12.0f) / 40.0f); tiltHiG = 1.0f / tiltLoG;
+        tiltA = 1.0f - std::exp (-2.0f * (float) kPi * 1500.0f / (float) fs); tiltZ[0] = tiltZ[1] = 0.0f;
         smear = std::clamp (P (iSmear), 0.0f, 1.0f);
         if (smear > 0.001f) { smearD[0].set (fs, 3.1, 4.7, 7.3, 0.62f); smearD[1].set (fs, 3.3, 5.1, 6.9, 0.62f); for (auto& d : smearD) d.clear(); }
         combMix = P (iCombMix); combFb = P (iCombFb);
@@ -349,6 +353,7 @@ public:
                 x += tailSig;
                 if (notchD > 0.001f) { double nb, nh; notch[c].tick (x, nb, nh); const float nt = x - (float) (notch[c].k * nb); x += notchD * (nt - x); }
                 const double l = lp[c].tick (x, bp, hv); x = (float) l;
+                if (tiltOn) { tiltZ[c] += tiltA * (x - tiltZ[c]); x = tiltZ[c] * tiltLoG + (x - tiltZ[c]) * tiltHiG; }
                 ch[c] = x;
             }
             // transientti: nopea / hidas verhonseuraaja
@@ -475,6 +480,7 @@ private:
     kfx::Exciter exciter; float exc = 0;
     Delay haas; int haasD = 0; float width = 1;
     Diffuser smearD[2]; float smear = 0;
+    bool tiltOn = false; float tiltLoG = 1, tiltHiG = 1, tiltA = 0.2f, tiltZ[2] {};   // TILT
     Delay comb[2]; int combD = 100; float combMix = 0, combFb = 0;
     kfx::Svf chord[2][4]; int chordN = 0; float chordMix = 0, chordGain = 1; double chordRing = 0;
     float gL = 1, gR = 1, fade = 1, fadeStep = 0;

@@ -693,7 +693,7 @@ void EnvEditor::paintCymbal (juce::Graphics& g)
     g.setColour (c.dim.withAlpha (0.35f));
     for (int i = 1; i < 4; ++i) g.drawHorizontalLine ((int) (r.getY() + r.getHeight() * i / 4), r.getX(), r.getRight());
     g.setColour (c.dim); g.drawRect (r, 1.0f);
-    juce::Path p;
+    juce::Path p, pdb;
     for (int i = 0; i <= 240; ++i)
     {
         const float t = viewMs * i / 240.0f;
@@ -705,10 +705,17 @@ void EnvEditor::paintCymbal (juce::Graphics& g)
                               : 1.0f + 0.8f * curve + (-0.8f * curve) * std::exp (-u * 14.0f);
         }
         if (t > romMs) v = 0.0f;
-        // näytetään desibeleinä (-60..0 dB), kuten korva kuulee
-        const float y = juce::jlimit (0.0f, 1.0f, 1.0f + 20.0f * std::log10 (std::max (1e-6f, v)) / 60.0f);
-        const auto pt = juce::Point<float> (r.getX() + r.getWidth() * i / 240.0f, r.getBottom() - r.getHeight() * y);
-        if (i == 0) p.startNewSubPath (pt); else p.lineTo (pt);
+        // kiinteä = amplitudi (LINEAR näyttää suoralta, EXP kaarelta), katkoviiva = desibelit (-60..0 dB, kuten korva kuulee)
+        const float x = r.getX() + r.getWidth() * i / 240.0f;
+        const float yDb = juce::jlimit (0.0f, 1.0f, 1.0f + 20.0f * std::log10 (std::max (1e-6f, v)) / 60.0f);
+        const auto pt = juce::Point<float> (x, r.getBottom() - r.getHeight() * juce::jlimit (0.0f, 1.0f, v));
+        const auto pd = juce::Point<float> (x, r.getBottom() - r.getHeight() * yDb);
+        if (i == 0) { p.startNewSubPath (pt); pdb.startNewSubPath (pd); } else { p.lineTo (pt); pdb.lineTo (pd); }
+    }
+    {
+        juce::Path dashed; const float dl[] = { 4.0f, 4.0f };
+        juce::PathStrokeType (1.0f).createDashedStroke (dashed, pdb, dl, 2);
+        g.setColour (c.dim); g.fillPath (dashed);
     }
     if (ctx.proc.crtOn()) { g.setColour (c.mid.withAlpha (0.2f)); g.strokePath (p, juce::PathStrokeType (3.5f)); }
     g.setColour (c.mid); g.strokePath (p, juce::PathStrokeType (1.5f));
@@ -720,7 +727,7 @@ void EnvEditor::paintCymbal (juce::Graphics& g)
         g.drawText ("ROM END", (int) x + 3, (int) r.getY() + 2, 70, 12, juce::Justification::left);
     }
     g.setColour (c.dim); g.setFont (mono (11.0f));
-    g.drawText ("dB scale, 0 .. -60 dB   (AMP: DECAY, DECAY SHAPE, DECAY CURVE; CORE: ROM LEN)", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
+    g.drawText ("solid = amp, dashed = dB 0..-60   AMP: DECAY, SHAPE, CURVE; CORE: ROM LEN", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
 }
 
 // oheisrumpu: moodit taajuusakselilla (korkeus = taso, kirkkaus = soiton pituus), sävel ja nuotti

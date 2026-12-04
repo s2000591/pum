@@ -29,7 +29,8 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    Korjausvaihtoehdot: (a) piirretään amplitudi lineaarisella asteikolla (käyrä näyttää nimensä mukaiselta),
    (b) molemmat: amplitudi kiinteänä ja dB katkoviivana, (c) nimet vaihdetaan kuvaamaan kuulokuvaa. Ehdotus: (b).
    Sama tarkistettava muista verhonäytöistä. DECAY CURVE (v0.22) ei näkynyt käyrässä lainkaan, eikä hattinäkymä päivittynyt säätäessä: **bugi korjattu v0.22.1**
-   (käyrä piirretään samalla kaavalla kuin moottori). dB- vai amplitudinäyttö on yhä auki.
+   (käyrä piirretään samalla kaavalla kuin moottori). **v0.23.0: (b) tehty:** amplitudi kiinteänä, dB katkoviivana. Kickin ja virvelin
+   näytöt jäävät dB-asteikolle: niissä ei ole LIN / EXP -valintaa, joten nimet eivät johda harhaan.
 6. **Mikserinäkymään (kohta 3) pikasäätimet äänelle:** jokaisen kanavan liuskassa 2–5 tärkeintä äänen parametria
    (esim. TUNE, TILT, DECAY), joilla ääntä voi viilata suoraan mikseristä menemättä padin editoriin, sekä pääsy padin
    täyteen editoriin (esim. klikkaus kanavan nimeen). Parametrit valitaan generaattorikohtaisesti, esim.:
@@ -49,5 +50,8 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    1,5 kHz:n ympäri), (b) TONE ja TILT näkyvälle paikalle (osion alkuun tai omaksi pikasäädöksi, ks. kohta 6),
    (c) LEVEL TILT -> esim. BURST DYNAMICS, jotta sitä ei sekoita sävyyn. Tarkistettava sama muista generaattoreista:
    onko jokaisella yksi selvä sävynsäätö.
+   **Tehty v0.23.0:** FILTER-osion alkuun TONE ja uusi **TILT** (±12 dB, 1,5 kHz:n ympäri; 0 = vanha ääni),
+   LEVEL TILT -> **BURST DYNAMICS**. Muut: hatti TONE + TILT, perc TONE, kick ja virveli LP FREQ (ja virvelin
+   WIRE TONE), sampleri: katso mikserin pikasäätimet.
 9. **Koko ohjelman tilan tallennus ja jatkaminen myöhemmin** (nappi). SETUP-sivulle SESSION: SAVE / LOAD
    (.pum-tiedosto: kitti, sekvenssi, mikseri, asetukset; samplet tallennuksen EMBED-asetuksen mukaan).

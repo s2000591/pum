@@ -78,6 +78,7 @@ enum Idx
     // generaattorien jatko (3.12.2026, samplepakettien mittauksista): 0 = pois, joten vanhat tilat soivat ennallaan.
     // Samplerin jatko päättyy 478:aan.
     iSnWireDamp = 480, iSnHold, iHatCurve, iHatWidth, iSmear,
+    iClapTilt = 485,                 // 4.12.2026: taputuksen sävynkallistus (0 = pois)
 };
 enum EnvId { eBurst = 0, eTail = 1, eFilter = 2 };
 constexpr int envIdx (int e) { return iEnvBase + e * kEnvStride; }
@@ -228,13 +229,15 @@ inline const std::vector<Desc>& descs()
         { iBursts, "BURSTS", "COUNT", 1, kMaxBursts, 4, 0, uInt, 3, 5, nullptr, 0, "Purskeiden määrä yhdessä taputuksessa (808/909: 3-4)." },
         { iSpacing, "BURSTS", "SPACING", 1, 60, 10, 12, uMs, 6, 18, nullptr, 0, "Purskeiden väli." },
         { iSpaceSkew, "BURSTS", "SPACE SKEW", -0.5f, 0.5f, 0, 0, uPct, -0.25f, 0.25f, nullptr, 0, "Välit kiihtyvät (-) tai hidastuvat (+) purske purskeelta." },
-        { iTilt, "BURSTS", "LEVEL TILT", -1, 1, 0, 0, uPct, -0.6f, 0.4f, nullptr, 0, "Purskeiden tasot hiljenevät (-) tai voimistuvat (+)." },
+        { iTilt, "BURSTS", "BURST DYNAMICS", -1, 1, 0, 0, uPct, -0.6f, 0.4f, nullptr, 0, "Purskeiden tasot hiljenevät (-) tai voimistuvat (+) purskeesta toiseen. Ei sävynsäätö: sävy = FILTER TONE ja TILT." },
         { iBurstLen, "BURSTS", "LENGTH", 2, 80, 12, 15, uMs, 6, 25, nullptr, 0, "Yhden purskeen pituus (muoto piirretään BURST-verhoon)." },
         { iLenSkew, "BURSTS", "LEN SKEW", -0.5f, 0.5f, 0, 0, uPct, -0.25f, 0.3f, nullptr, 0, "Myöhemmät purskeet lyhenevät (-) tai pitenevät (+)." },
         { iBurstShift, "BURSTS", "TONE SHIFT", -4, 4, 0, 0, uSemi, -1.5f, 1.5f, nullptr, 0, "Jokainen purske hieman eri sävyinen: kämmenresonanssin siirto purskeittain." },
         { iThreshMode, "BURSTS", "TRIGGER", 0, 1, 0, 0, uChoice, 0, 1, threshNames(), 2, "TIME = purskeet välin mukaan. THRESHOLD = seuraava purske laukeaa, kun edellinen on laskenut kynnykseen (Doepfer A-143-1 -henkinen ketju)." },
         { iThreshold, "BURSTS", "THRESHOLD", 0.02f, 0.9f, 0.15f, 0, uPct, 0.05f, 0.4f, nullptr, 0, "THRESHOLD-tilan kynnys." },
         // FILTER
+        { iTone, "FILTER", "TONE", -2, 2, 0, 0, uOct, -0.7f, 0.7f, nullptr, 0, "Siirtää koko ketjua (kämmen, runko, suotimet, häntä) oktaaveina." },
+        { iClapTilt, "FILTER", "TILT", -12, 12, 0, 0, uDb, -6, 6, nullptr, 0, "Sävyn kallistus 1,5 kHz:n ympäri: - = tummempi, + = kirkkaampi. Arvo = korkean ja matalan pään ero (dB), taso pysyy suunnilleen samana." },
         { iHpHz, "FILTER", "HP FREQ", 20, 4000, 600, 600, uHz, 300, 1500, nullptr, 0, "Ylipäästö: poistaa alapään (taputuksessa harvoin mitään alle 300 Hz)." },
         { iHpRes, "FILTER", "HP RES", 0, 1, 0.1f, 0, uPct, 0, 0.5f, nullptr, 0, "Ylipäästön resonanssi." },
         { iBodyType, "FILTER", "BODY TYPE", 0, kBodyTypes - 1, 0, 0, uChoice, 0, kBodyTypes - 1, bodyNames(), kBodyTypes,
@@ -248,7 +251,6 @@ inline const std::vector<Desc>& descs()
         { iNotchDepth, "FILTER", "NOTCH DEPTH", 0, 1, 0, 0, uPct, 0, 0.8f, nullptr, 0, "Loven syvyys (0 = pois)." },
         { iLpHz, "FILTER", "LP FREQ", 1000, 20000, 12000, 6000, uHz, 5000, 16000, nullptr, 0, "Alipäästö: tummentaa." },
         { iLpRes, "FILTER", "LP RES", 0, 1, 0, 0, uPct, 0, 0.4f, nullptr, 0, "Alipäästön resonanssi." },
-        { iTone, "FILTER", "TONE", -2, 2, 0, 0, uOct, -0.7f, 0.7f, nullptr, 0, "Siirtää koko ketjua (kämmen, runko, suotimet, häntä) oktaaveina." },
         { iFenvAmt, "FILTER", "FENV AMT", -3, 3, 0.5f, 0, uOct, -0.5f, 1.5f, nullptr, 0, "Suodinverhon (FILTER) määrä oktaaveina: siirtää runkoa ja alipäästöä." },
         { iFenvTime, "FILTER", "FENV TIME", 5, 500, 60, 60, uMs, 20, 200, nullptr, 0, "Suodinverhon pituus." },
         { iAnalog, "FILTER", "ANALOG", 0, 1, 0.3f, 0, uPct, 0, 0.7f, nullptr, 0, "Klassikkosuotimien komponenttihajonta ja ajelehtiminen." },
