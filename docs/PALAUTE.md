@@ -17,11 +17,18 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    pystyfadereina, mieluiten myös pan, mute / solo ja tasomittari kanavaa kohden. Nyt F12 näyttää vain valitun padin
    ketjun ja padin tason pitää säätää padikohtaisesti. Huom: mute / solo on jo SUUNNITELMA.md:ssä "ei vielä" -listalla,
    ja padikohtaisia tasomittareita ei vielä ole (moottori mittaa vain kompressorien vaimennuksen).
+   **Tehty v0.23.0:** F12:n välilehti **MIXER** (CHAIN = entinen näkymä). 16 padia, REV, DLY ja master: pikasäätimet,
+   FX-ledit (klikkaus = padin ketju ohi), sendit, pan, fader, huippumittari (peak hold), GR-ledi, MUTE / SOLO,
+   lähtö ja choke. Masterissa stereomittari, CLIP-ledi, FX ON / BYP ja vaimennukset (COMP, MB L / M / H, LIM).
+   Mute / solo: 5 ms:n häivytys; yksittäisen äänen WAV ja esikatselu eivät välitä niistä, SAVE LOOP noudattaa.
+   Fader = padin LEVEL (iskuhetkellä).
 4. **Kompressoreihin indikaattori, mitä ne tekevät ja milloin aktivoituvat:** vaimennusmittari (GR) palkkina tai
    LEDinä. Nyt vaimennus näkyy vain tekstinä "GR -x.x" osion otsikossa ja vain kun se on yli 0,05 dB, joten sen ohittaa
    helposti. Koskee padin kompressoria, masterin kompressoria ja monikaistaa (3 kaistaa). Moottori mittaa nämä jo
    (`grPad`, `grMaster`, `grMb`), joten kyse on lähinnä näytöstä. Hyvä lisä: threshold-viiva tulotasomittarin päällä,
    jolloin näkee, milloin signaali ylittää kynnyksen.
+   **Tehty v0.23.0:** CHAIN-sivun osioiden otsikoissa palkki (0 .. -12 dB), ledi ja lukema; monikaistalla 3 palkkia.
+   Mikserinäkymässä CMP-ledi ja masterin vaimennuspalkit (myös limitteri). Threshold-viiva tulotason päällä: ei vielä.
 5. **Hatin / symbaalin VCA-käyrä näyttää EXP:n suorana ja LINEARin kaarevana** (F7-näkymän käyrä). Tutkittu 4.12.:
    ääni on oikein (moottori: EXP = eksponentti, LINEAR = suora amplitudi), mutta käyrä piirretään **desibeliasteikolla**
    (0 … -60 dB), jolla eksponentti on suora viiva ja lineaarinen amplitudi kaari, joka pysyy ylhäällä ja romahtaa
@@ -38,6 +45,10 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    sampleri PITCH, START, DECAY. Määrä 2–5 generaattorin mukaan. **Päätös: aluksi kiinteät.** Myöhemmin (kun
    käyttäjä on käyttänyt Pumia enemmän) mahdollisesti pari omaa valittavaa paikkaa, esim. oikea klikkaus
    parametriin -> "näytä mikserissä". Se on myöhemmän toteutuksen asia.
+   **Tehty v0.23.0 (kiinteät):** taputus TONE, TILT, BODY, TAIL, T LEN; hatti TUNE, DECAY, TONE, TILT; kick TUNE,
+   DECAY, PITCH, CLICK; virveli TUNE, SNAP, WIRES, W DEC; sampleri PITCH, START, DECAY; perc TUNE, DECAY, TONE.
+   Padin ensimmäinen käytössä oleva kerros. Paluuväylät: REV TYPE / SIZE / DECAY / TONE, DLY TIME / FDBK / TONE / MODE;
+   master: kompressorin THR ja RATIO, LIMIT. Nimen tuplaklikkaus avaa padin editorin.
 7. **Verhonäyttöihin soittokohdan osoitin:** kun valittu padi soi, verhokäyrän (F7) päällä liikkuu pystyviiva tai
    piste, joka näyttää, missä kohtaa verhoa ääni on menossa (kuten monissa syntikoissa). Toteutusvihje: äänisäie
    merkitsee jo iskut (`padFlash`); lisäksi tarvitaan iskun aikaleima padikohtaisesti, ja editori piirtää viivan
@@ -58,3 +69,5 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    WIRE TONE), sampleri: katso mikserin pikasäätimet.
 9. **Koko ohjelman tilan tallennus ja jatkaminen myöhemmin** (nappi). SETUP-sivulle SESSION: SAVE / LOAD
    (.pum-tiedosto: kitti, sekvenssi, mikseri, asetukset; samplet tallennuksen EMBED-asetuksen mukaan).
+10. **Mikserinäkymän jatko (ehdotuksia, ei tehty):** LUFS-mittari masteriin, miksauksen A/B-tallenteet,
+    kanavaryhmät, kompressorin threshold-viiva tulotasomittarin päällä, verhonäytön soittokohta perciin ja sampleriin.

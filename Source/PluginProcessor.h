@@ -114,7 +114,10 @@ public:
     std::atomic<float> compGrDb { 0.0f };
     // MIXER-MODUULI: mittarit käyttöliittymälle
     std::array<std::atomic<float>, pum::kPads> grPad {};
-    std::atomic<float> grMaster { 0.0f };
+    std::atomic<float> grMaster { 0.0f }, grLim { 0.0f };
+    // MIXER-MODUULI: huipputasot mikserinäkymälle (äänisäie kasvattaa, käyttöliittymä lukee ja nollaa: exchange (0))
+    std::array<std::atomic<float>, pum::kPads> pkPad {};
+    std::atomic<float> pkRev { 0.0f }, pkDly { 0.0f }, pkOutL { 0.0f }, pkOutR { 0.0f };
     std::array<std::atomic<float>, 3> grMb {};
     std::atomic<double> tempoNow { 120.0 };                      // isännän tai sekvensserin tempo (kickin 1/16-decay)                        // lopun kompressorin vaimennus (näyttö)
 
@@ -150,9 +153,10 @@ private:
     kfx::Kompressori comp;
     float volSmooth = 0.5f;
     pum::MixSnap mixRt, mixOff;   // MIXER-MODUULI: äänisäikeen ja offline-renderöinnin tilannekuvat
-    void readMix (pum::MixSnap& m) const
+    void readMix (pum::MixSnap& m, bool forExport = false) const
     {
         for (int p = 0; p < pum::kPads; ++p) for (int i = 0; i < pum::kPadFloats; ++i) m.pad[(size_t) p][(size_t) i] = kit.pad[(size_t) p].p[(size_t) i].load (std::memory_order_relaxed);
+        if (forExport) for (auto& a : m.pad) a[pum::pMute] = a[pum::pSolo] = 0.0f;   // mute / solo ei koske WAV-tallennusta
         for (int i = 0; i < pum::kMixFloats; ++i) m.mix[(size_t) i] = kit.mix[(size_t) i].load (std::memory_order_relaxed);
     }
 

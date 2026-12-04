@@ -775,6 +775,24 @@ int main (int argc, char** argv)
                && p3.kit.pad[(size_t) pad].p[pum::pEq (1, pum::eqF)].load() == 1000.0f && p3.kit.mix[pum::mRevType].load() == 0.0f && p3.kit.mix[pum::mMbXHi].load() == 2500.0f,
                "mikseri: vanha kitti saa neutraalit oletukset");
     }
+    { // mikserinäkymä: mute / solo (pehmeä häivytys), mittarit, WAV-tallennus ei välitä mutesta
+        PumProcessor proc;
+        auto peak = [] (const AudioBuffer<float>& b) { const int a0 = (int) (0.008 * SR); return b.getMagnitude (a0, b.getNumSamples() - a0); };   // edellisen iskun häntä häivyy 5 ms:ssa
+        const float a = peak (render (proc, { { 0.01, 36 + 8, 127 } }, 0.3));
+        const float pk = proc.pkPad[8].exchange (0.0f);
+        proc.kit.pad[8].p[pum::pMute].store (1.0f);
+        const auto mb = render (proc, { { 0.01, 36 + 8, 127 } }, 0.3);
+        const float m = peak (mb);
+        proc.kit.pad[8].p[pum::pMute].store (0.0f); proc.kit.pad[12].p[pum::pSolo].store (1.0f);
+        const float so = peak (render (proc, { { 0.01, 36 + 8, 127 } }, 0.3));
+        const float so2 = peak (render (proc, { { 0.01, 36 + 12, 127 } }, 0.3));
+        std::vector<float> L, R;
+        proc.kit.pad[8].p[pum::pMute].store (1.0f);
+        const int n = proc.renderPreview (8, L, R);
+        float pv = 0; for (int i = 0; i < n; ++i) pv = std::max (pv, std::abs (L[(size_t) i]));
+        check (a > 0.05f && m < 1e-4f && so < 1e-4f && so2 > 0.01f && pv > 0.05f && pk > 0.05f,
+               String::formatted ("mikseri: MUTE / SOLO hiljentävät (%.3f -> %.5f / %.5f, solo-padi %.3f), mittari %.2f, esikatselu ei välitä (%.3f)", a, m, so, so2, pk, pv));
+    }
     { // editori
         PumProcessor proc;
         render (proc, { { 0.01, 36 + 4, 127 } }, 0.2);
@@ -850,6 +868,14 @@ int main (int argc, char** argv)
             render (proc, { { 0.01, 36 + 1, 127 } }, 0.3);
             if (pe) { pe->testSelect (1, 0); pe->testMode (6); }
             shot ("editor_mix.png");
+            // mikserinäkymä (F12 MIXER): mittarit soiton jälkeen, padi 3 mute, padi 9 solo pois
+            proc.kit.pad[2].p[pum::pMute].store (1.0f);
+            if (pe) pe->testMode (7);
+            render (proc, { { 0.01, 36 + 1, 127 }, { 0.02, 36 + 8, 110 }, { 0.03, 36 + 12, 100 } }, 0.15);
+            if (pe) pe->pollNow();
+            shot ("editor_mixer.png");
+            proc.kit.pad[2].p[pum::pMute].store (0.0f);
+            if (pe) pe->testMode (0);
         }
         {   // KEVYT VERSIO: näkymä
             PumProcessor lp (true);

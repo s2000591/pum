@@ -4,7 +4,7 @@
 #include "PluginProcessor.h"
 namespace ui { class LogicView; class PageTabs; }   // LOGIC-MODUULI
 namespace ui { class SamplePanel; class SampleBrowser; }   // SAMPLER-MODUULI
-namespace ui { class EqGraph; }   // MIXER-MODUULI
+namespace ui { class EqGraph; class MixerView; class MixTabs; }   // MIXER-MODUULI
 
 // 80-luvun pääte: musta pohja, yksi fosforiväri kolmena kirkkautena. Väriteemoissa (NEON, MIAMI, VECTOR, VGA, AMIGA)
 // lisäksi kuusi korostusväriä: jokainen alue (padit, osion sarakkeet, näkymät) saa oman värinsä, joka hehkuu tummalla.
@@ -246,7 +246,7 @@ private:
     void loadDnbSounds();
     void saveLoopNow();
     void saveSeqUndo (bool withSounds);
-    void showMode (int m);   // 0 = parametrit, 1 = sekvensseri, 2 = ohje, 3 = asetukset, 4 = logiikkasekvensseri, 5 = samplejen selain, 6 = mikseri
+    void showMode (int m);   // 0 = parametrit, 1 = sekvensseri, 2 = ohje, 3 = asetukset, 4 = logiikkasekvensseri, 5 = samplejen selain, 6 = mikseri (ketju), 7 = mikserinäkymä
     void randomize();
     void chooseRandStyle();   // TYYLI-MODUULI
     void applyStart();
@@ -272,6 +272,9 @@ private:
     std::unique_ptr<ui::SampleBrowser> browser;      // tila 5
     // MIXER-MODUULI: tila 6 (F12): padin ketju, väylät ja master
     std::unique_ptr<ui::EqGraph> eqGraph;
+    std::unique_ptr<ui::MixerView> mixerView;   // tila 7 (F12, välilehti MIXER)
+    std::unique_ptr<ui::MixTabs> mixTabs;
+    int mixPage = 6;                            // F12 avaa viimeksi käytetyn: 6 = CHAIN, 7 = MIXER
     std::vector<std::unique_ptr<ui::BarRow>> mixRows;
     struct MixSec { juce::String name; juce::Rectangle<int> r; bool pad; int gr; };   // gr: -1 = ei mittaria, 0..15 = padi, 16 = master, 17 = monikaista
     std::vector<MixSec> mixSections;

@@ -26,8 +26,9 @@ enum PadFxIdx
     pOut = 26,                       // lähtö: 0 = MAIN, 1..7 = OUT 2..8 (multi-out)
     pFxBypass = 27,                  // 1 = padin ketju ja sendit ohi (äänen suunnittelu kuivana)
     pRotate = 28, pDisperse = 29, pDispHz = 30, pPhaseBand = 31,   // vaiheenkiertäjä (EQ:n jälkeen, ennen kompressoria)
-    pStretch = 32, pGrainMs = 33, pStretchMix = 34, pStretchJit = 35,   // aikavenytys (ketjun alussa); 36..39 vapaita
+    pStretch = 32, pGrainMs = 33, pStretchMix = 34, pStretchJit = 35,   // aikavenytys (ketjun alussa)
     pFxFirst = pEqBase, pFxLast = pStretchJit,
+    pMute = 36, pSolo = 37,          // mikserinäkymä: 1 = päällä (ei koske WAV-tallennusta); 38..39 vapaita
 };
 constexpr int kAuxOuts = 7;
 inline const char* const* outNames() { static const char* n[] = { "MAIN", "OUT 2", "OUT 3", "OUT 4", "OUT 5", "OUT 6", "OUT 7", "OUT 8" }; return n; }
@@ -85,6 +86,7 @@ inline void padFxDefaults (float* p)
     p[pClip] = 0; p[pSendRev] = 0; p[pSendDly] = 0; p[pOut] = 0; p[pFxBypass] = 0;
     p[pRotate] = 0; p[pDisperse] = 0; p[pDispHz] = 150; p[pPhaseBand] = 0;
     p[pStretch] = 1; p[pGrainMs] = 40; p[pStretchMix] = 1; p[pStretchJit] = 0;
+    p[pMute] = 0; p[pSolo] = 0;
 }
 inline void mixDefaults (float* m)
 {
@@ -161,6 +163,15 @@ public:
             c.fx = c.st.active() || c.eq.active() || c.ph.active() || c.comp.active() || c.clipOn;
             if (a[pFxBypass] > 0.5f || s.mix[mBypass] > 0.5f) { c.fx = false; c.sRev = c.sDly = 0.0f; }   // ohitus
         }
+        // mute / solo: tavoitetaso padille (pehmeä häivytys mixPadissa)
+        bool anySolo = false;
+        for (auto& a : s.pad) anySolo = anySolo || a[pSolo] > 0.5f;
+        for (int p = 0; p < kPadsN; ++p)
+        {
+            const auto& a = s.pad[(size_t) p];
+            pads[(size_t) p].gT = (a[pMute] > 0.5f || (anySolo && a[pSolo] <= 0.5f)) ? 0.0f : 1.0f;
+            if (first) pads[(size_t) p].g = pads[(size_t) p].gT;
+        }
         const auto& m = s.mix;
         bypassAll = m[mBypass] > 0.5f;
         if (first || ! std::equal (m.begin(), m.end(), last.mix.begin()) || dirtyDly)
@@ -205,14 +216,18 @@ public:
     {
         auto& c = pads[(size_t) p];
         if (used) c.tail = (int) ((c.st.active() ? 2.5 : 0.5) * fs);   // venytetty häntä soi pidempään
-        else if (c.tail <= 0) return;
+        else if (c.tail <= 0) { c.g = c.gT; return; }   // hiljainen padi: mute / solo heti (ei vuotoa seuraavaan iskuun)
         else c.tail -= n;
         const bool sends = c.sRev > 0.0f || c.sDly > 0.0f;
-        if (! c.fx && ! sends)
+        const float gStep = 1.0f / (float) (0.005 * fs);   // mute / solo: 5 ms:n häivytys
+        float pk = 0.0f;
+        if (! c.fx && ! sends && c.g == 1.0f && c.gT == 1.0f)
         {
-            for (int i = 0; i < n; ++i) { L[i] += inL[i]; R[i] += inR[i]; }
+            for (int i = 0; i < n; ++i) { L[i] += inL[i]; R[i] += inR[i]; pk = std::max (pk, std::max (std::abs (inL[i]), std::abs (inR[i]))); }
+            pkPad[(size_t) p] = std::max (pkPad[(size_t) p], pk);
             return;
         }
+        if (c.g == 0.0f && c.gT == 0.0f && ! c.fx) return;   // vaimennettu (ketjun tila jatkuu, jos efektejä)
         for (int i = 0; i < n; ++i)
         {
             double l = inL[i], r = inR[i];
@@ -224,11 +239,15 @@ public:
                 c.comp.process (l, r);
                 if (c.clipOn) { l = clip (l * c.clipG); r = clip (r * c.clipG); }
             }
+            if (c.g != c.gT) c.g = c.g < c.gT ? std::min (c.gT, c.g + gStep) : std::max (c.gT, c.g - gStep);
+            l *= c.g; r *= c.g;
+            pk = std::max (pk, (float) std::max (std::abs (l), std::abs (r)));
             L[i] += (float) l; R[i] += (float) r;
             if (sends) { revL[i] += (float) l * c.sRev; revR[i] += (float) r * c.sRev; dlyL[i] += (float) l * c.sDly; dlyR[i] += (float) r * c.sDly; }
         }
         if (sends) { revUsed = true; dlyUsed = true; }
         grPad[(size_t) p] = (float) c.comp.gainReductionDb();
+        pkPad[(size_t) p] = std::max (pkPad[(size_t) p], pk);
     }
 
     void beginBlock (int n)
@@ -251,6 +270,7 @@ public:
                 if (revType == 0) room.process (l, r); else if (revType == 1) plate.process (l, r); else hall.process (l, r);
                 L[i] += l * revG; R[i] += r * revG; pk = std::max (pk, std::max (std::abs (l), std::abs (r)));
             }
+            pkRev = std::max (pkRev, pk * revG);
             revTail = revUsed || pk > 3e-6f ? revTail - n : 0;
         }
         else revTail = 0;
@@ -264,26 +284,27 @@ public:
                 dly.process (l, r);
                 L[i] += l * dlyG; R[i] += r * dlyG; pk = std::max (pk, std::max (std::abs (l), std::abs (r)));
             }
+            pkDly = std::max (pkDly, pk * dlyG);
             dlyTail = dlyUsed || pk > 3e-6f ? dlyTail - n : 0;
         }
         else dlyTail = 0;
         // master: monikaista -> kompressori -> limitteri
         const bool mbOn = cur.mix[mMbLow] > 0.0005f || cur.mix[mMbMid] > 0.0005f || cur.mix[mMbHigh] > 0.0005f;
-        if (bypassAll) { grMaster = 0; grMb[0] = grMb[1] = grMb[2] = 0; return; }
+        if (bypassAll) { grMaster = grLim = 0; grMb[0] = grMb[1] = grMb[2] = 0; return; }
         if (mbOn || mComp.active() || limOn)
         {
-            float gm = 0, gb[3] = {};
+            float gm = 0, gb[3] = {}, gl = 0;
             for (int i = 0; i < n; ++i)
             {
                 double l = L[i], r = R[i];
                 if (mbOn) { mb.process (l, r); for (int b = 0; b < 3; ++b) gb[b] = std::max (gb[b], (float) mb.gainReductionDb (b)); }
                 if (mComp.active()) { mComp.process (l, r); gm = std::max (gm, (float) mComp.gainReductionDb()); }
-                if (limOn) { l *= limIn; r *= limIn; lim.process (l, r); l = std::clamp (l, -0.966, 0.966); r = std::clamp (r, -0.966, 0.966); }
+                if (limOn) { l *= limIn; r *= limIn; lim.process (l, r); gl = std::max (gl, (float) lim.gainReductionDb()); l = std::clamp (l, -0.966, 0.966); r = std::clamp (r, -0.966, 0.966); }
                 L[i] = (float) l; R[i] = (float) r;
             }
-            grMaster = gm; for (int b = 0; b < 3; ++b) grMb[b] = gb[b];
+            grMaster = gm; grLim = gl; for (int b = 0; b < 3; ++b) grMb[b] = gb[b];
         }
-        else { grMaster = 0; grMb[0] = grMb[1] = grMb[2] = 0; }
+        else { grMaster = grLim = 0; grMb[0] = grMb[1] = grMb[2] = 0; }
     }
 
     bool tailActive() const
@@ -301,14 +322,17 @@ public:
 
     // mittarit (äänisäie kirjoittaa, käyttöliittymä lukee kopion kautta)
     std::array<float, 16> grPad {};
-    float grMaster = 0, grMb[3] {};
+    float grMaster = 0, grMb[3] {}, grLim = 0;
+    // huipputasot (kasvavat; lukija nollaa): padi ketjun jälkeen (mute mukana), paluuväylät tason jälkeen
+    std::array<float, 16> pkPad {};
+    float pkRev = 0, pkDly = 0;
 
 private:
     static double clip (double x) { const double a = std::abs (x); return x / std::pow (1.0 + std::pow (a, 8.0), 0.125); }
     struct PadChain
     {
         kfx::ParamEq eq; kfx::Vaihekierto ph; kfx::Venytys st; kfx::KompMalli comp;
-        bool clipOn = false, fx = false; float clipG = 1, sRev = 0, sDly = 0; int tail = 0, out = 0;
+        bool clipOn = false, fx = false; float clipG = 1, sRev = 0, sDly = 0, g = 1, gT = 1; int tail = 0, out = 0;
     };
     double fs = 48000, bpm = 120;
     std::array<PadChain, kPadsN> pads;

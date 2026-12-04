@@ -1295,6 +1295,12 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
 
     buildRows();
     buildMixRows();   // MIXER-MODUULI
+    mixerView = std::make_unique<ui::MixerView> (ctx);
+    mixerView->changed = [this] { dirty = true; lastChange = juce::Time::getMillisecondCounter(); };
+    mixerView->openPad = [this] (int p) { ctx.pad = p; envEd.hitAt = -1.0; refreshAll(); showMode (0); };
+    mixTabs = std::make_unique<ui::MixTabs>();
+    mixTabs->onPage = [this] (int pg) { showMode (pg == 1 ? 7 : 6); };
+    addChildComponent (*mixerView); addChildComponent (*mixTabs);
     showMode (0);
     setWantsKeyboardFocus (true);
     // koko: tallennettu UI SIZE tai ensimmäisellä kerralla näyttöön sopiva (esim. 1080p ja Windowsin skaalaus)
@@ -1645,6 +1651,8 @@ void PumEditor::resized()
     logicView->setBounds (paramArea.withTrimmedTop (22));   // LOGIC-MODUULI
     if (browser) browser->setBounds (paramArea.withTrimmedTop (22));   // SAMPLER-MODUULI
     seqTabs->setBounds (paramArea.getX() + 612, paramArea.getY(), 128, 18);
+    mixerView->setBounds (paramArea.getX(), 52, paramArea.getWidth(), 690);   // MIXER-MODUULI
+    mixTabs->setBounds (paramArea.getX(), 744, 128, 18);
     help.setBounds (paramArea);
     setup.setBounds (paramArea);
     fbar.setBounds (12, kH - 32, kW - 24, 26);
@@ -1798,8 +1806,12 @@ void PumEditor::showMode (int m)
     setup.setVisible (m == 3);
     for (auto& r : mixRows) r->setVisible (m == 6);   // MIXER-MODUULI
     eqGraph->setVisible (m == 6);
+    if (m == 6 || m == 7) mixPage = m;
+    if (m == 7 && ! mixerView->isVisible()) mixerView->resetMeters();
+    mixerView->setVisible (m == 7); if (m == 7) mixerView->toFront (false);
+    mixTabs->setVisible (m == 6 || m == 7); mixTabs->page = m == 7 ? 1 : 0; mixTabs->toFront (false); mixTabs->repaint();
     fbar.lit.fill (false);
-    fbar.lit[1] = m == 2; fbar.lit[5] = m == 1 || m == 4; fbar.lit[11] = m == 3; fbar.lit[9] = proc.seqPlaying.load(); fbar.lit[12] = m == 6;
+    fbar.lit[1] = m == 2; fbar.lit[5] = m == 1 || m == 4; fbar.lit[11] = m == 3; fbar.lit[9] = proc.seqPlaying.load(); fbar.lit[12] = m == 6 || m == 7;
     fbar.repaint();
     repaint();
 }
@@ -2075,7 +2087,7 @@ void PumEditor::fkey (int k)
             break;
         }
         case 11: showMode (mode == 3 ? 0 : 3); break;
-        case 12: showMode (mode == 6 ? 0 : 6); break;   // MIXER-MODUULI
+        case 12: showMode (mode == 6 || mode == 7 ? 0 : mixPage); break;   // MIXER-MODUULI
         default: break;
     }
 }
@@ -2118,6 +2130,7 @@ void PumEditor::timerCallback()
     if (st != seq.step) { seq.step = st; if (mode == 1) seq.repaint(); }
     if (mode == 4) logicView->poll();   // LOGIC-MODUULI
     if (mode == 6) { for (const auto& s : mixSections) if (s.gr >= 0) repaintD (s.r); }   // MIXER-MODUULI: mittarit
+    if (mode == 7) mixerView->poll();
     // uusi isku valitulle padille tai muutos -> esikatselu (sama siemen kuin kuultu)
     const uint32_t seed = proc.lastSeed[(size_t) ctx.pad].load();
     const bool settled = juce::Time::getMillisecondCounter() - lastChange > 60;

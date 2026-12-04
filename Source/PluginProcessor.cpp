@@ -250,7 +250,10 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
 
     // MIXER-MODUULI: mittarit
     for (int p = 0; p < kPads; ++p) grPad[(size_t) p].store (engine.mixer.grPad[(size_t) p]);
-    grMaster.store (engine.mixer.grMaster);
+    grMaster.store (engine.mixer.grMaster); grLim.store (engine.mixer.grLim);
+    auto bump = [] (std::atomic<float>& a, float& v) { if (v > a.load()) a.store (v); v = 0.0f; };
+    for (int p = 0; p < kPads; ++p) bump (pkPad[(size_t) p], engine.mixer.pkPad[(size_t) p]);
+    bump (pkRev, engine.mixer.pkRev); bump (pkDly, engine.mixer.pkDly);
     for (int b = 0; b < 3; ++b) grMb[(size_t) b].store (engine.mixer.grMb[b]);
 
     // pieni kompressori (testausta varten; 0 = ohi)
@@ -272,6 +275,10 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     for (int i = 0; i < total; ++i) { volSmooth += step; L[i] *= volSmooth; R[i] *= volSmooth; }
 
     safety.process (L, R, total);
+    {   // MIXER-MODUULI: päälähdön huippu
+        float a = 0, b = 0; for (int i = 0; i < total; ++i) { a = std::max (a, std::abs (L[i])); b = std::max (b, std::abs (R[i])); }
+        if (a > pkOutL.load()) pkOutL.store (a); if (b > pkOutR.load()) pkOutR.store (b);
+    }
     // multi-outit: sama päävoimakkuus ja oma turvaketju (ei masteria eikä kompressoria)
     for (int i = 0; i < pum::kAuxOuts; ++i)
         if (aL[(size_t) i] != nullptr)
@@ -515,7 +522,7 @@ void PumProcessor::renderLayersToWav (int pad, const std::array<LayerSnap, kLaye
     std::vector<float> L, R;
     const auto& pd = kit.pad[(size_t) pad];
     offline.setTempo (tempoNow.load());
-    readMix (mixOff); offline.setMix (mixOff);   // MIXER-MODUULI: WAV sisältää padin ketjun, väylät ja masterin
+    readMix (mixOff, true); offline.setMix (mixOff);   // MIXER-MODUULI: WAV sisältää padin ketjun, väylät ja masterin
     const int n = renderHit (offline, layers, pd.p[pLevel].load(), pd.p[pPan].load(), vel, seed, L, R, 6.0, pad);
     writeWavFile (f, L, R, n);
 }
@@ -660,7 +667,7 @@ int PumProcessor::renderPreview (int pad, std::vector<float>& L, std::vector<flo
     if (offlineRate != currentSampleRate()) { offline.prepare (currentSampleRate()); offlineRate = currentSampleRate(); }
     const auto& pd = kit.pad[(size_t) pad];
     offline.setTempo (tempoNow.load());
-    readMix (mixOff); offline.setMix (mixOff);   // MIXER-MODUULI
+    readMix (mixOff, true); offline.setMix (mixOff);   // MIXER-MODUULI
     return renderHit (offline, padSnap (kit, pad), pd.p[pLevel].load(), pd.p[pPan].load(),
                       lastVel[(size_t) pad].load(), lastSeed[(size_t) pad].load(), L, R, 3.0, pad);
 }

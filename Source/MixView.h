@@ -39,3 +39,62 @@ private:
     static constexpr double kMaxDb = 18.0;
 };
 } // namespace ui
+
+namespace ui
+{
+// MIXER-MODUULI: perinteinen mikserinäkymä (F12, välilehti MIXER). 16 padin kanavaliuskaa, paluuväylät (REV, DLY)
+// ja master. Liuskassa: nimi (klikkaus = soita, tuplaklikkaus = padin editori), 2-5 pikasäädintä generaattorin mukaan
+// (padin ensimmäinen käytössä oleva kerros), FX-ledit (klikkaus = padin ketju ohi / päälle), sendit, pan, fader ja
+// huipputasomittari (padin ketjun jälkeen), kompressorin vaimennusledi, MUTE / SOLO, lähtö ja choke-ryhmä.
+// Säätö: pystyveto (shift = hieno), rulla, tuplaklikkaus = oletus. Padin taso (fader) lasketaan iskuhetkellä.
+class MixerView : public juce::Component, public juce::TooltipClient
+{
+public:
+    explicit MixerView (Ctx& c) : ctx (c) { lvl.fill (-100.0f); hold.fill (-100.0f); }
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override { drag = {}; }
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseMove (const juce::MouseEvent&) override { repaint(); }
+    juce::String getTooltip() override;
+    void poll();                                  // mittarit (editorin ajastin, 30 Hz)
+    void resetMeters();                           // näkymään tultaessa: vanhat huiput pois
+    std::function<void()> changed;                // arvo muuttui (esikatselu, muut näkymät)
+    std::function<void (int)> openPad;            // tuplaklikkaus nimeen: padin editori
+
+    // liuskat: 0..15 padit, 16 = REV, 17 = DLY, 18 = master
+    static constexpr int kRev = 16, kDly = 17, kMaster = 18, kStrips = 19;
+    enum Elem { eNone = -1, eName = 0, eQ0, eQ1, eQ2, eQ3, eQ4, eFx, eRev, eDly, ePan, eFader, eMute, eSolo, eInfo };
+    struct Hit { int strip = -1, elem = eNone; };
+
+private:
+    struct Ctl { const pum::Desc* d = nullptr; std::function<float()> get; std::function<void (float)> set; };
+    juce::Rectangle<int> stripRect (int s) const;
+    juce::Rectangle<int> elemRect (int s, int e) const;
+    Hit hitTest (juce::Point<int> p) const;
+    Ctl control (int s, int e) const;             // säädettävä arvo (d == nullptr: ei säädintä)
+    int layerOf (int pad) const;                  // ensimmäinen käytössä oleva kerros, -1 = ei
+    float yOfDb (juce::Rectangle<int> track, float db) const;
+    void paintStrip (juce::Graphics&, int s);
+    void paintMini (juce::Graphics&, juce::Rectangle<int> r, const Ctl& c, const char* label, bool hover);
+    void paintMeter (juce::Graphics&, juce::Rectangle<int> r, float db, float holdDb);
+    Ctx& ctx;
+    Hit drag; float dragNorm = 0, dragY0 = 0;
+    std::array<float, kStrips> lvl {}, hold {}, holdAge {};   // dB
+    float lvlR = -100, holdR = -100, holdAgeR = 0;           // masterin oikea kanava
+    bool clip = false;
+    std::array<float, 16> gr {};
+};
+
+// välilehdet F12-näkymän yläpuolelle: CHAIN (valitun padin ketju) | MIXER
+class MixTabs : public juce::Component
+{
+public:
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent& e) override { const int p = e.x < 66 ? 0 : 1; if (onPage) onPage (p); }
+    int page = 0;
+    std::function<void (int)> onPage;
+};
+} // namespace ui

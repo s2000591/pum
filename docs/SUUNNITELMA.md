@@ -140,7 +140,7 @@ Kolme tasoa:
 
 **Toteutettu v0.11.0:ssa** (F12 MIX, `Source/Mixer.h`, `Source/MixView.*`, MIXER-MODUULI), multi-outit v0.12.0:ssa.
 Vaiheenkiertäjä (PHASE: ROTATE, DISPERSE, BAND) padin ketjussa v0.18.0:ssa.
-Ei vielä: padien mute/solo, sendien pre/post-valinta, padikohtainen transienttimuokkain.
+Padien mute / solo: mikserinäkymässä (F12 MIXER, v0.23.0). Ei vielä: sendien pre/post-valinta, padikohtainen transienttimuokkain.
 
 Perustelu mikserille Pumin sisällä: yhden klikkauksen WAV-vienti sisältää silloin kaiut ja väyläefektit. Renoisessa
 padit voi silti viedä multi-outeilla omille raidoilleen (myöhemmin). Kompressorimallit, multiband ja EQ tehdään
@@ -179,7 +179,7 @@ Ehdotettu järjestys:
    ensimmäinen kerta) ja todennäköisyys askeleille, rullat ja ratchetit, mikroajoitus, raitakohtainen pituus
    (polymetria), kuvion vienti MIDInä. Logiikan kuvio askelsekvensseriin (LOGIIKKA.md).
 3. **Uudelleensamplaus** padin tai kerroksen lopputuloksesta uudeksi sampleksi ja **WAVin veto DAWiin**.
-4. **Mikserin viimeistely**: mute / solo, sendien pre / post, choke häivytysajalla, padikohtainen velocity-käyrä,
+4. **Mikserin viimeistely**: ~~mute / solo~~ (v0.23.0), sendien pre / post, choke häivytysajalla, padikohtainen velocity-käyrä,
    ketjupresetit ja padin snapshotit, gated reverb väylään, GR- ja tasomittarit.
 5. **Kitin makrot** (kaikki decayt, kirkkaus, viritys) ja **vertailunäyte + EQ-sovitus** referenssiin.
 6. **Logiikan jatko**: kaistan lähtö MIDI-nuottina, portitettu nollaus, siirtorekisteri (Turing Machine), maskibitit
