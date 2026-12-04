@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Pum VERSION 0.24.0)
+project(Pum VERSION 0.25.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,11 +43,17 @@ juce_add_plugin(Pum
     VST3_CATEGORIES Instrument Drum
     FORMATS VST3 Standalone)
 
+# käännöksen tunniste otsikkoriville ja SETUP-sivulle (v0.25): git-commit
+execute_process(COMMAND git rev-parse --short HEAD WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} OUTPUT_VARIABLE PUM_GIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT PUM_GIT)
+    set(PUM_GIT "?")
+endif()
+string(TIMESTAMP PUM_BUILD_UTC "%Y-%m-%d %H:%M" UTC)   # konfigurointiaika UTC:nä (GitHubissa jokainen käännös konfiguroi)
 set(PUM_SOURCES Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/LogicView.cpp Source/SampleView.cpp Source/MixView.cpp)   # MixView: MIXER-MODUULI   # LogicView: LOGIC-MODUULI
 target_sources(Pum PRIVATE ${PUM_SOURCES})
 target_include_directories(Pum PRIVATE ${KIRJASTO})
 target_compile_definitions(Pum PUBLIC
-    PUM_VERSION="${PROJECT_VERSION}"
+    PUM_VERSION="${PROJECT_VERSION}" PUM_GIT="${PUM_GIT}" PUM_BUILD_UTC="${PUM_BUILD_UTC}"
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
@@ -74,7 +80,7 @@ target_sources(PumSampler PRIVATE ${PUM_SOURCES})
 target_include_directories(PumSampler PRIVATE ${KIRJASTO})
 target_compile_definitions(PumSampler PUBLIC
     PUM_LITE=1
-    PUM_VERSION="${PROJECT_VERSION}"
+    PUM_VERSION="${PROJECT_VERSION}" PUM_GIT="${PUM_GIT}" PUM_BUILD_UTC="${PUM_BUILD_UTC}"
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
@@ -88,6 +94,6 @@ if(PUM_BUILD_TESTS)
     target_sources(RenderTest PRIVATE tests/RenderTest.cpp ${PUM_SOURCES})
     target_include_directories(RenderTest PRIVATE Source ${KIRJASTO})
     target_compile_definitions(RenderTest PRIVATE
-        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 PUM_NO_PLUGIN_ENTRY=1 PUM_VERSION="${PROJECT_VERSION}")
+        JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 PUM_NO_PLUGIN_ENTRY=1 PUM_VERSION="${PROJECT_VERSION}" PUM_GIT="${PUM_GIT}" PUM_BUILD_UTC="${PUM_BUILD_UTC}")
     target_link_libraries(RenderTest PRIVATE PumFonts juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()

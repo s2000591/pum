@@ -123,6 +123,17 @@ static void header (juce::Graphics& g, juce::Rectangle<int> r, const juce::Strin
 static void box (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (pal().dim); g.drawRect (r, 1.0f); }
 
 // ---------------------------------------------------------------------------
+// käännösaika paikallisena aikana: CMake antaa UTC-ajan (PUM_BUILD_UTC "YYYY-MM-DD HH:MM"), näytetään koneen ajassa
+juce::String buildTime (bool full)
+{
+    const juce::String t (PUM_BUILD_UTC);
+    const juce::Time utc (t.substring (0, 4).getIntValue(), t.substring (5, 7).getIntValue() - 1, t.substring (8, 10).getIntValue(),
+                          t.substring (11, 13).getIntValue(), t.substring (14, 16).getIntValue(), 0, 0, false);
+    const auto pad = [] (int v) { return juce::String (v).paddedLeft ('0', 2); };
+    juce::String s = juce::String (utc.getDayOfMonth()) + "." + juce::String (utc.getMonth() + 1) + ". " + pad (utc.getHours()) + ":" + pad (utc.getMinutes());
+    if (full) s = juce::String (utc.getDayOfMonth()) + "." + juce::String (utc.getMonth() + 1) + "." + juce::String (utc.getYear()) + " " + pad (utc.getHours()) + ":" + pad (utc.getMinutes()) + ", commit " PUM_GIT;
+    return s;
+}
 bool newOn (const Ctx& c) { return c.proc.newMarkersOn(); }
 void newBadge (juce::Graphics& g, juce::Rectangle<float> r, bool frame)
 {
@@ -773,7 +784,22 @@ void EnvEditor::paintCymbal (juce::Graphics& g)
         g.drawText ("ROM END", (int) x + 3, (int) r.getY() + 2, 70, 12, juce::Justification::left);
     }
     g.setColour (c.dim); g.setFont (mono (11.0f));
-    g.drawText ("solid = amp, dashed = dB 0..-60   AMP: DECAY, SHAPE, CURVE; CORE: ROM LEN", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
+    {   // vetokahva (v0.25): käyrän kohta DECAY / 2; vaaka = DECAY, pysty = DECAY CURVE
+        const float tH = std::min ({ viewMs * 0.95f, decMs * 0.5f, romMs * 0.6f });
+        float vh = lin ? std::max (0.0f, 1.0f - tH / decMs) : std::exp (-6.9078f * tH / decMs);
+        if (curve != 0.0f)
+        {
+            const float u = tH / curveT;
+            vh *= curve > 0.0f ? (u >= 1.0f ? 0.0f : (lin ? 1.0f : std::pow (10.0f, 3.0f * curve * std::min (1.0f, u))) * std::pow (1.0f - u, 3.0f * curve))
+                               : 1.0f + 0.8f * curve + (-0.8f * curve) * std::exp (-u * 14.0f);
+        }
+        if (tH > romMs) vh = 0.0f;
+        const auto hp = juce::Point<float> (r.getX() + r.getWidth() * tH / viewMs, r.getBottom() - r.getHeight() * juce::jlimit (0.0f, 1.0f, vh));
+        g.setColour (isMouseOverOrDragging() ? c.bright : c.mid);
+        g.fillRect (juce::Rectangle<float> (8.0f, 8.0f).withCentre (hp));
+        if (newOn (ctx) && pum::uutta::key ("env.hatdrag")) newBadge (g, { r.getRight() - 30.0f, r.getY() + 2.0f, 28.0f, 10.0f }, false);
+    }
+    g.drawText ("drag: x = DECAY, y = CURVE, dbl-click = curve 0   solid = amp, dashed = dB", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
 }
 
 // oheisrumpu: moodit taajuusakselilla (korkeus = taso, kirkkaus = soiton pituus), sävel ja nuotti
@@ -947,6 +973,11 @@ void EnvEditor::mouseMove (const juce::MouseEvent& e)
 }
 void EnvEditor::mouseDown (const juce::MouseEvent& e)
 {
+    if ((int) ctx.get (iGen) == gHat && plot().contains (e.position))
+    {
+        // hatin VCA (v0.25): vaaka = DECAY, pysty = DECAY CURVE
+        hatDec0 = ctx.get (iHatDecay); c0 = ctx.get (iHatCurve); drag = 0; return;
+    }
     if (isSynthGen ((int) ctx.get (iGen))) return;
     for (int i = 0; i < 3; ++i) if (tab (i).contains (e.getPosition())) { env = i; repaint(); return; }
     auto pts = read();
@@ -967,6 +998,16 @@ void EnvEditor::mouseDown (const juce::MouseEvent& e)
 }
 void EnvEditor::mouseDrag (const juce::MouseEvent& e)
 {
+    if ((int) ctx.get (iGen) == gHat)
+    {
+        if (drag != 0) return;
+        const float k = e.mods.isShiftDown() ? 0.2f : 1.0f;
+        const auto* dd = descFor (iHatDecay);
+        ctx.set (iHatDecay, juce::jlimit (dd->lo, dd->hi, hatDec0 * std::exp2 (k * (float) e.getDistanceFromDragStartX() / 90.0f)));
+        ctx.set (iHatCurve, juce::jlimit (-1.0f, 1.0f, c0 - k * (float) e.getDistanceFromDragStartY() / 100.0f));
+        repaint();
+        return;
+    }
     if (isSynthGen ((int) ctx.get (iGen))) return;
     if (drag < 0) return;
     auto pts = read();
@@ -989,6 +1030,7 @@ void EnvEditor::mouseDrag (const juce::MouseEvent& e)
 }
 void EnvEditor::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if ((int) ctx.get (iGen) == gHat) { ctx.set (iHatCurve, 0.0f); repaint(); return; }   // DECAY CURVE takaisin 0
     if (isSynthGen ((int) ctx.get (iGen))) return;
     auto pts = read();
     const int i = hitPoint (e.position, pts);
@@ -1031,8 +1073,23 @@ void SeqView::paint (juce::Graphics& g)
         g.setColour (p == ctx.pad ? c.bright : c.mid);
         g.setFont (mono (13.0f));
         g.drawText (juce::String (p + 1).paddedLeft ('0', 2) + " " + categoryShort ((int) ctx.proc.kit.pad[(size_t) p].p[pCategory].load()) + " "
-                        + ctx.proc.padNames[p].substring (0, 8),
-                    juce::Rectangle<float> (4, y, (float) gr.getX() - 8, ch), juce::Justification::centredLeft);
+                        + ctx.proc.padNames[p].substring (0, 6),
+                    juce::Rectangle<float> (4, y, (float) gr.getX() - 48, ch), juce::Justification::centredLeft);
+        {   // M / S (v0.25)
+            const auto ms = juce::Rectangle<float> ((float) gr.getX() - 40.0f, y + 2.0f, 36.0f, ch - 4.0f);
+            const auto& pp = ctx.proc.kit.pad[(size_t) p].p;
+            for (int k = 0; k < 2; ++k)
+            {
+                const auto b = ms.withWidth (17.0f).translated (k * 19.0f, 0.0f);
+                const bool on = (k == 0 ? pp[pMute] : pp[pSolo]).load() > 0.5f;
+                g.setColour (on ? c.bright : c.dim.withAlpha (0.5f));
+                if (on) g.fillRect (b); else g.drawRect (b, 1.0f);
+                g.setColour (on ? c.bg : c.mid); g.setFont (mono (10.0f, true));
+                g.drawText (k == 0 ? "M" : "S", b, juce::Justification::centred, false);
+            }
+            if (p == 0 && newOn (ctx) && pum::uutta::key ("seq.mutesolo")) newBadge (g, { ms.getX() + 4.0f, y - 9.0f, 28.0f, 9.0f }, false);
+            g.setFont (mono (13.0f));
+        }
         for (int s = 0; s < len; ++s)
         {
             const auto r = juce::Rectangle<float> (gr.getX() + s * cw, y, cw, ch).reduced (2.0f);
@@ -1060,11 +1117,23 @@ void SeqView::paint (juce::Graphics& g)
 void SeqView::mouseDown (const juce::MouseEvent& e)
 {
     const auto gr = grid();
-    if (e.x < gr.getX() && e.y >= gr.getY() && e.y < gr.getBottom() && ! e.mods.isPopupMenu())
+    if (e.x < gr.getX() && e.y >= gr.getY() && e.y < gr.getBottom())
     {
-        // nimipalkki: vain soittaa padin äänen (valittu padi ei vaihdu)
         const int p = (int) ((e.y - gr.getY()) / (gr.getHeight() / (float) kPads));
-        if (juce::isPositiveAndBelow (p, kPads)) ctx.proc.hitFromUi (p, 1.0f);
+        if (! juce::isPositiveAndBelow (p, kPads)) return;
+        // M / S -napit nimen oikealla puolella (v0.25; sama tila kuin mikserinäkymässä)
+        const float ch = gr.getHeight() / (float) kPads;
+        const auto ms = juce::Rectangle<float> ((float) gr.getX() - 40.0f, gr.getY() + p * ch + 2.0f, 36.0f, ch - 4.0f);
+        if (ms.contains (e.position))
+        {
+            const bool solo = e.position.x >= ms.getCentreX();
+            auto& a = ctx.proc.kit.pad[(size_t) p].p[(size_t) (solo ? pSolo : pMute)];
+            if (e.mods.isPopupMenu()) { for (auto& pd : ctx.proc.kit.pad) pd.p[(size_t) (solo ? pSolo : pMute)].store (0.0f); }
+            else a.store (a.load() > 0.5f ? 0.0f : 1.0f);
+            repaint(); return;
+        }
+        if (e.mods.isPopupMenu()) { if (openPad) openPad (p); return; }   // oikea klikkaus: padin editori (v0.25)
+        ctx.proc.hitFromUi (p, 1.0f);   // vasen: vain soittaa (valittu padi ei vaihdu)
         return;
     }
     if (! gr.contains (e.getPosition())) return;
@@ -1138,9 +1207,10 @@ void SetupPanel::paint (juce::Graphics& g)
         "SESSION         [ SAVE ]   [ LOAD ]   " + (pr.lastSession().existsAsFile() ? pr.lastSession().getFileName() : juce::String ("(whole program state to a file)")),
         juce::String ("NEW MARKERS     ") + (pr.newMarkersOn() ? "ON  (new features of v" + juce::String (pum::uutta::kVersion) + " marked for testing)" : juce::String ("OFF")),
         "FORMAT          WAV 24-bit, " + juce::String (juce::roundToInt (pr.currentSampleRate())) + " Hz, stereo",
+        "VERSION         v" PUM_VERSION "   build " + buildTime (true),
     };
     g.setFont (mono (14.5f));
-    for (int i = 0; i < 10; ++i)
+    for (int i = 0; i < 11; ++i)
     {
         const auto r = row (i);
         if (i == 8 && newOn (ctx) && pum::uutta::key ("setup.newmarkers")) newBadge (g, r.toFloat(), true);
@@ -1388,6 +1458,7 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     mixerView = std::make_unique<ui::MixerView> (ctx);
     mixerView->changed = [this] { dirty = true; lastChange = juce::Time::getMillisecondCounter(); };
     mixerView->openPad = [this] (int p) { ctx.pad = p; envEd.hitAt = -1.0; refreshAll(); showMode (0); };
+    seq.openPad = [this] (int p) { ctx.pad = p; ctx.layer = 0; envEd.hitAt = -1.0; pads.repaint(); refreshAll(); showMode (0); };
     phAuto.setTooltip (juce::String::fromUTF8 ("PHASE AUTO: kokeilee ROTATE-kulmat 0-355° (5° välein) ja valitsee sen, jolla padin huippu on pienin: sama ääni ja energia, enemmän tilaa (headroom). Kertoo säästetyt desibelit."));
     phAlign.setTooltip (juce::String::fromUTF8 ("ALIGN: kiertää tämän padin vaihetta niin, että sen alapää (< 200 Hz) summautuu toisen padin kanssa voimakkaimmin (esim. basso kickiin). Valitse padi ja kuinka paljon myöhemmin tämä padi soi."));
     phAuto.onClick = [this] { phaseAutoNow(); };
@@ -1770,16 +1841,21 @@ void PumEditor::paint (juce::Graphics& g)
     g.setFont (ui::title (34.0f));
     g.drawText ("PUM", 12, 4, 80, 36, juce::Justification::left);
     if (proc.lite) { g.setColour (c.mid); g.setFont (ui::mono (13.0f, true)); g.drawText ("SAMPLER", 12, 30, 80, 14, juce::Justification::left); }   // KEVYT VERSIO
-    g.setFont (ui::mono (12.0f));
+    // versio ja käännösaika selvästi (v0.25): testataanko oikeaa versiota
+    g.setFont (ui::mono (13.0f, true));
+    g.setColour (c.mid);
+    g.drawText ("v" PUM_VERSION, 74, 6, 76, 16, juce::Justification::left);
+    g.setFont (ui::mono (10.5f));
     g.setColour (c.dim);
-    g.drawText ("v" PUM_VERSION, 72, 18, 60, 16, juce::Justification::left);
+    g.drawText ("build " + ui::buildTime (false), 74, 22, 104, 14, juce::Justification::left);
+    if (ui::newOn (ctx) && pum::uutta::key ("header.version")) ui::newBadge (g, { 128.0f, 8.0f, 28.0f, 10.0f }, false);
     g.setFont (ui::mono (14.0f));
     const auto& pd = proc.kit.pad[(size_t) ctx.pad];
     juce::String mid;
     mid << "PAD " << juce::String (ctx.pad + 1).paddedLeft ('0', 2) << " " << categoryName ((int) pd.p[pCategory].load())
         << "  |  LAYER " << (ctx.layer + 1) << "/" << kLayers << "  |  " << proc.padNames[ctx.pad];
     g.setColour (c.mid);
-    g.drawText (mid, 140, 12, 520, 20, juce::Justification::left);
+    g.drawText (mid, 184, 12, 476, 20, juce::Justification::left);
     const bool fresh = statusText.isNotEmpty() && juce::Time::getMillisecondCounter() - statusTime < 5000;
     g.setColour (fresh ? c.bright : c.mid);
     g.drawText (fresh ? statusText : ("SAVE > " + nextName), 660, 12, kW - 672, 20, juce::Justification::right);

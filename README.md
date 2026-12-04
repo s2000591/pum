@@ -276,6 +276,10 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **4.12.2026, v0.25.0:** **versio ja käännösaika otsikossa** (SETUP: VERSION näyttää myös vuoden ja commitin).
+  Sekvensseriin pienet **M/S-napit** (oikea klikkaus nollaa kaikki), raidan nimen **oikea klikkaus avaa padin editorin**.
+  Hatin VCA-käyrää voi **vetää oikean yläkulman paneelista** (vaaka DECAY, pysty CURVE, shift hienosäätö,
+  tuplaklikkaus nollaa käyrän).
 - **4.12.2026, v0.24.0:** **uudet ominaisuudet merkitään NEW-merkillä** testausta varten (SETUP: NEW MARKERS).
   **Vaihekierto:** F12 CHAIN: PHASE-osion **AUTO** (pienin huippu) ja **ALIGN** (alapää summautuu toisen padin kanssa
   voimakkaimmin, esim. basso kickiin), **MASTER PHASE** (ROTATE, BAND). **TRANSIENT** (ATTACK, SUSTAIN) padin ketjuun.

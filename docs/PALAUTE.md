@@ -92,3 +92,15 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
     parametrinäkymään, kuten mikserinäkymän nimen tuplaklikkaus). Vasen klikkaus soittaa kuten nyt.
 17. **Sekvensseriin pienet MUTE- ja SOLO-napit raidoille** (nimen viereen). Samat pMute / pSolo kuin mikserinäkymässä,
     joten tila näkyy molemmissa.
+18. **Versio ja käännösaika selvästi otsikkoriville** (testataanko oikeaa versiota). Käyttäjä: "kerro aina uuden
+    version ilmestyttyä versio".
+19. **Hatin VCA-käyrää voi vetää oikean yläkulman paneelista** (F7-näkymä).
+20. **Sisäänrakennettu sidechain-kompressori** (idea, toteutustapa auki; ei tehdä vielä). Mahdollisuuksia pohdittavaksi:
+    padin kompressorin sivuketjuksi toinen padi (esim. kick painaa bassoa tai kaikua), ilman audioreititystä
+    "ghost trigger" -tyyppinen verho, joka laukeaa valitun padin iskusta (kuten LFO Tool / Kickstart), tai isännän
+    sivuketjutulo (VST3 sidechain-väylä).
+
+Kohdat 16-19: käyttäjä antoi luvan 4.12. ("voit aloittaa"). **Tehty v0.25.0:** 16 nimen oikea klikkaus avaa padin,
+17 M / S -napit nimen vieressä (sama tila kuin mikserissä; oikea klikkaus = kaikki pois), 18 otsikossa versio ja
+käännösaika paikallisena aikana, SETUP: VERSION (myös commit), 19 hatin käyrä: vaaka = DECAY, pysty = DECAY CURVE,
+tuplaklikkaus = käyrä 0, shift = hieno.

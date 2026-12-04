@@ -52,6 +52,7 @@ struct Ctx
 juce::String formatValue (const pum::Desc& d, float v);
 // uusien ominaisuuksien korostus (Uutta.h): NEW-merkki ja reunaviiva, jos SETUP: NEW MARKERS on päällä
 bool newOn (const Ctx& c);
+juce::String buildTime (bool full);   // käännösaika paikallisena aikana (full: vuosi ja commit)
 void newBadge (juce::Graphics& g, juce::Rectangle<float> r, bool frame = true);   // r = korostettava alue (merkki oikeaan yläkulmaan)
 
 // Tekstipalkki: nimi, arvo ja palkki taustalla. Veto, shift = hieno, tuplaklikkaus = oletus,
@@ -155,7 +156,7 @@ public:
 private:
     Ctx& ctx;
     int env = pum::eBurst, drag = -1, hover = -1;
-    float c0 = 0;
+    float c0 = 0, hatDec0 = 0;
 };
 
 class SeqView : public juce::Component
@@ -166,6 +167,7 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     juce::Rectangle<int> grid() const { return getLocalBounds().withTrimmedTop (34).withTrimmedLeft (150).withTrimmedRight (8); }
     int step = -1;
+    std::function<void (int)> openPad;   // oikea klikkaus nimeen: padin editori
 private:
     Ctx& ctx;
 };

@@ -10,25 +10,21 @@
 
 namespace pum::uutta
 {
-constexpr const char* kVersion = "0.24.0";
+constexpr const char* kVersion = "0.25.0";
 
 // kerroksen parametrit (descs-indeksit)
-inline bool layer (int idx)
-{
-    return idx == iSnGhost || idx == iPcMaterial || idx == iPcModel /* KELLO */ || idx == iBodyType /* MS-20 LP */;
-}
+inline bool layer (int) { return false; }
 // padin ketjun parametrit (F12 CHAIN)
-inline bool pad (int idx) { return idx == pTrAtk || idx == pTrSus; }
+inline bool pad (int) { return false; }
 // kitin mikseri (F12 CHAIN)
-inline bool mix (int idx) { return idx == mPhRot || idx == mPhBand; }
+inline bool mix (int) { return false; }
 // muut käyttöliittymän kohdat avaimella
 inline bool key (const char* k)
 {
     static const char* keys[] = {
-        "chain.phaseauto", "chain.align", "chain.threshold",          // vaihekierto, kynnysviiva
-        "mixer.quick", "mixer.lufs", "mixer.ab", "mixer.group",        // mikserinäkymä
-        "env.perc", "env.sample",                                      // soittokohta
-        "setup.newmarkers",
+        "seq.mutesolo", "seq.namemenu",                                // sekvensserin M / S, nimen oikea klikkaus
+        "env.hatdrag",                                                 // hatin VCA-käyrän veto
+        "header.version",                                              // versio ja käännösaika otsikossa
     };
     for (auto* x : keys) if (std::strcmp (x, k) == 0) return true;
     return false;
