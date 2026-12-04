@@ -143,6 +143,12 @@ private:
     pum::EnvPts read();
     void write (const pum::EnvPts&);
     int hitPoint (juce::Point<float> p, const pum::EnvPts& e) const;
+    void playhead (juce::Graphics&, juce::Rectangle<float> r, float pos) const;   // pos 0..1 näkymän leveydestä
+public:
+    double hitAt = -1.0;   // valitun padin viimeisen iskun aika (ms, Time::getMillisecondCounterHiRes), -1 = ei
+    float playMs() const { return hitAt < 0.0 ? -1.0f : (float) (juce::Time::getMillisecondCounterHiRes() - hitAt); }
+    bool playing = false;  // osoitin näkyvissä (editori päivittää 30 Hz)
+private:
     Ctx& ctx;
     int env = pum::eBurst, drag = -1, hover = -1;
     float c0 = 0;
@@ -229,6 +235,7 @@ public:
     void testTheme (int t) { proc.setSetting ("theme", t); if (setup.themeChanged) setup.themeChanged(); }
     void testMode (int m) { showMode (m); }
     void testSelect (int pad, int layer) { ctx.pad = pad; ctx.layer = layer; refreshAll(); }
+    void testPlayhead (double msAgo) { envEd.hitAt = juce::Time::getMillisecondCounterHiRes() - msAgo; timerCallback(); }
 
 private:
     void timerCallback() override;

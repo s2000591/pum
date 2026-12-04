@@ -43,6 +43,9 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    merkitsee jo iskut (`padFlash`); lisäksi tarvitaan iskun aikaleima padikohtaisesti, ja editori piirtää viivan
    kohtaan "aika iskusta" (30 Hz:n ajastin riittää). Päällekkäisillä iskuilla näytetään uusin. Koskee kaikkia
    verhonäyttöjä (kickin sävel- ja tasoverho, virveli, taputuksen purskeet, hatin VCA, samplerin verho).
+   **Tehty v0.23.0:** taputus (BURST: viimeisin alkanut purske, TAIL, FILTER), hatti / symbaali, kick, virveli.
+   Aika mitataan editorissa iskun havaitsemisesta (viive enintään lohko + 33 ms). Ei vielä: perc (näkymässä ei
+   aika-akselia) ja sampleri (oma näkymä).
 8. **Taputukseen helppo sävynsäätö (TILT):** käyttäjä ei löytänyt sellaista. Nykytila 4.12.: lähin on FILTER-osion
    **TONE** (siirtää koko ketjua oktaaveina: kämmen, runko, suotimet, häntä) sekä LP FREQ. Taputuksen ainoa "TILT"
    on BURSTS-osion **LEVEL TILT**, joka ei ole sävyn vaan purskeiden tasojen kallistus, eli nimi johtaa harhaan.

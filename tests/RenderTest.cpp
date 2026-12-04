@@ -794,6 +794,7 @@ int main (int argc, char** argv)
         shot ("editor.png");
         render (proc, { { 0.01, 36 + 13, 127 } }, 0.3);
         if (pe) pe->testSelect (13, 0);
+        if (pe) pe->testPlayhead (120.0);   // soittokohdan osoitin 120 ms iskusta
         shot ("editor_cymbal.png");
         render (proc, { { 0.01, 36 + 10, 127 } }, 0.4);
         if (pe) pe->testSelect (10, 0);

@@ -626,6 +626,14 @@ int EnvEditor::hitPoint (juce::Point<float> p, const EnvPts& e) const
         if (juce::Point<float> (r.getX() + r.getWidth() * e.t[i], r.getBottom() - r.getHeight() * e.v[i]).getDistanceFrom (p) < 8.0f) return i;
     return -1;
 }
+void EnvEditor::playhead (juce::Graphics& g, juce::Rectangle<float> r, float pos) const
+{
+    if (! playing || ! (pos >= 0.0f && pos <= 1.0f)) return;
+    const auto& c = pal();
+    const float x = r.getX() + r.getWidth() * pos;
+    g.setColour (c.bright.withAlpha (0.25f)); g.fillRect (juce::Rectangle<float> (x - 2.0f, r.getY(), 4.0f, r.getHeight()));
+    g.setColour (c.bright); g.fillRect (juce::Rectangle<float> (x - 0.5f, r.getY(), 1.5f, r.getHeight()));
+}
 void EnvEditor::paint (juce::Graphics& g)
 {
     PalScope ps (2);
@@ -670,6 +678,18 @@ void EnvEditor::paint (juce::Graphics& g)
         const auto pt = juce::Point<float> (r.getX() + r.getWidth() * e.t[i], r.getBottom() - r.getHeight() * e.v[i]);
         g.setColour (i == hover || i == drag ? c.bright : c.mid);
         g.fillRect (juce::Rectangle<float> (7, 7).withCentre (pt));
+    }
+    if (playing)   // soittokohta: purskeessa (viimeisin alkanut purske), hännässä tai suodinverhossa
+    {
+        const auto sn = ctx.snap();
+        EnvTable bt; bt.build (envFrom (sn, eBurst));
+        const auto sc = computeSchedule (sn, bt, nullptr);
+        const float ms = playMs();
+        float pos = -1.0f;
+        if (env == eBurst) { for (int b = 0; b < sc.n; ++b) if (ms >= sc.t[b] && sc.len[b] > 0.0f) pos = (ms - sc.t[b]) / sc.len[b]; }
+        else if (env == eTail) pos = sc.tailLen > 0.0f ? (ms - sc.tailStart) / sc.tailLen : -1.0f;
+        else pos = (ms - sc.t0) / std::max (1.0f, ctx.get (iFenvTime));
+        playhead (g, r, pos);
     }
     g.setColour (c.dim); g.setFont (mono (11.0f));
     g.drawText ("click add  drag move  dbl-click del  alt-drag curve", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
@@ -719,6 +739,7 @@ void EnvEditor::paintCymbal (juce::Graphics& g)
     }
     if (ctx.proc.crtOn()) { g.setColour (c.mid.withAlpha (0.2f)); g.strokePath (p, juce::PathStrokeType (3.5f)); }
     g.setColour (c.mid); g.strokePath (p, juce::PathStrokeType (1.5f));
+    playhead (g, r, playMs() / viewMs);
     if (romMs < viewMs)
     {
         const float x = r.getX() + r.getWidth() * romMs / viewMs;
@@ -821,6 +842,7 @@ void EnvEditor::paintSnare (juce::Graphics& g)
     if (rattle > 0.05f) pw.lineTo (xMs (endMs), yDb (-60));
     g.setColour (c.mid); g.strokePath (pw, juce::PathStrokeType (1.3f));
     g.setColour (c.dim); g.setFont (mono (11.5f));
+    playhead (g, r, playMs() / viewMs);
     g.drawText ("0 .. -60 dB   bright = body, dim = wires   0 .. " + juce::String (juce::roundToInt (viewMs)) + " ms", 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
 }
 // kick: sävelen (Hz, log) ja tason (dB) käyrät
@@ -860,6 +882,7 @@ void EnvEditor::paintKick (juce::Graphics& g)
     if (ctx.proc.crtOn()) { g.setColour (c.mid.withAlpha (0.2f)); g.strokePath (pp, juce::PathStrokeType (3.5f)); }
     g.setColour (c.mid); g.strokePath (pp, juce::PathStrokeType (1.6f));
     g.setColour (c.dim); g.setFont (mono (11.0f));
+    playhead (g, r, (float) (playMs() / (viewS * 1000.0)));
     g.drawText ("bright = pitch (log Hz)   dim = amp (0 .. -60 dB)   " + juce::String (juce::roundToInt (viewS * 1000)) + " ms",
                 6, getHeight() - 18, getWidth() - 12, 16, juce::Justification::left);
 }
@@ -1202,7 +1225,7 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     setLookAndFeel (&look);
 
     ctx.dataChanged = [this] { dirty = true; lastChange = juce::Time::getMillisecondCounter(); };
-    ctx.selectionChanged = [this] { refreshAll(); };
+    ctx.selectionChanged = [this] { envEd.hitAt = -1.0; refreshAll(); };
     ctx.status = [this] (const juce::String& s) { statusText = s; statusTime = juce::Time::getMillisecondCounter(); repaintD ({ 0, 0, kW, 46 }); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &pads, &layers, &hit, &envEd, &seq, &help, &setup, &fbar })
@@ -2060,10 +2083,19 @@ void PumEditor::timerCallback()
     // iskujen välähdykset
     for (int p = 0; p < kPads; ++p)
     {
-        if (proc.padFlash[(size_t) p].exchange (0.0f) > 0.0f) pads.flash[(size_t) p] = 1.0f;
+        if (proc.padFlash[(size_t) p].exchange (0.0f) > 0.0f)
+        {
+            pads.flash[(size_t) p] = 1.0f;
+            if (p == ctx.pad) envEd.hitAt = juce::Time::getMillisecondCounterHiRes();   // verhonäytön soittokohta
+        }
         else pads.flash[(size_t) p] *= 0.82f;
     }
     pads.repaint();
+    // verhonäytön soittokohdan osoitin: päivitys niin kauan kuin isku voi soida (enintään 6 s)
+    {
+        const bool on = mode == 0 && envEd.hitAt >= 0.0 && envEd.playMs() < 6000.0f;
+        if (on || envEd.playing) { envEd.playing = on; envEd.repaint(); }
+    }
     // tila ladattu (DAW) -> päivitä kaikki
     if (proc.dataVersion.load() != shownVersion) { shownVersion = proc.dataVersion.load(); refreshAll(); }
     // sekvensserin askel
