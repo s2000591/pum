@@ -153,3 +153,13 @@ prioriteetin tehtäviä**, tehdään samplepakettien analysoinnin jälkeen.
 **Tehty v0.26.0 (4.12.2026):** kohdat 21–26 (TR-808-kalibrointi; tulokset docs/SAMPLEPAKETIT.md). Jäi auki: 808-symbaalin
 pisin decay vaatisi ROM LEN -rajan noston 2 s:sta ~4 s:iin; rimshotin ylin osasävel; README:n ääninäytteet (samples/*.mp3)
 ovat vielä vanhoista 808-ISH-äänistä.
+
+**Tehty v0.27.0 (4.12.2026):** kohdat 29 ja 30. Käyttäjän päätökset: suosikit generaattorityypin mukaan (koneen asetukset,
+avaimet favs0..favs15), AUTO kertapainalluksena.
+- 30: BarRow'n oikea klikkaus avaa valikon (LOCK + ADD / REMOVE MIXER FAVORITES), FAV-merkki nimen perässä. Mikserissä
+  QUICK: DEFAULT / FAVS (näkyy vain, kun suosikkeja on) vaihtaa rivit 1–5. Padikohtaiset omat paikat (rivit 6–7) ennallaan.
+  Muutos vanhaan: lukitus ei enää tapahdu suoraan oikealla klikkauksella.
+- 29: PumProcessor::compAuto (0 = MASTER COMP, 1 = MULTIBAND). Master: RATIO 2 / 3 / 4 ja ATTACK 10 / 20 ms crest-kertoimen
+  mukaan, RELEASE = kaksi 16-osaa (80–400 ms), THRESHOLD puolitushaulla niin että GR ~4 dB, MAKEUP = RMS-ero (0–6 dB).
+  MODEL ja MIX eivät muutu. Tyhjä kuvio = ei muutoksia. Oikea klikkaus = kumoa (yksi taso).
+  Auki: AUTO mittaa vain sekvenssin kuvion (ei isännän MIDI-soittoa); padikohtaisille kompressoreille ei AUTOa.

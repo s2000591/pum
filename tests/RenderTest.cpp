@@ -894,6 +894,39 @@ int main (int argc, char** argv)
         MemoryBlock mb; proc.getStateInformation (mb);
         PumProcessor p2; p2.setStateInformation (mb.getData(), (int) mb.getSize()); p2.mixAB (1);
         check (a == -3.0f && p2.kit.pad[2].p[pum::pLevel].load() == -9.0f, String::formatted ("MIX A / B: A %.1f, B tilasta %.1f dB", a, p2.kit.pad[2].p[pum::pLevel].load()));
+        {   // v0.27: kompressorin AUTO (kertapainallus) ja suosikkiparametrit
+            namespace S = pum::steps;
+            PumProcessor ca; ca.prepareToPlay (SR, 512);
+            std::array<float, 8> prev {};
+            for (auto& row : ca.kit.seq) for (auto& c : row) c.store (0);
+            const float r00 = ca.kit.mix[pum::mCompRatio].load();
+            check (ca.compAuto (0, prev).isEmpty() && ca.kit.mix[pum::mCompRatio].load() == r00, "COMP AUTO: tyhjä kuvio ei muuta mitään");
+            for (int st = 0; st < 16; st += 4) ca.kit.seq[8][(size_t) st].store (S::make (S::lvOn));     // kick
+            for (int st = 2; st < 16; st += 4) ca.kit.seq[12][(size_t) st].store (S::make (S::lvOn));    // hatti
+            ca.kit.seq[0][4].store (S::make (S::lvOn)); ca.kit.seq[0][12].store (S::make (S::lvOn));       // clap
+            const float thr0 = ca.kit.mix[pum::mCompThr].load();
+            const String msg = ca.compAuto (0, prev);
+            const float thr = ca.kit.mix[pum::mCompThr].load(), ratio = ca.kit.mix[pum::mCompRatio].load();
+            const int gp = msg.indexOf ("(GR "); const float gr = gp >= 0 ? msg.substring (gp + 4).getFloatValue() : 0.0f;
+            check (msg.isNotEmpty() && ratio >= 2.0f && thr < 0.0f && thr > -48.0f && gr > 2.5f && gr < 6.0f && prev[0] == thr0,
+                   String::formatted ("COMP AUTO: THR %.1f dB, RATIO %.0f, GR %.1f dB (tavoite 3-6)", thr, ratio, gr));
+            ca.compAutoUndo (0, prev);
+            check (ca.kit.mix[pum::mCompThr].load() == thr0 && ca.kit.mix[pum::mCompRatio].load() == r00, "COMP AUTO: kumoaminen palauttaa arvot");
+            const String mm = ca.compAuto (1, prev);
+            const float lo = ca.kit.mix[pum::mMbLow].load(), mid = ca.kit.mix[pum::mMbMid].load(), hi = ca.kit.mix[pum::mMbHigh].load();
+            check (mm.isNotEmpty() && lo >= 0.0f && lo <= 1.0f && lo + mid + hi > 0.05f, "MULTIBAND AUTO: " + mm.upToFirstOccurrenceOf ("(", false, false));
+            // suosikit: lisäys, raja 5, poisto (palautetaan koneen asetukset ennalleen)
+            const int g = pum::gKick; const auto before = ca.favs (g);
+            for (int i : before) ca.toggleFav (g, i);
+            const int cand[] = { pum::iKTune, pum::iKDecay, pum::iKPitch, pum::iKPitchT, pum::iKClick, pum::iKCurve };
+            bool ok5 = true; for (int k = 0; k < 5; ++k) ok5 &= ca.toggleFav (g, cand[k]);
+            const bool full = ! ca.toggleFav (g, cand[5]);
+            const bool isf = ca.isFav (g, pum::iKPitchT) && ! ca.isFav (g, cand[5]) && ! ca.isFav (pum::gSnare, pum::iKPitchT);
+            for (int k = 0; k < 5; ++k) ca.toggleFav (g, cand[k]);
+            const bool empty = ca.favs (g).empty();
+            for (int i : before) ca.toggleFav (g, i);
+            check (ok5 && full && isf && empty, "suosikit: 5 mahtuu, kuudes ei, generaattorikohtaiset, poisto toimii");
+        }
     }
     { // editori
         PumProcessor proc;

@@ -232,6 +232,13 @@ void BarRow::paint (juce::Graphics& g)
     if (locked) { g.setColour (p.bright); g.fillRect (t.getX() - 4, t.getCentreY() - 3, 3, 6); }
     g.setColour (p.mid);
     g.drawText (desc.name, t, juce::Justification::centredLeft, false);
+    if (favGen >= 0 && ctx.proc.isFav (favGen, desc.idx))   // mikserin suosikki: pieni merkki nimen perässä
+    {
+        const float fx = (float) t.getX() + juce::GlyphArrangement::getStringWidth (mono (13.5f), desc.name) + (fresh && newOn (ctx) ? 34.0f : 6.0f);
+        g.setColour (p.bright); g.setFont (mono (9.0f, true));
+        g.drawText ("FAV", juce::Rectangle<float> (fx, (float) t.getY(), 24.0f, (float) t.getHeight()), juce::Justification::centredLeft, false);
+        g.setFont (mono (13.5f));
+    }
     g.setColour (p.bright);
     g.setFont (mono (13.5f, true));
     g.drawText (desc.unit == uChoice ? "< " + formatValue (desc, v) + " >" : formatValue (desc, v), t, juce::Justification::centredRight, false);
@@ -253,7 +260,31 @@ void BarRow::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu())
     {
-        if (lockIdx >= 0) { ctx.locks[(size_t) lockIdx] = ! ctx.locks[(size_t) lockIdx]; repaint(); }
+        // v0.27: oikea klikkaus avaa valikon (ennen: lukitsi suoraan). Pelkkä klikkaus ei muuta mitään.
+        if (lockIdx < 0 && favGen < 0) return;
+        juce::PopupMenu m;
+        m.addSectionHeader (juce::String (desc.section) + " " + desc.name);
+        if (lockIdx >= 0) m.addItem (1, "LOCK (randomize skips this)", true, ctx.locks[(size_t) lockIdx]);
+        if (favGen >= 0)
+        {
+            const bool on = ctx.proc.isFav (favGen, desc.idx);
+            const int n = (int) ctx.proc.favs (favGen).size();
+            if (on) m.addItem (2, "REMOVE FROM MIXER FAVORITES");
+            else m.addItem (2, n >= PumProcessor::kFavMax ? "MIXER FAVORITES FULL (5 / 5): remove one first" : "ADD TO MIXER FAVORITES (" + juce::String (n) + " / 5)", n < PumProcessor::kFavMax);
+        }
+        juce::Component::SafePointer<BarRow> sp (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [sp] (int r)
+        {
+            if (sp == nullptr || r <= 0) return;
+            if (r == 1) sp->ctx.locks[(size_t) sp->lockIdx] = ! sp->ctx.locks[(size_t) sp->lockIdx];
+            if (r == 2)
+            {
+                const bool was = sp->ctx.proc.isFav (sp->favGen, sp->desc.idx);
+                sp->ctx.proc.toggleFav (sp->favGen, sp->desc.idx);
+                sp->ctx.status (was ? "REMOVED FROM MIXER FAVORITES: " + juce::String (sp->desc.name) : "MIXER FAVORITE: " + juce::String (sp->desc.name) + "  (F12 MIXER > QUICK: FAVS)");
+            }
+            if (auto* top = sp->getTopLevelComponent()) top->repaint();
+        });
         return;
     }
     dragging = false;
@@ -1464,6 +1495,16 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     phAuto.onClick = [this] { phaseAutoNow(); };
     phAlign.onClick = [this] { phaseAlignMenu(); };
     addChildComponent (phAuto); addChildComponent (phAlign);
+    for (auto* b : { &cmpAuto, &mbAuto })
+    {
+        const int which = b == &cmpAuto ? 0 : 1;
+        b->setTooltip (juce::String::fromUTF8 (which == 0
+            ? "MASTER COMP AUTO (kertapainallus): renderöi sekvenssin kuvion ja asettaa lähtöpisteen: RATIO ja ATTACK materiaalin huippuisuuden mukaan, RELEASE tempon mukaan (kaksi 16-osaa), THRESHOLD niin, että vaimennus on noin 4 dB, MAKEUP palauttaa äänekkyyden. MODEL ja MIX eivät muutu. Ei jää päälle. Oikea klikkaus = kumoa."
+            : "MULTIBAND AUTO (kertapainallus): hakee LOW / MID / HIGH -määrät niin, että kukin kaista vaimentaa noin 3 dB sekvenssin kuviolla. Tyhjä kaista jää pois. Oikea klikkaus = kumoa."));
+        b->onClick = [this, which] { compAutoNow (which, false); };
+        addChildComponent (*b);
+    }
+    cmpAuto.addMouseListener (this, false); mbAuto.addMouseListener (this, false);
     mixTabs = std::make_unique<ui::MixTabs>();
     mixTabs->onPage = [this] (int pg) { showMode (pg == 1 ? 7 : 6); };
     addChildComponent (*mixerView); addChildComponent (*mixTabs);
@@ -1636,6 +1677,8 @@ void PumEditor::buildMixRows()
             const juce::String name (sec);
             const int gr = name == "COMP" ? 0 : name == "MASTER COMP" ? 16 : name == "MULTIBAND" ? 17 : -1;
             mixSections.push_back ({ name, { x, y, colW, hdrH - 2 }, isPad, gr });
+            if (name == "MASTER COMP") cmpAuto.setBounds (x + colW - 48, y + 2, 48, 16);
+            if (name == "MULTIBAND") mbAuto.setBounds (x + colW - 48, y + 2, 48, 16);
             if (name == "PHASE") { phAuto.setBounds (x + colW - 98, y + 2, 46, 16); phAlign.setBounds (x + colW - 48, y + 2, 48, 16); }
             y += hdrH;
             for (const auto& d : isPad ? padD : mixD)
@@ -1706,6 +1749,7 @@ void PumEditor::buildRows()
                     r = std::make_unique<ui::BarRow> (ctx, d, [this, idx] { return ctx.get (idx); },
                                                       [this, idx] (float v) { setLayerValue (idx, v); }, idx);
                 r->fresh = pum::uutta::layer (r->desc.idx) && r->desc.idx >= iNoiseA;
+                if (! proc.lite && idx >= iNoiseA && d.unit != uChoice) r->favGen = gview;
                 r->setBounds (x, y, colW, rowH - 1);
                 addChildComponent (*r);
                 rows.push_back (std::move (r));
@@ -1934,6 +1978,8 @@ void PumEditor::paint (juce::Graphics& g)
             g.drawHorizontalLine (s.r.getBottom(), (float) s.r.getX() + 120, (float) s.r.getRight());
             if (ui::newOn (ctx))   // uudet (Uutta.h): PHASE AUTO / ALIGN, kynnysviiva
             {
+                if (s.name == "MASTER COMP" && pum::uutta::key ("chain.compauto")) ui::newBadge (g, { (float) cmpAuto.getX() + 10.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);
+                if (s.name == "MULTIBAND" && pum::uutta::key ("chain.compauto")) ui::newBadge (g, { (float) mbAuto.getX() + 10.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);
                 if (s.name == "PHASE" && pum::uutta::key ("chain.phaseauto")) ui::newBadge (g, { (float) phAuto.getX(), (float) s.r.getY() - 5.0f, 28.0f, 10.0f }, false);
                 if ((s.gr == 0 || s.gr == 16) && pum::uutta::key ("chain.threshold")) ui::newBadge (g, { (float) s.r.getX() + 70.0f, (float) s.r.getY() + 1.0f, 28.0f, 10.0f }, false);
             }
@@ -2005,7 +2051,8 @@ void PumEditor::showMode (int m)
     setup.setVisible (m == 3);
     for (auto& r : mixRows) r->setVisible (m == 6);   // MIXER-MODUULI
     eqGraph->setVisible (m == 6);
-    phAuto.setVisible (m == 6); phAlign.setVisible (m == 6);
+    phAuto.setVisible (m == 6); phAlign.setVisible (m == 6); cmpAuto.setVisible (m == 6); mbAuto.setVisible (m == 6);
+    if (m == 6) { cmpAuto.toFront (false); mbAuto.toFront (false); }
     if (m == 6) { phAuto.toFront (false); phAlign.toFront (false); }
     if (m == 6 || m == 7) mixPage = m;
     if (m == 7 && ! mixerView->isVisible()) mixerView->resetMeters();
@@ -2397,6 +2444,27 @@ void PumEditor::filesDropped (const juce::StringArray& files, int x, int y)
 
 // ---------------------------------------------------------------------------
 // MIXER-MODUULI: PHASE AUTO ja ALIGN (PumProcessor::phaseSearch)
+void PumEditor::compAutoNow (int which, bool undo)
+{
+    auto& prev = which == 0 ? cmpPrev : mbPrev; bool& has = which == 0 ? cmpHasPrev : mbHasPrev;
+    if (undo)
+    {
+        if (! has) { if (ctx.status) ctx.status ("AUTO: nothing to undo"); return; }
+        proc.compAutoUndo (which, prev); has = false;
+        if (ctx.status) ctx.status (which == 0 ? "MASTER COMP AUTO: undone" : "MULTIBAND AUTO: undone");
+    }
+    else
+    {
+        std::array<float, 8> p {};
+        const auto msg = proc.compAuto (which, p);
+        if (msg.isEmpty()) { if (ctx.status) ctx.status ("AUTO: the sequencer pattern is empty or silent (AUTO measures the pattern)"); return; }
+        prev = p; has = true;
+        if (ctx.status) ctx.status (msg);
+    }
+    dirty = true; lastChange = juce::Time::getMillisecondCounter();
+    for (auto& r : mixRows) r->repaint();
+    repaint();
+}
 void PumEditor::phaseAutoNow()
 {
     double g = 0;

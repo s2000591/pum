@@ -85,6 +85,8 @@ private:
     void slotMenu (int strip, int slot);          // oma pikasäädin: valitse kerroksen parametri
     Ctx& ctx;
     Hit drag; float dragNorm = 0, dragY0 = 0;
+    bool favPage = false;                         // pikasäädinrivit 1-5: false = oletukset, true = generaattorin suosikit (v0.27)
+    juce::Rectangle<int> favRect() const;         // sivunvaihdin alarivillä (näkyy vain, kun suosikkeja on)
     std::array<float, kStrips> lvl {}, hold {}, holdAge {};   // dB
     float lvlR = -100, holdR = -100, holdAgeR = 0;           // masterin oikea kanava
     bool clip = false;

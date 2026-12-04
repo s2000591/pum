@@ -276,6 +276,13 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **4.12.2026, v0.27.0:** **Suosikkiparametrit mikseriin:** editorissa parametrin oikea klikkaus avaa valikon (LOCK,
+  ADD TO MIXER FAVORITES). Enintään 5 suosikkia generaattorityyppiä kohti, tallentuvat koneen asetuksiin. Mikserin alariville
+  ilmestyy QUICK: DEFAULT / FAVS, joka vaihtaa pikasäädinrivit 1–5 suosikkeihin. Huom: parametrin lukitus (satunnaistus
+  ohittaa) on nyt samassa valikossa, ei enää suoraan oikealla klikkauksella.
+  **Kompressorin AUTO** (F12 CHAIN: MASTER COMP ja MULTIBAND): kertapainallus mittaa sekvenssin kuvion ja asettaa
+  lähtöpisteen (master: vaimennus noin 4 dB, RELEASE tempon mukaan, MAKEUP palauttaa äänekkyyden; monikaista: noin 3 dB
+  kaistaa kohti). Oikea klikkaus AUTO-napissa kumoaa.
 - **4.12.2026, v0.26.0:** **TR-808 kalibroitu oikeasta koneesta mitattuihin sampleihin** (docs/SAMPLEPAKETIT.md).
   Hatit ja symbaali: CORE WAVE -valintaan **808** (kuusi kanttiaaltoa ja kaistanpäästöt). Virveli: **808 TONE** (toinen
   sointi 339 Hz). 808 KICK, 808 (clap) ja lähtöpisteet 808 CLOSED / OPEN / SNARE (ennen 808-ISH) sovitettu mittauksiin.

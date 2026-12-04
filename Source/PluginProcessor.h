@@ -89,11 +89,18 @@ public:
 
     // --- asetukset (koneen omia, ei tallenneta kittiin)
     juce::ApplicationProperties settings;
+    mutable std::array<std::vector<int>, 16> favCache; mutable bool favLoaded = false;
     juce::File outputFolder() const;
     void setOutputFolder (const juce::File& f);
     bool normalizeOn() const;
     int theme() const;
     bool crtOn() const;
+    // SUOSIKKIPARAMETRIT (v0.27): generaattorityypin mukaan koneen asetuksissa, enintään kFavMax; näkyvät mikserin FAVS-sivulla
+    static constexpr int kFavMax = 5;
+    const std::vector<int>& favs (int gen) const;
+    bool isFav (int gen, int idx) const;
+    bool toggleFav (int gen, int idx);   // false = lista täynnä
+    bool anyFavs() const;
     bool newMarkersOn() const;   // uusien ominaisuuksien NEW-merkit (Uutta.h)
     double uiScale() const;
     juce::CriticalSection embedLock;
@@ -140,6 +147,11 @@ public:
     // PHASE AUTO (viestisäie): kokeilee padin ROTATE-kulmat 0..355. ref < 0: pienin huippu (headroom). ref >= 0: padin ääni
     // summataan padin ref iskuun (ref alkaa offsetSec aiemmin) ja valitaan kulma, jolla alapää (< 200 Hz) on voimakkain.
     // Palauttaa kulman; gainDb = säästö (huippu) tai lisäys (alapään energia) verrattuna kulmaan 0.
+    // KOMPRESSORIN AUTO (v0.27, kertapainallus): renderöi sekvenssin kuvion offline ja hakee globaalin kompressorin asetukset.
+    // which 0 = MASTER COMP (kynnys haetaan niin, että vaimennus on ~4 dB), 1 = MULTIBAND (kaistojen määrät ~3 dB:iin).
+    // Palauttaa selityksen tilariville; tyhjä kuvio = ei muutoksia. prev saa aiemmat arvot (kumoaminen).
+    juce::String compAuto (int which, std::array<float, 8>& prev);
+    void compAutoUndo (int which, const std::array<float, 8>& prev);
     float phaseSearch (int pad, int ref, double offsetSec, double& gainDb);   // vaihtaa: nykyinen talteen, toinen käyttöön (tyhjä B = kopio A:sta)
     std::array<std::atomic<float>, 3> grMb {};
     std::atomic<double> tempoNow { 120.0 };                      // isännän tai sekvensserin tempo (kickin 1/16-decay)                        // lopun kompressorin vaimennus (näyttö)

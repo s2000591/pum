@@ -268,8 +268,17 @@ MixerView::Ctl MixerView::control (int s, int e) const
         {
             const int l = layerOf (s);
             if (l < 0) return {};
-            const auto& q = quickFor ((int) kit.pad[(size_t) s].layer[(size_t) l].v[iGen].load());
+            const int gen = (int) kit.pad[(size_t) s].layer[(size_t) l].v[iGen].load();
             const int k = e - eQ0;
+            if (favPage)   // suosikit: generaattorityypin mukaan koneen asetuksista
+            {
+                const auto& f = ctx.proc.favs (gen);
+                if (k >= (int) f.size()) return {};
+                const auto* d = descFor (f[(size_t) k]);
+                if (d == nullptr) return {};
+                return atomicCtl (d, &kit.pad[(size_t) s].layer[(size_t) l].v[(size_t) f[(size_t) k]]);
+            }
+            const auto& q = quickFor (gen);
             if (k >= (int) q.size()) return {};
             return atomicCtl (descFor (q[(size_t) k].idx), &kit.pad[(size_t) s].layer[(size_t) l].v[(size_t) q[(size_t) k].idx]);
         }
@@ -408,7 +417,8 @@ void MixerView::paintStrip (juce::Graphics& g, int s)
         }
         if (c.d == nullptr) continue;
         const char* lab = c.d->name;
-        if (s < 16) { const int l = layerOf (s); const auto& q = quickFor ((int) kit.pad[(size_t) s].layer[(size_t) l].v[iGen].load()); lab = q[(size_t) (e - eQ0)].label; }
+        if (s < 16 && favPage) lab = c.d->name;
+        else if (s < 16) { const int l = layerOf (s); const auto& q = quickFor ((int) kit.pad[(size_t) s].layer[(size_t) l].v[iGen].load()); lab = q[(size_t) (e - eQ0)].label; }
         else if (s == kRev) lab = kRevQ[e - eQ0].label; else if (s == kDly) lab = kDlyQ[e - eQ0].label; else lab = kMstQ[e - eQ0].label;
         paintMini (g, elemRect (s, e), c, lab, hoverOn (e));
     }
@@ -568,8 +578,25 @@ void MixerView::paint (juce::Graphics& g)
     const auto& pc = pal();
     g.setColour (pc.dim); g.setFont (mono (11.0f));
     g.drawText (juce::String::fromUTF8 ("drag = adjust (shift = fine)   wheel   double-click = default   name: click = play, double-click = edit pad   M/S: right-click = clear all"),
-                40, getHeight() - 16, getWidth() - 40, 14, juce::Justification::left, false);
+                40, getHeight() - 16, getWidth() - 40 - (ctx.proc.anyFavs() ? 200 : 0), 14, juce::Justification::left, false);
+    if (ctx.proc.anyFavs())   // sivunvaihdin: näkyy vain, kun suosikkeja on
+    {
+        const auto fr = favRect();
+        g.setColour (pc.dim.brighter (0.2f)); g.setFont (mono (11.0f));
+        g.drawText ("QUICK:", fr.getX() - 50, fr.getY(), 48, fr.getHeight(), juce::Justification::centredRight, false);
+        for (int k = 0; k < 2; ++k)
+        {
+            const auto b = juce::Rectangle<int> (fr.getX() + k * (fr.getWidth() / 2), fr.getY(), fr.getWidth() / 2 - 2, fr.getHeight());
+            const bool on = favPage == (k == 1);
+            g.setColour (on ? pc.bright : pc.dim.withAlpha (0.6f)); if (on) g.fillRect (b); else g.drawRect (b, 1);
+            g.setColour (on ? pc.bg : pc.mid); g.setFont (mono (10.5f, true));
+            g.drawText (k == 0 ? "DEFAULT" : "FAVS", b, juce::Justification::centred, false);
+        }
+        if (newOn (ctx) && pum::uutta::key ("mixer.favs")) newBadge (g, { (float) fr.getRight() + 3.0f, (float) fr.getY() + 2.0f, 28.0f, 10.0f }, false);
+    }
+    else favPage = false;
 }
+juce::Rectangle<int> MixerView::favRect() const { return { getWidth() - 150, getHeight() - 18, 116, 15 }; }
 
 void MixerView::groupDelta (int strip, float deltaDb)
 {
@@ -610,6 +637,7 @@ void MixerView::slotMenu (int strip, int slot)
 
 void MixerView::mouseDown (const juce::MouseEvent& e)
 {
+    if (ctx.proc.anyFavs() && favRect().contains (e.getPosition())) { favPage = e.x >= favRect().getCentreX(); repaint(); return; }
     const auto h = hitTest (e.getPosition());
     if (h.strip < 0) return;
     auto& kit = ctx.proc.kit;
@@ -727,6 +755,7 @@ void MixerView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
 }
 juce::String MixerView::getTooltip()
 {
+    if (ctx.proc.anyFavs() && favRect().contains (getMouseXYRelative())) return juce::String::fromUTF8 ("Pikasäädinrivit 1-5: DEFAULT = generaattorin oletusparametrit, FAVS = omat suosikit (editorissa parametrin oikea klikkaus > ADD TO MIXER FAVORITES; enintään 5 generaattorityyppiä kohti, tallentuvat koneen asetuksiin).");
     const auto h = hitTest (getMouseXYRelative());
     if (h.strip < 0) return {};
     if (h.strip < 16 && (h.elem == eQ5 || h.elem == eQ6)) { const auto c = control (h.strip, h.elem); return juce::String (c.d->section) + " " + c.d->name + ": " + formatValue (*c.d, c.get()) + juce::String::fromUTF8 ("\nOma pikasäädin (oikea klikkaus tyhjentää)."); }

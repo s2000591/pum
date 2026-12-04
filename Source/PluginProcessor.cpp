@@ -493,6 +493,37 @@ int PumProcessor::theme() const { auto* s = const_cast<juce::ApplicationProperti
 double PumProcessor::uiScale() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getDoubleValue ("uiScale", 0.0) : 0.0; }
 bool PumProcessor::newMarkersOn() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getBoolValue ("newMarkers", true) : true; }
 bool PumProcessor::crtOn() const { auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings(); return s ? s->getBoolValue ("crt", true) : true; }
+const std::vector<int>& PumProcessor::favs (int gen) const
+{
+    if (! favLoaded)
+    {
+        favLoaded = true;
+        if (auto* s = const_cast<juce::ApplicationProperties&> (settings).getUserSettings())
+            for (int g = 0; g < (int) favCache.size(); ++g)
+            {
+                juce::StringArray t; t.addTokens (s->getValue ("favs" + juce::String (g)), ",", "");
+                for (auto& x : t)
+                {
+                    const int i = x.getIntValue();
+                    if (x.isNotEmpty() && i >= 0 && i < pum::kLayerFloats && pum::descFor (i) != nullptr && pum::descForGen (i, g) && (int) favCache[(size_t) g].size() < kFavMax)
+                        favCache[(size_t) g].push_back (i);
+                }
+            }
+    }
+    return favCache[(size_t) juce::jlimit (0, (int) favCache.size() - 1, gen)];
+}
+bool PumProcessor::isFav (int gen, int idx) const { const auto& f = favs (gen); return std::find (f.begin(), f.end(), idx) != f.end(); }
+bool PumProcessor::anyFavs() const { favs (0); for (auto& f : favCache) if (! f.empty()) return true; return false; }
+bool PumProcessor::toggleFav (int gen, int idx)
+{
+    favs (gen);
+    auto& f = favCache[(size_t) juce::jlimit (0, (int) favCache.size() - 1, gen)];
+    if (auto it = std::find (f.begin(), f.end(), idx); it != f.end()) f.erase (it);
+    else { if ((int) f.size() >= kFavMax) return false; f.push_back (idx); }
+    juce::StringArray t; for (int i : f) t.add (juce::String (i));
+    setSetting ("favs" + juce::String (gen), t.joinIntoString (","));
+    return true;
+}
 void PumProcessor::setSetting (const juce::String& key, const juce::var& v)
 {
     if (auto* s = settings.getUserSettings()) { s->setValue (key, v); s->saveIfNeeded(); }
@@ -577,6 +608,115 @@ double PumProcessor::seqStepEvents (const Kit& kit, long k, int len, double swin
             f (tk + (double) i / n, p, pum::steps::rollVel (pum::steps::velocity (lvl), i, n, pum::steps::crescendo (st)), pum::steps::levelDb (lvl));
     }
     return tk;
+}
+
+// KOMPRESSORIN AUTO: ks. PluginProcessor.h
+namespace
+{
+const int kAutoMaster[] = { pum::mCompThr, pum::mCompRatio, pum::mCompAtk, pum::mCompRel, pum::mCompMakeup };
+const int kAutoMb[] = { pum::mMbLow, pum::mMbMid, pum::mMbHigh, pum::mMbSpeed };
+}
+void PumProcessor::compAutoUndo (int which, const std::array<float, 8>& prev)
+{
+    if (which == 0) { int k = 0; for (int i : kAutoMaster) kit.mix[(size_t) i].store (prev[(size_t) k++]); }
+    else { int k = 0; for (int i : kAutoMb) kit.mix[(size_t) i].store (prev[(size_t) k++]); }
+}
+juce::String PumProcessor::compAuto (int which, std::array<float, 8>& prev)
+{
+    const juce::ScopedLock sl (offlineLock);
+    const double fsr = currentSampleRate();
+    const double bpm = juce::jlimit (30.0, 300.0, (double) tempoNow.load());
+    const int len = kit.seqLen.load() > 16 ? 32 : 16;
+    const double spx = 60.0 / bpm / 4.0 * fsr;
+    const int loopN = (int) std::lround (len * spx);
+    struct E { int at; int pad; float vel, db; };
+    std::vector<E> ev;
+    int roles[kPads]; seqRoles (kit, roles);
+    const double swing = kit.swing.load(), groove = kit.groove.load(), varyAmt = kit.vary.load();
+    for (long k = 0; k < 2L * len; ++k)
+        seqStepEvents (kit, k, len, swing, groove, varyAmt, roles, [&] (double t, int p, float vel, float db)
+        { ev.push_back ({ (int) std::lround (t * spx), p, vel, db }); });
+    if (ev.empty()) return {};
+    std::stable_sort (ev.begin(), ev.end(), [] (const E& x, const E& y) { return x.at < y.at; });
+    std::vector<float> L ((size_t) (2 * loopN)), R ((size_t) (2 * loopN));
+    struct Res { double peakDb, rmsDb; float gr, grMb[3]; };
+    // kuvio kahdesti, mittaus toisesta kierroksesta (hännät mukana)
+    auto run = [&] (const pum::MixSnap& ms)
+    {
+        auto eng = std::make_unique<pum::Engine> (32, 16, 8, 8, 16, 16);
+        eng->prepare (fsr); eng->setTempo (bpm); eng->setMix (ms);
+        std::fill (L.begin(), L.end(), 0.0f); std::fill (R.begin(), R.end(), 0.0f);
+        juce::Random rnd (1234);
+        Res r { -120, -120, 0, { 0, 0, 0 } };
+        size_t e = 0;
+        for (int pos = 0; pos < 2 * loopN; )
+        {
+            while (e < ev.size() && ev[e].at <= pos) { eng->triggerFromKit (kit, ev[e].pad, ev[e].vel, (uint32_t) rnd.nextInt(), ev[e].db); ++e; }
+            int next = 2 * loopN;
+            if (e < ev.size()) next = juce::jmin (next, ev[e].at);
+            const int m = juce::jmin (256, juce::jmax (1, next - pos));
+            eng->render (L.data() + pos, R.data() + pos, m);
+            if (pos >= loopN) { r.gr = std::max (r.gr, eng->mixer.grMaster); for (int b = 0; b < 3; ++b) r.grMb[b] = std::max (r.grMb[b], eng->mixer.grMb[b]); }
+            pos += m;
+        }
+        double pk = 0, sq = 0;
+        for (int i = loopN; i < 2 * loopN; ++i) { pk = std::max (pk, (double) std::max (std::abs (L[(size_t) i]), std::abs (R[(size_t) i]))); sq += 0.5 * ((double) L[(size_t) i] * L[(size_t) i] + (double) R[(size_t) i] * R[(size_t) i]); }
+        r.peakDb = 20.0 * std::log10 (pk + 1e-9); r.rmsDb = 10.0 * std::log10 (sq / std::max (1, loopN) + 1e-12);
+        return r;
+    };
+    pum::MixSnap ms; readMix (ms);
+    ms.mix[pum::mLimit] = 0; ms.mix[pum::mBypass] = 0;   // limitteri ei saa peittää mittausta
+    if (which == 0)
+    {
+        { int k = 0; for (int i : kAutoMaster) prev[(size_t) k++] = kit.mix[(size_t) i].load(); }
+        ms.mix[pum::mCompRatio] = 1; ms.mix[pum::mCompMakeup] = 0;
+        const Res dry = run (ms);
+        if (dry.peakDb < -60.0) return {};
+        const double crest = dry.peakDb - dry.rmsDb;
+        // huippuinen materiaali (iso crest): isompi suhde ja hitaampi attack (iskut läpi); tasainen: pieni suhde
+        const float ratio = crest > 16.0 ? 4.0f : crest > 10.0 ? 3.0f : 2.0f;
+        const float atk = crest > 12.0 ? 20.0f : 10.0f;
+        const float rel = (float) juce::jlimit (80.0, 400.0, 2.0 * 60000.0 / bpm / 4.0);   // kaksi 16-osaa: ehtii palautua iskujen välissä
+        ms.mix[pum::mCompRatio] = ratio; ms.mix[pum::mCompAtk] = atk; ms.mix[pum::mCompRel] = rel;
+        const float target = 4.0f;   // tavoite 3-6 dB:n keskeltä
+        float lo = -48.0f, hi = 0.0f; Res wet = dry;
+        for (int it = 0; it < 8; ++it)
+        {
+            const float thr = 0.5f * (lo + hi);
+            ms.mix[pum::mCompThr] = thr; wet = run (ms);
+            if (wet.gr > target) lo = thr; else hi = thr;
+        }
+        const float thr = std::round (0.5f * (lo + hi) * 2.0f) / 2.0f;
+        ms.mix[pum::mCompThr] = thr; wet = run (ms);
+        const float makeup = (float) juce::jlimit (0.0, 6.0, std::round ((dry.rmsDb - wet.rmsDb) * 2.0) / 2.0);   // äänekkyys ennallaan (A/B-vertailu reilu)
+        kit.mix[pum::mCompThr].store (thr); kit.mix[pum::mCompRatio].store (ratio); kit.mix[pum::mCompAtk].store (atk);
+        kit.mix[pum::mCompRel].store (rel); kit.mix[pum::mCompMakeup].store (makeup);
+        return "MASTER COMP AUTO: THR " + juce::String (thr, 1) + " dB, RATIO " + juce::String (ratio, 0) + ", ATK " + juce::String (atk, 0) + " ms, REL " + juce::String (rel, 0)
+             + " ms, MAKEUP +" + juce::String (makeup, 1) + " dB  (GR " + juce::String (wet.gr, 1) + " dB, crest " + juce::String (crest, 0) + " dB; right-click AUTO = undo)";
+    }
+    { int k = 0; for (int i : kAutoMb) prev[(size_t) k++] = kit.mix[(size_t) i].load(); }
+    ms.mix[pum::mCompRatio] = 1;   // monikaista on ennen master-kompressoria: mitataan yksin
+    const float target = 3.0f;
+    float lo[3] = { 0, 0, 0 }, hi[3] = { 1, 1, 1 }; Res wet {};
+    const int idx[3] = { pum::mMbLow, pum::mMbMid, pum::mMbHigh };
+    for (int it = 0; it < 7; ++it)
+    {
+        for (int b = 0; b < 3; ++b) ms.mix[(size_t) idx[b]] = 0.5f * (lo[b] + hi[b]);
+        wet = run (ms);
+        if (wet.peakDb < -60.0) return {};
+        for (int b = 0; b < 3; ++b) { if (wet.grMb[b] > target) hi[b] = 0.5f * (lo[b] + hi[b]); else lo[b] = 0.5f * (lo[b] + hi[b]); }
+    }
+    juce::String s = "MULTIBAND AUTO:";
+    static const char* bn[3] = { " LOW ", " MID ", " HIGH " };
+    for (int b = 0; b < 3; ++b)
+    {
+        // kaista, jossa ei ole sisältöä, ei saavuta tavoitetta täysilläkään: jätetään pois päältä
+        float v = std::round (0.5f * (lo[b] + hi[b]) * 100.0f) / 100.0f;
+        if (v > 0.97f && wet.grMb[b] < 0.5f * target) v = 0.0f;
+        kit.mix[(size_t) idx[b]].store (v);
+        s << bn[b] << juce::roundToInt (v * 100.0f) << " %";
+    }
+    return s + "  (target GR 3 dB per band; right-click AUTO = undo)";
 }
 
 // SAVE LOOP: kuvio (16 tai 32 askelta) WAViksi tarkalleen kuvion mittaisena. Kuvio soitetaan kahdesti ja talteen
