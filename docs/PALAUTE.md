@@ -90,3 +90,5 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
 
 16. **Sekvensseri: oikea klikkaus raidan nimen päällä avaa sen padin editorin** (valitsee padin ja siirtyy
     parametrinäkymään, kuten mikserinäkymän nimen tuplaklikkaus). Vasen klikkaus soittaa kuten nyt.
+17. **Sekvensseriin pienet MUTE- ja SOLO-napit raidoille** (nimen viereen). Samat pMute / pSolo kuin mikserinäkymässä,
+    joten tila näkyy molemmissa.
