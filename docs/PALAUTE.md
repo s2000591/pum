@@ -40,3 +40,10 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
    merkitsee jo iskut (`padFlash`); lisäksi tarvitaan iskun aikaleima padikohtaisesti, ja editori piirtää viivan
    kohtaan "aika iskusta" (30 Hz:n ajastin riittää). Päällekkäisillä iskuilla näytetään uusin. Koskee kaikkia
    verhonäyttöjä (kickin sävel- ja tasoverho, virveli, taputuksen purskeet, hatin VCA, samplerin verho).
+8. **Taputukseen helppo sävynsäätö (TILT):** käyttäjä ei löytänyt sellaista. Nykytila 4.12.: lähin on FILTER-osion
+   **TONE** (siirtää koko ketjua oktaaveina: kämmen, runko, suotimet, häntä) sekä LP FREQ. Taputuksen ainoa "TILT"
+   on BURSTS-osion **LEVEL TILT**, joka ei ole sävyn vaan purskeiden tasojen kallistus, eli nimi johtaa harhaan.
+   Ehdotus: (a) oikea spektrikallistus TILT (kuten hatissa: kirkkaampi / tummempi yhdellä nupilla, esim. ±6 dB
+   1,5 kHz:n ympäri), (b) TONE ja TILT näkyvälle paikalle (osion alkuun tai omaksi pikasäädöksi, ks. kohta 6),
+   (c) LEVEL TILT -> esim. BURST DYNAMICS, jotta sitä ei sekoita sävyyn. Tarkistettava sama muista generaattoreista:
+   onko jokaisella yksi selvä sävynsäätö.
