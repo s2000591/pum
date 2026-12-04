@@ -579,3 +579,23 @@ pidempään kuin rumpukoneiden (suljettu 73 vs. 44 ms, avoin 487 vs. 237 ms): su
 alueet. Essential Drumkitin **toisen TR-808-yksilön** kick soi 50 Hz:ssä (kuten Fischerin 49,8 Hz), mutta hatin vahvin viiva on
 7172 Hz (Fischerin yksilössä 6588 / 6814 Hz): viivojen paikat ovat siis yksilökohtaisia, kaista ja pituus koneen ominaisuuksia.
 Lo-fi-samplerien kaista päättyy noin 8 kHz:iin (LOFI HOUSE CLAPin 18 kHz:n RATE voisi olla matalampi).
+
+### Samojen kahdeksan paketin luupit ja lo-fi-samplerit (5.12.2026)
+
+| Aineisto | Suoria | 16-osasvengi (10 / 50 / 90 %) |
+|---|---|---|
+| Ultra Minimal, beatit (40) | **83 %** | 17 %: 52 / 57,5 / 65 |
+| Retro Video Game: GameBoy-beatit (44) | **86 %** | 9 % |
+| Retro Video Game: 8-bittiset beatit (30) | 40 % | 60 %: 51 / 55,5 / 63 |
+| Lo-fi Sampler: S900-beatit (20) | 25 % | 60 %: 51 / 57 / 65 |
+| Lo-fi Sampler: bit crusher -beatit (35) | 51 % | 37 %: 52 / 53,5 / 61 |
+
+Ultra Minimal vahvistaa Minimal House -havainnon (minimal on suoraa), ja GameBoy-rytmit ovat lähes aina suoria. Trance-luupeissa
+("drums", 38 kpl, 140 BPM) ja Old School Euphoriassa tunnistin antoi 65–70 %:n "svengin", mutta syy on todennäköisesti
+viive-efektien ja rullien iskut (pisteellinen 8-osa), ei svengi: tulos epäluotettava, ei käytetä.
+
+**Lo-fi-samplerien kaista** (taajuus, jonka alla on 99,5 % energiasta, mediaani): Casio SK-1 **1,8 kHz** (0,9–2,6), 8-bittinen
+"Dirty Disco" 5,7 kHz, Bugbrand-murskain 5,1 kHz, Akai S900 7,3 kHz (5,2–9,0). Bittisyyttä ei näe tallenteista (analoginen ketju).
+Lo-fi-housen väri on siis ennen kaikkea kapea kaista: Pumin LOFI HOUSE CLAP (RATE 18 kHz, LP 5,2 kHz) on S900:n luokkaa; SK-1-väri
+vaatisi LP:n noin 2 kHz:iin. Ultra Minimalin rumpuiskut (133): -20 dB 107 ms (50–282), painopiste 245 Hz (matalia tömähdyksiä ja
+syntetisoituja tomeja, ei klikkejä kuten Minimal Percussionissa).

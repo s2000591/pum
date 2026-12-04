@@ -256,3 +256,11 @@ taustasäikeeseen, AUTO isännän MIDI-soitosta, PluginEditor.cpp jakoon. Sitten
 README-näytteet, erät 5 ja 6.
 
 **Tehty v0.32.0 (5.12.2026):** erästä 4: AUTO padin kompressorille (padCompAuto: sääntöpohjainen, kaksi renderöintiä, ei hakua).
+
+34. **Muistiin (käyttäjä 5.12. klo 01.24): MRG Synthesizers MRG LPF/a suotimeksi (kirjastoon).**
+    https://modulargrid.net/e/mrg-synthesizers-mrg-lpf-a : AS3320-pohjainen (CEM3320-klooni) alipäästö "18 dB + 6 dB": yksi
+    neljästä navasta on siirretty kauemmas, joten jyrkkyys on 18 dB/okt ilman resonanssia; "acid but bass rich"; gain-säädin
+    kyllästyy nopeasti. Hyvä demovideo on olemassa, käyttäjä hakee sen 6.12.: mitataan siitä ennen toteutusta. Ei tehdä ennen videota.
+
+Käyttäjä 5.12. klo 01.24: käy ensin samplepaketit läpi (kahdeksan paketin luupit, svengi ja lo-fi-vertailu), sitten työjono
+ehdotetussa järjestyksessä: hatin ACOUSTIC-tila (33), erän 4 loput, README-näytteet, erät 5 ja 6.
