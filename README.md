@@ -276,6 +276,8 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **5.12.2026, v0.31.0:** virvelin WIRES-osioon väliaikainen valinta **DAMP TO 700 Hz / 1500 Hz** (WIRE DAMPin alaraja;
+  vertailua varten, toinen poistuu päätöksen jälkeen). Testeihin vanhojen sessioiden lataustesti (tests/sessions/).
 - **5.12.2026, v0.30.0:** F2-satunnaistukseen tyylit **HOUSE** ja **MINIMAL** (mitatuista paketeista). **GLUE** on nyt valikko
   (LIGHT / MEDIUM / HEAVY / UNDO). Masteriin **TAPE** (LIMITER-osio): nauhaväri mitatun mukaan. Uudet lähtöpisteet: ryhmä
   **MINIMAL** (MIN CLICK, TICK, BLIP, POP, SCRATCH, CLICK LAYER), ACOUSTIC HAT CLOSED / OPEN (kova isku soi pidempään),

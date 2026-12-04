@@ -234,3 +234,23 @@ Vanhan muodon lukua EI ole testattu oikealla vanhalla sessiotiedostolla (liittyy
 Hatin VEL > TONE jäi tekemättä: ROM rakennetaan muodon mukaan, joten iskukohtainen sävy vaatisi ROMin uudelleenrakennuksen
 tai erillisen suotimen; akustisissa hateissa on nyt vain VEL > DECAY. Virvelin "kova isku pidempi" on jo GHOST FEELissä.
 **Jäljellä:** erä 3: README:n ääninäytteet; erät 4, 5 ja 6 kokonaan.
+
+33. **Hatin ACOUSTIC-tila (käyttäjä 5.12. klo 00.43: "tehdään, laita työjonoon").** Nykyiseen hattigeneraattoriin (ei uutta
+    generaattoria): iskun voimakkuus ohjaa kirkkautta ROMin jälkeisellä suotimella (VEL > TONE; mitattu akustisesta kitistä:
+    painopiste 6,4 -> 11 kHz ja -20 dB 38 -> 130-170 ms, kun taso nousee 10 dB) ja yksi OPENNESS-säädin liukuu kiinni ->
+    puoliavoin -> auki (decay ja sävy yhdessä), mahdollisesti pedaalin "tsik". Kalibrointi Drum Samples -paketin akustisista
+    hateista (29 suljettua, 24 avointa, pedaalit). Oma generaattori vasta, jos tämä ei riitä. **Työjonoon: erä 4:n jälkeen (erä 4b).**
+
+Käyttäjä 5.12. klo 00.41: virvelin WIRE DAMP -vertailusta "ensimmäiset neljä parempia, vaikea sanoa" -> väliaikainen valinta
+parametrin kohdalle (DAMP TO 700 / 1500 Hz), käyttäjä päättää myöhemmin kokonaisuuden kannalta (kohta 28 pysyy auki).
+Seuraavat paketit (ehdotettu käyttäjälle): Euphoric trance, Trance, Analogue drum, Retro drum machine, 808 drum, Hi-hat and
+cymbal, Essential drum kit, Retro video game, Percussive synth, Modular percussion, Lo-fi sampler, Ultra minimal, Berlin beats.
+
+**Tehty v0.31.0 (5.12.2026):** virvelin DAMP TO -valinta (iSnDampLo 489; kirjasto: Snare::Params::wireDampLo). Erästä 4:
+vanhojen sessioiden lataustesti: RenderTest tallentaa tests/sessions/v<versio>.pumstate kerran joka versiosta ja lataa kaikki
+joka ajossa (tunnistearvot, MIX B, äärellinen ääni). Lisäksi v0.28-legacy-mixab.pumstate: v0.31-tiedostosta tehty vanhan
+A/B-asettelun (ei tunnistetta, 36 arvoa / padi, 31 mikseriarvoa) tiedosto, jolla vanhan muodon luku on nyt testattu
+(ei aito v0.28:n tallenne, vaan sen asettelua vastaava).
+**Jäljellä erästä 4:** lähtöpisteiden haku / suosikit, mitattu / mukailtu -merkintä, AUTO padien kompressoreille, AUTO / GLUE
+taustasäikeeseen, AUTO isännän MIDI-soitosta, PluginEditor.cpp jakoon. Sitten erä 4b (hatin ACOUSTIC-tila, kohta 33), erä 3:n
+README-näytteet, erät 5 ja 6.

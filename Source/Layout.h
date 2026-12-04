@@ -82,6 +82,7 @@ enum Idx
     iSnGhost = 486,                  // v0.24: virvelin haamuvaste (hiljainen isku lyhyempi ja pehmeämpi; 0 = pois)
     iPcMaterial = 487,               // v0.24: PERC KELLO -mallin materiaali 0..3 (kieli, puu, kello, lasi)
     iSnTone2 = 488,                  // v0.26: TR-808-virvelin toinen sointi (0 = pois)
+    iSnDampLo = 489,                 // v0.31 (väliaikainen vertailu): WIRE DAMPin alaraja 0 = 700 Hz, 1 = 1500 Hz
 };
 enum EnvId { eBurst = 0, eTail = 1, eFilter = 2 };
 constexpr int envIdx (int e) { return iEnvBase + e * kEnvStride; }
@@ -181,7 +182,7 @@ inline const char* const* expLin() { static const char* n[] = { "EXP", "LINEAR" 
 // kuuluuko parametri generaattorille (editorin rivit, satunnaistus, variaatiot)
 inline bool isHatIdx (int idx) { return (idx >= iHatFirst && idx <= iHatLast) || (idx >= iHatWave && idx <= iHat2Last) || idx == iHatCurve || idx == iHatWidth; }
 inline bool isKickIdx (int idx) { return (idx >= iKModel && idx <= iKKnockHz) || (idx >= iKKnockDecay && idx <= iKLast); }
-inline bool isSnareIdx (int idx) { return (idx >= iSnFirst && idx <= iSnLast) || idx == iSnWireDamp || idx == iSnHold || idx == iSnGhost || idx == iSnTone2; }
+inline bool isSnareIdx (int idx) { return (idx >= iSnFirst && idx <= iSnLast) || idx == iSnWireDamp || idx == iSnHold || idx == iSnGhost || idx == iSnTone2 || idx == iSnDampLo; }
 // generaattorit, joilla ei ole taputuksen purskeverhoja (oma näkymä editorissa)
 inline bool isSynthGen (int gen) { return gen == gHat || gen == gKick || gen == gSnare || gen == gSample || gen == gPerc; }
 inline bool descForGen (int idx, int gen)
@@ -194,6 +195,7 @@ inline bool descForGen (int idx, int gen)
     if (gen == gPerc) return isPercIdx (idx);
     return ! isHatIdx (idx) && ! isKickIdx (idx) && ! isSnareIdx (idx) && ! isSampleIdx (idx) && ! isPercIdx (idx);
 }
+inline const char* const* snDampNames() { static const char* n[] = { "700 Hz", "1500 Hz" }; return n; }
 inline const char* const* hatWaveNames() { static const char* n[] = { "SINE", "TRI", "SQUARE", "SAW", "808", "DR-110" }; return n; }
 inline const char* const* offOn() { static const char* n[] = { "OFF", "ON" }; return n; }
 
@@ -338,6 +340,7 @@ inline const std::vector<Desc>& descs()
         { iSnWireTone, "WIRES", "WIRE TONE", 0, 1, 0.5f, 0, uPct, 0.2f, 0.9f, nullptr, 0, "0 % = kapea kaista (nenäinen), 100 % = ylipäästö (sihisevä)." },
         { iSnRattle, "WIRES", "RATTLE", 0, 1, 0, 0, uPct, 0, 1, nullptr, 0, "Ehdollinen matto: 0 % = matolla oma verho, 100 % = matto rämisee vain, kun kalvon liike ylittää kynnyksen. Kova isku rämisee pitkään, hiljainen tuskin lainkaan." },
         { iSnWireDamp, "WIRES", "WIRE DAMP", 0, 1, 0, 0, uPct, 0, 0.7f, nullptr, 0, "Maton häntä tummenee vaimetessaan (alipäästö laskee verhon mukana). Oikeissa virveleissä häntä tummenee; 0 % = häntä pysyy kirkkaana." },
+        { iSnDampLo, "WIRES", "DAMP TO", 0, 1, 0, 0, uChoice, 0, 0, snDampNames(), 2, "Väliaikainen vertailu (käyttäjän pyyntö 5.12.2026): WIRE DAMPin alaraja, johon maton häntä tummenee. 700 Hz = alkuperäinen (tumma loppu), 1500 Hz = kokeilu (kirkkaampi häntä). Vaikuttaa vain, kun WIRE DAMP on yli 0. Toinen poistetaan, kun on päätetty kumpi jää." },
         { iSnThresh, "WIRES", "THRESHOLD", 0, 0.9f, 0.12f, 0, uPct, 0.05f, 0.4f, nullptr, 0, "Kynnys, jonka yli kalvon liike saa maton rämisemään." },
         { iSnBuzz, "WIRES", "BUZZ", 0, 1, 0, 0, uPct, 0, 0.7f, nullptr, 0, "Räminä sykkii kalvon värähtelyn tahdissa (matto lyö kalvoon kerran jaksossa): pörisevä, sävelinen matto." },
         { iSnBursts, "BURSTS", "BURSTS", 1, 4, 1, 0, uInt, 1, 3, nullptr, 0, "Taputusvirveli: maton kohina tulee 1-4 nopeana purskeena." },
@@ -677,7 +680,7 @@ inline kdrum::Snare::Params snareParams (const LayerSnap& s, float vel)
     p.bursts = std::clamp ((int) std::lround (s[iSnBursts]), 1, 4); p.burstMs = s[iSnBurstMs];
     p.bits = s[iSnBits]; p.romRate = s[iSnRate];
     p.drive = s[iSnDrive]; p.hp = s[iSnHp]; p.lp = s[iSnLp]; p.width = s[iSnWidth]; p.velWire = s[iSnVelWire];
-    p.wireDamp = s[iSnWireDamp]; p.holdMs = s[iSnHold]; p.tone2 = s[iSnTone2];
+    p.wireDamp = s[iSnWireDamp]; p.holdMs = s[iSnHold]; p.tone2 = s[iSnTone2]; p.wireDampLo = s[iSnDampLo] > 0.5f ? 1500.0 : 700.0;
     p.vel = vel;
     if (const float gf = std::clamp (s[iSnGhost], 0.0f, 1.0f); gf > 0.0f)   // haamuvaste: hiljainen = lyhyempi, pehmeämpi, tummempi
     {

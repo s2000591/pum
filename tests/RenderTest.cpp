@@ -959,6 +959,34 @@ int main (int argc, char** argv)
                 check (fin && crest (d1) < crest (d0) - 0.5f, String::formatted ("TAPE: crest %.1f -> %.1f dB", crest (d0), crest (d1)));
                 check (String (pum::randStyleName (pum::rsHouse)) == "HOUSE" && ! pum::styleRanges (pum::rsMinimal).empty(), "tyylit HOUSE ja MINIMAL");
             }
+            {   // v0.31: vanhojen sessioiden lataustesti. tests/sessions/v<versio>.pumstate tallennetaan kerran joka julkaisusta
+                // (tunnistettavat arvot), ja jokainen tallennettu tiedosto ladataan joka ajossa: arvot paikoillaan ja ääni äärellinen.
+                const File sdir = dir.getChildFile ("tests").getChildFile ("sessions"); sdir.createDirectory();
+                const File cur = sdir.getChildFile (String ("v") + PUM_VERSION + ".pumstate");
+                if (! cur.existsAsFile())
+                {
+                    PumProcessor w; w.prepareToPlay (SR, 512);
+                    w.kit.pad[3].p[pum::pLevel].store (-7.5f); w.kit.pad[3].p[pum::pPan].store (0.25f); w.kit.pad[3].p[pum::pCompRatio].store (3.0f);
+                    w.kit.pad[3].layer[0].v[pum::iLevel].store (-2.5f); w.kit.mix[pum::mRevDecay].store (2.25f); w.kit.swing.store (0.24f);
+                    w.kit.seq[8][4].store (pum::steps::make (pum::steps::lvOn));
+                    w.mixAB (1); w.kit.pad[2].p[pum::pLevel].store (-9.0f); w.mixAB (0);
+                    MemoryBlock mb; w.getStateInformation (mb); cur.replaceWithData (mb.getData(), mb.getSize());
+                }
+                int nOk = 0, nAll = 0; String bad;
+                for (const auto& de : RangedDirectoryIterator (sdir, false, "*.pumstate", File::findFiles))
+                {
+                    ++nAll; MemoryBlock mb; de.getFile().loadFileAsData (mb);
+                    PumProcessor r; r.prepareToPlay (SR, 512); r.setStateInformation (mb.getData(), (int) mb.getSize());
+                    bool ok = r.kit.pad[3].p[pum::pLevel].load() == -7.5f && r.kit.pad[3].p[pum::pPan].load() == 0.25f && r.kit.pad[3].p[pum::pCompRatio].load() == 3.0f
+                           && r.kit.pad[3].layer[0].v[pum::iLevel].load() == -2.5f && r.kit.mix[pum::mRevDecay].load() == 2.25f && std::abs (r.kit.swing.load() - 0.24f) < 1e-4f
+                           && r.kit.seq[8][4].load() != 0;
+                    r.mixAB (1); ok = ok && r.kit.pad[2].p[pum::pLevel].load() == -9.0f && r.kit.pad[3].p[pum::pCompRatio].load() == 3.0f; r.mixAB (0);
+                    const auto a = render (r, { { 0.05, pum::kFirstNote + 3, 127 } }, 0.6);
+                    for (int i = 0; i < a.getNumSamples(); ++i) ok = ok && std::isfinite (a.getSample (0, i));
+                    if (ok) ++nOk; else bad << de.getFile().getFileName() << " ";
+                }
+                check (nAll > 0 && nOk == nAll, String::formatted ("vanhat sessiot: %d / %d latautuu oikein ", nOk, nAll) + bad);
+            }
             // suosikit: lisäys, raja 5, poisto (palautetaan koneen asetukset ennalleen)
             const int g = pum::gKick; const auto before = ca.favs (g);
             for (int i : before) ca.toggleFav (g, i);
