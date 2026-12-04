@@ -104,3 +104,23 @@ Kohdat 16-19: käyttäjä antoi luvan 4.12. ("voit aloittaa"). **Tehty v0.25.0:*
 17 M / S -napit nimen vieressä (sama tila kuin mikserissä; oikea klikkaus = kaikki pois), 18 otsikossa versio ja
 käännösaika paikallisena aikana, SETUP: VERSION (myös commit), 19 hatin käyrä: vaaka = DECAY, pysty = DECAY CURVE,
 tuplaklikkaus = käyrä 0, shift = hieno.
+
+## 4.12.2026 (TR-808-mittauksesta nousseet ideat, odottaa lupaa)
+
+Mittaukset ja vertailu: docs/SAMPLEPAKETIT.md, osio TR-808.
+
+21. **808 KICK -lähtöpisteen kalibrointi mittaukseen:** TUNE 49,8 Hz, nopea pyyhkäisy (PITCH ~20 st / 3 ms) ja hidas
+    (PITCH 2 ~3 st / 25–30 ms). Onnistuu nykyisillä säätimillä, ei uutta koodia.
+22. **808-virvelin toinen sointi:** 339 Hz (suhde 1,97) nopeammalla vaimenemisella, TONE-tyyppinen ristihäivytys;
+    808-ISH SNAREn kohina tummemmaksi (huippu ~3 kHz).
+23. **Oikea 808-metallilähde hateille ja symbaalille:** kuusi kanttiaaltoa (205,3 / 304,4 / 369,6 / 522,7 / 540 / 800 Hz)
+    ja jyrkät kaistanpäästöt (hatti 6–14 kHz; symbaali kaksi kaistaa ~3 kHz pitkä ja ~7 kHz lyhyt). Samalla 808-symbaali
+    lähtöpisteeksi. Clapin kohinalähteessä METAL on jo olemassa, joten lähde voisi olla yhteinen.
+24. **808-clapin pitkä hiljainen häntä** (yli 500 ms, -36 dB 300 ms:n kohdalla) ja purskeväli 12 ms.
+25. **808-cowbell:** 800 Hz hallitsee, 540 Hz -12 dB, kaksivaiheinen verho (nopea isku + hidas häntä).
+26. **Puuttuvat 808-lähtöpisteet:** tomit ja kongat (sini + lyhyt sävelen ylitys), claves 2,4–2,5 kHz, rimshot
+    (468 / 930 / 1715 Hz, 12 ms), maracas (nouseva 20 ms:n kohinaverho).
+27. **Uusin silmin (yleisiä huomioita, ei ominaisuuksia):** (a) vanhojen sessioiden lataustesti oikeilla tallennetuilla
+    tiedostoilla joka julkaisusta, koska tila on indeksijärjestyksessä; (b) PluginEditor.cpp (2400 riviä) jakoon
+    näkymittäin; (c) lähtöpisteitä on yli 230: selaimeen suosikit tai haku; (d) "kone"-lähtöpisteille yhteinen
+    tarkkuusmerkintä (mitattu / mukailtu), kuten nyt 909 vs. 808-ISH.

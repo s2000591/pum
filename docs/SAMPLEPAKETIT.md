@@ -410,3 +410,35 @@ PSY KICK DEEP / LOW / HIGH / 47 / HEAD (isku -13…-9 → noin -6 dB, 2,9 ms).
 
 Puuttuu vielä: psytrancen muut rummut (hatit, clapit) PSY-tyyliä varten.
 
+
+## TR-808 (Michael Fischer / Technopolis 1994, Dirt-Samples-kokoelmasta, mitattu 4.12.2026)
+
+116 WAVia (16 bit, 44,1 kHz) oikeasta TR-808:sta (sarjanumero 103852) yksittäislähdöistä. Jokaisesta säätimestä viisi
+asentoa: tiedostonimen numerot 00, 25, 50, 75 ja 10 (= täysi). BD: TONE + DECAY, SD: TONE + SNAPPY, CY: TONE + DECAY,
+OH: DECAY, tomit ja kongat: TUNING. Lähde: github.com/tidalcycles/Dirt-Samples (kansiot 808, 808bd, 808sd, ...).
+Luvut: `docs/mittaukset/tr808_fischer.json`, työkalu `tools/samplepack/analyze_808.py`. Tämä yksilö soi noin 3 %
+nimellistä korkeammalta (cowbell 558 / 824 Hz, nimellinen 540 / 800 Hz).
+
+| Ääni | Mitattu |
+|---|---|
+| BD | Häntä 49,8 Hz kaikilla säädöillä. Sävel: ~140 Hz (3 ms) → 108 (6 ms) → 66 (10 ms) → 58 (20 ms) → 52,4 (40 ms) → 50,3 (80 ms). DECAY: -20 dB 45 / 105 / 290–470 / 610 / 1130 ms. TONE lisää vain alun naksun (yli 1 kHz:n energia -49 → -36 dB). |
+| SD | Kaksi sointia: 172 Hz ja 339 Hz (suhde 1,97). TONE ristihäivyttää (00: 172 hallitsee, 10: 339 on +10 dB). 172 Hz: -20 dB 64 ms; 339 Hz: 12–22 ms. SNAPPY: kohina kaistalla 1,5–6 kHz, huippu ~3 kHz, -20 dB 77 ms, -40 dB 145 ms. Alussa sävel ~+15 % (3 ms). |
+| LT / MT / HT | 81–99 / 125–154 / 170–212 Hz. Lähes puhdas sini, sävelen ylitys alussa +30–40 % (3 ms), -20 dB 190 / 130 / 97 ms. Kohinaa yli 2 kHz -33...-39 dB. |
+| LC / MC / HC | 185–225 / 259–319 / 375–466 Hz. Puhdas sini, ylitys vain +3–15 %, -20 dB 175 / 88 / 78 ms. |
+| CH | Kaista 6–14 kHz (alle 3 kHz -22 dB tai alle), tiheä viivasto (96 huippua välillä 5–10 kHz). -20 dB 41 ms, -40 dB 75 ms. |
+| OH | Kaista 5,5–9 kHz, yli 10 kHz -10...-20 dB (tummempi kuin CH). Verho on tasanne ja nopea loppu: OH10 -3 dB (80 ms), -7 dB (150 ms), -11 dB (300 ms). Pitkien tiedostojen loppu voi olla leikattu. |
+| CY | Kaksi kaistaa: ~3 kHz (pitkä, -20 dB jopa 2 s) ja 6–8 kHz (lyhyt, 0,2–0,6 s). TONE painottaa yläkaistaa ja nopeuttaa alkua (TONE 00: nousu ~15 ms, TONE 10: heti). DECAY: -40 dB 0,6–0,8 s ... 1,7–2,5 s. |
+| CP | Purskeet 0,7 / 12,0 / 25,4 / 36,6 ms (viimeinen voimakkain), kaista ~0,85–1,2 kHz. Häntä pitkä ja hiljainen: -16 dB (80 ms), -27 dB (150 ms), -36 dB (300 ms), -42 dB (500 ms). |
+| CB | 558 Hz (-12 dB) + 824 Hz (0 dB) + parittomia yläsäveliä. Kaksivaiheinen verho: -17 dB (40 ms), sitten hidas: -25 dB (150 ms), -37 dB (300 ms). |
+| CL / RS / MA | Claves 2422 Hz, -40 dB 33 ms. Rimshot 468 / 930 / 1715 Hz, -40 dB 12 ms. Maracas: kohina yli 8 kHz, verho NOUSEE 20 ms ja katkeaa. |
+
+### Vertailu Pumin 808-ääniin (v0.25.0)
+
+| Pum | Ero oikeaan |
+|---|---|
+| 808 KICK | Loppusävel 52,6 Hz (oikea 49,8). Alun pyyhkäisy liian pieni: 70 Hz (3 ms) vs. ~140 Hz. Nykyisillä säätimillä pääsee lähelle: TUNE 49,8, PITCH 20 st / 3 ms, PITCH 2 3–3,5 st / 25–30 ms, FOLLOW 0 → 92 / 82 / 68 / 55 / 52,4 / 50,3 Hz. |
+| 808-ISH SNARE | Vain yksi sointi (176 Hz), 339 Hz:n sointi puuttuu. Kohina liian kirkas (painopiste 4,5 kHz, energia yli 10 kHz:ssä; oikeassa huippu ~3 kHz). |
+| 808-ISH CLOSED / OPEN | Viivasto liian harva (6 huippua välillä 5–10 kHz, oikeassa 96; MODES 120:llakin 39) ja alapää vuotaa (1–3 kHz -14...-4 dB, oikeassa -37...-22 dB). Nykyinen hattimoottori ei taivu tähän: tarvitaan kuuden kanttiaallon lähde ja jyrkkä kaistanpäästö. |
+| 808 (clap) | Kaista ja purskeet lähellä (väli 10 ms, oikea ~12 ms), mutta häntä loppuu 210 ms:ssa; oikeassa hiljainen häntä jatkuu yli 500 ms. |
+| 707 COWBELL | Taajuudet 540 / 800 Hz ovat 808:n, mutta painotus väärin päin (540 hallitsee) ja verho yksivaiheinen. |
+| Puuttuu kokonaan | 808-symbaali, 808-tomit ja -kongat, claves (ROM CLAVE 2145 Hz on lähin), 808-rimshot, maracas. |
