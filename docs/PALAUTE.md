@@ -85,3 +85,8 @@ nekin kirjataan tähän). Kun kohta tehdään, merkitään versio perään.
 14. **Kellon äänet rumpuääniksi:** PERC-malli KELLO. **Tehty v0.24.0.**
 15. **Uusi MS-20-suodin:** taputuksen BODY TYPE: MS-20 LP ja MS-20 OTA LP. Vanha MS-20 HP ennallaan (ylipäästötila
     ei muuttunut kirjastossa). **Tehty v0.24.0.**
+
+## 4.12.2026 (ideoita, odottaa lupaa)
+
+16. **Sekvensseri: oikea klikkaus raidan nimen päällä avaa sen padin editorin** (valitsee padin ja siirtyy
+    parametrinäkymään, kuten mikserinäkymän nimen tuplaklikkaus). Vasen klikkaus soittaa kuten nyt.
