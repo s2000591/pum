@@ -124,3 +124,32 @@ Mittaukset ja vertailu: docs/SAMPLEPAKETIT.md, osio TR-808.
     tiedostoilla joka julkaisusta, koska tila on indeksijärjestyksessä; (b) PluginEditor.cpp (2400 riviä) jakoon
     näkymittäin; (c) lähtöpisteitä on yli 230: selaimeen suosikit tai haku; (d) "kone"-lähtöpisteille yhteinen
     tarkkuusmerkintä (mitattu / mukailtu), kuten nyt 909 vs. 808-ISH.
+
+28. **SELVITETTÄVÄ: kirjaston Snares.h:n tallentamaton muutos.** Työkopiosta löytyi 4.12. muutos, jota ei ollut
+    commitoitu eikä se ole missään julkaistussa versiossa: maton tummenemisen (WIRE DAMP) alaraja 700 Hz → 1500 Hz
+    (rivit `16000.0 * std::pow (700.0 / 16000.0, ...)` ja sen kommentti). Alkuperä epäselvä (luultavasti kesken jäänyt
+    kokeilu haamuvirvelin tai virvelimittausten yhteydessä). Muutos on palautettu pois työkopiosta, jotta paikalliset
+    renderöinnit vastaavat julkaistua versiota. Päätettävä: kuunnellaan A/B (700 vs. 1500 Hz) ja otetaan mukaan tai hylätään.
+
+Käyttäjä 4.12. illalla: huolet ja huomiot kirjattu (kohta 27), lupa kalibrointiin ja generaattorimuutoksiin (kohdat 21–26)
+sekä pakettien lataamiseen ja analysointiin.
+
+29. **Idea (4.12. ilta, ei tehdä vielä): AUTO-nappi kompressoreihin**, josta saa lähtöpisteen (asetukset materiaalin
+    mukaan). Käyttäjä: riittää, että on vain globaaleissa kompressoreissa (master / väylät), ei padikohtaisissa.
+    Pohdittavaksi: mitataan soivasta sekvenssistä huippu / RMS / transienttien tiheys ja ehdotetaan THRESHOLD, RATIO,
+    ATTACK ja RELEASE (esim. tavoitteena 3–6 dB:n vaimennus); nappi asettaa arvot kerran, ei jää päälle.
+
+30. **Idea (4.12. ilta, ei tehdä vielä): parametrin oikea nappi editorissa → valikko, josta parametrin saa
+    suosikkilistaan.** Suosikkeja voi säätää myös mikserinäkymästä: 2–5 generaattorikohtaista suosikkia
+    oletusparametrien (mikserin nykyiset pikasäätimet, esim. clap: TONE / TILT / BODY / TAIL / T LEN) lisäksi.
+    Pelkkä oikea klikkaus ei saa lisätä mitään, vaan avaa valikon (esim. "ADD TO MIXER FAVORITES" / "REMOVE FROM
+    FAVORITES"). Auki: tallentuvatko suosikit generaattorityypin mukaan koneen asetuksiin (samat joka kitissä) vai
+    kittiin / padiin; mitä tapahtuu, kun viisi on täynnä (valikossa korvattavan valinta?); näkyykö editorissa merkki
+    suosikkiparametrin kohdalla.
+
+Käyttäjä 4.12. klo 21.42: kohdat 29 (kompressorin AUTO) ja 30 (suosikkiparametrit mikseriin) ovat **korkeahkon
+prioriteetin tehtäviä**, tehdään samplepakettien analysoinnin jälkeen.
+
+**Tehty v0.26.0 (4.12.2026):** kohdat 21–26 (TR-808-kalibrointi; tulokset docs/SAMPLEPAKETIT.md). Jäi auki: 808-symbaalin
+pisin decay vaatisi ROM LEN -rajan noston 2 s:sta ~4 s:iin; rimshotin ylin osasävel; README:n ääninäytteet (samples/*.mp3)
+ovat vielä vanhoista 808-ISH-äänistä.

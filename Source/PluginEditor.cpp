@@ -2104,7 +2104,8 @@ void PumEditor::applyStart()
     {
         juce::PopupMenu sub;
         for (int i = 0; i < (int) s.size(); ++i) if (gname == s[(size_t) i].group) sub.addItem (i + 1, s[(size_t) i].name);
-        m.addSubMenu (gname, sub);
+        const bool fresh = ui::newOn (ctx) && gname == "TR-808" && pum::uutta::key ("starts.tr808");
+        m.addSubMenu (fresh ? gname + "   [NEW]" : gname, sub);
     }
     juce::Component::SafePointer<PumEditor> sp (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&fbar), [sp] (int r)

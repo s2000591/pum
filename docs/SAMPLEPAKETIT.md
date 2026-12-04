@@ -442,3 +442,17 @@ nimellistä korkeammalta (cowbell 558 / 824 Hz, nimellinen 540 / 800 Hz).
 | 808 (clap) | Kaista ja purskeet lähellä (väli 10 ms, oikea ~12 ms), mutta häntä loppuu 210 ms:ssa; oikeassa hiljainen häntä jatkuu yli 500 ms. |
 | 707 COWBELL | Taajuudet 540 / 800 Hz ovat 808:n, mutta painotus väärin päin (540 hallitsee) ja verho yksivaiheinen. |
 | Puuttuu kokonaan | 808-symbaali, 808-tomit ja -kongat, claves (ROM CLAVE 2145 Hz on lähin), 808-rimshot, maracas. |
+
+### Kalibrointi v0.26.0 (4.12.2026)
+
+| Pum | Tulos (oikea → Pum) |
+|---|---|
+| 808 KICK | Sävel 10 ms:stä eteenpäin: 65 / 58 / 52,4 / 50,3 / 49,8 Hz → 66 / 54 / 52,8 / 50,6 / 49,8 Hz. Alun 3–6 ms jää matalammaksi (150 / 109 → 97 / 83 Hz). |
+| 808 SNARE | -20 dB 60 → 56 ms, -40 dB 130 → 125 ms; kaistat 2–3 dB:n sisällä. Uusi säädin 808 TONE (toinen sointi). |
+| 808 CLOSED | -20 dB 41 → 41 ms, -40 dB 75 → 78 ms. Spektri 3–5 dB:n sisällä 3–16 kHz. |
+| 808 OPEN | Spektri kuten yllä; verho kuperaksi (DECAY CURVE 0,5). |
+| 808 CYMBAL | Kaksi kaistaa. ROM on enintään 2 s, joten pisin oikea DECAY (3,5 s) ei onnistu: vaatisi ROM LEN -rajan noston. |
+| 808 (clap) | Purskeväli 12 ms, häntä -17 / -24 / -38 / -41 dB (80 / 150 / 300 / 500 ms; oikea -16 / -27 / -36 / -42). |
+| 808 COWBELL | 540 Hz -10,9 dB, 800 Hz 0 dB, 2 × 540 Hz -10 dB (oikea -12 / 0 / -13); verho -10 / -15 / -20 / -25 / -39 dB (20 / 40 / 80 / 150 / 300 ms; oikea -11 / -17 / -21 / -25 / -37). |
+| 808 TOM LO | -20 dB 183 → 178 ms, sävel 123 / 110 / 90 → 116 / 99 / 87 Hz (3 / 6 / 10 ms). |
+| 808 RIMSHOT | Karkein: 930 Hz osuu, 1715 Hz jää ~12 dB liian hiljaiseksi (KLIP-mallin suhteet). |

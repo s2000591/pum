@@ -81,6 +81,7 @@ enum Idx
     iClapTilt = 485,                 // 4.12.2026: taputuksen sävynkallistus (0 = pois)
     iSnGhost = 486,                  // v0.24: virvelin haamuvaste (hiljainen isku lyhyempi ja pehmeämpi; 0 = pois)
     iPcMaterial = 487,               // v0.24: PERC KELLO -mallin materiaali 0..3 (kieli, puu, kello, lasi)
+    iSnTone2 = 488,                  // v0.26: TR-808-virvelin toinen sointi (0 = pois)
 };
 enum EnvId { eBurst = 0, eTail = 1, eFilter = 2 };
 constexpr int envIdx (int e) { return iEnvBase + e * kEnvStride; }
@@ -180,7 +181,7 @@ inline const char* const* expLin() { static const char* n[] = { "EXP", "LINEAR" 
 // kuuluuko parametri generaattorille (editorin rivit, satunnaistus, variaatiot)
 inline bool isHatIdx (int idx) { return (idx >= iHatFirst && idx <= iHatLast) || (idx >= iHatWave && idx <= iHat2Last) || idx == iHatCurve || idx == iHatWidth; }
 inline bool isKickIdx (int idx) { return (idx >= iKModel && idx <= iKKnockHz) || (idx >= iKKnockDecay && idx <= iKLast); }
-inline bool isSnareIdx (int idx) { return (idx >= iSnFirst && idx <= iSnLast) || idx == iSnWireDamp || idx == iSnHold || idx == iSnGhost; }
+inline bool isSnareIdx (int idx) { return (idx >= iSnFirst && idx <= iSnLast) || idx == iSnWireDamp || idx == iSnHold || idx == iSnGhost || idx == iSnTone2; }
 // generaattorit, joilla ei ole taputuksen purskeverhoja (oma näkymä editorissa)
 inline bool isSynthGen (int gen) { return gen == gHat || gen == gKick || gen == gSnare || gen == gSample || gen == gPerc; }
 inline bool descForGen (int idx, int gen)
@@ -193,7 +194,7 @@ inline bool descForGen (int idx, int gen)
     if (gen == gPerc) return isPercIdx (idx);
     return ! isHatIdx (idx) && ! isKickIdx (idx) && ! isSnareIdx (idx) && ! isSampleIdx (idx) && ! isPercIdx (idx);
 }
-inline const char* const* hatWaveNames() { static const char* n[] = { "SINE", "TRI", "SQUARE", "SAW" }; return n; }
+inline const char* const* hatWaveNames() { static const char* n[] = { "SINE", "TRI", "SQUARE", "SAW", "808" }; return n; }
 inline const char* const* offOn() { static const char* n[] = { "OFF", "ON" }; return n; }
 
 // Taulukon järjestys = näyttöjärjestys osioittain.
@@ -329,6 +330,7 @@ inline const std::vector<Desc>& descs()
         { iSnBodyDecay, "BODY", "BODY DECAY", 20, 1500, 130, 200, uMs, 70, 300, nullptr, 0, "Rungon vaimeneminen. Ehdollisella matolla tämä määrää myös räminän pituuden." },
         { iSnHold, "BODY", "HOLD", 0, 80, 0, 20, uMs, 0, 40, nullptr, 0, "Runko ja matto pysyvät täydellä tasolla tämän ajan ennen vaimenemista: tiivis, kompressoidun kuuloinen virveli (iskun kärki ei hallitse)." },
         { iSnOvertones, "BODY", "OVERTONES", 0, 1, 0.5f, 0, uPct, 0.2f, 0.8f, nullptr, 0, "Ylempien kalvomoodien määrä." },
+        { iSnTone2, "BODY", "808 TONE", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "TR-808:n toinen sointi (1,97 × perussävel, sammuu nopeasti). Kuten 808:n TONE: 0 = vain perussävel, täysillä ylempi sointi hallitsee. Mitattu oikeasta 808:sta (172 ja 339 Hz)." },
         { iSnSnap, "BODY", "SNAP", 0, 1, 0.3f, 0, uPct, 0.1f, 0.6f, nullptr, 0, "Kapulan napsahdus." },
         { iSnWire, "WIRES", "WIRES", 0, 1, 0.8f, 0, uPct, 0.4f, 1, nullptr, 0, "Virvelimaton taso." },
         { iSnWireDecay, "WIRES", "WIRE DECAY", 20, 2000, 190, 250, uMs, 90, 400, nullptr, 0, "Maton oman verhon vaimeneminen (RATTLE 0 %)." },
@@ -367,8 +369,8 @@ inline const std::vector<Desc>& descs()
         { iHatRomRate, "CORE", "ROM RATE", 8000, 48000, 31570, 25000, uHz, 22000, 40000, nullptr, 0, "ROMin näytetaajuus. Ilman jälkisuodinta sen puolikkaan yli peilautuu 'heleys' (909: hatit 31,6 kHz, crash 33,7 kHz, ride 38,6 kHz)." },
         { iHatBits, "CORE", "BITS", 2, 16, 6, 0, uInt, 5, 8, nullptr, 0, "ROMin bittisyys (909: 6). Vähemmän = rakeisempi." },
         // MOTION
-        { iHatWave, "CORE", "WAVE", 0, 3, 0, 0, uChoice, 0, 0, hatWaveNames(), 4,
-          "Osasävelten aaltomuoto. SINE = 909. TRI, SQUARE ja SAW lisäävät jokaiselle osasävelelle yläsäveliä: vähillä osasävelillä (MODES 6-40) syntyy 808-tyyppinen kanttiaaltohatti, monilla karkea ja tiheä metalli." },
+        { iHatWave, "CORE", "WAVE", 0, 4, 0, 0, uChoice, 0, 0, hatWaveNames(), 5,
+          "Osasävelten aaltomuoto. SINE = 909. TRI, SQUARE ja SAW lisäävät jokaiselle osasävelelle yläsäveliä: vähillä osasävelillä helisevä, monilla karkea ja tiheä metalli. 808 = oikean TR-808:n lähde: kuusi kanttiaaltoa ja kaistanpäästöt (MODES, METAL ja PARTIALS eivät vaikuta; TONE virittää, crash ja ride: TILT painottaa ala- tai yläkaistaa, CORE DECAY = alakaistan pituus)." },
         { iHatPartials, "CORE", "PARTIALS +/-", -1, 1, 0, 0, uPct, -0.3f, 0.3f, nullptr, 0, "Oikeasta 909:stä mitattujen kiinteiden osasävelten taso (lisäys tyypin omaan; vain hatit). - = pelkkä sihinä, + = soivampi ja metallisempi." },
         { iHatGrit, "CORE", "GRIT TAIL", 0, 1, 0, 0, uChoice, 0, 0, offOn(), 2, "ON = vaimeneminen tallennetaan ROMiin, jolloin häntä hajoaa 6-bittiseksi kohinaksi (suhiseva, likainen loppu). OFF = verho tehdään soitossa kuten 909:ssä." },
         { iHatShimmer, "MOTION", "SHIMMER", 0, 1, 0.5f, 0, uPct, 0.2f, 0.7f, nullptr, 0, "Osasävelten nopea huojunta: elävä pinta." },
@@ -583,7 +585,7 @@ inline kdrum::RomCymbal::Shape hatShape (const LayerSnap& s)
     h.swing = std::clamp (s[iHatSwing], 0.0f, 1.0f); h.bloom = std::clamp (s[iHatBloom], 0.0f, 1.0f);
     h.hit = std::clamp (s[iHatHit], 0.0f, 1.0f); h.click = std::clamp (s[iHatClick], 0.0f, 1.0f); h.attack = std::clamp (s[iHatAttack], 0.0f, 20.0f);
     // jatko: 0 = tyypin oletus (vanhoissa tiloissa nämä ovat nollia)
-    h.wave = std::clamp ((int) std::lround (s[iHatWave]), 0, 3);
+    h.wave = std::clamp ((int) std::lround (s[iHatWave]), 0, 4);
     if (s[iHatPartials] != 0.0f) h.partials = std::clamp (kdrum::RomCymbal::typePartials (h.type) + 2.0 * (double) s[iHatPartials], 0.0, 2.0);
     if (s[iHatSplash] != 0.0f) h.splash = std::clamp (kdrum::RomCymbal::typeSplash (h.type) + 2.0 * (double) s[iHatSplash], 0.0, 2.0);
     if (s[iHatGrit] >= 0.5f) h.romFlat = 0.0;
@@ -618,7 +620,8 @@ inline void kickModelDefaults (LayerSnap& s, int model)
                    { iKShape, 0.15f }, { iKClick, 0.25f }, { iKClickLen, 1.3f }, { iKClickHz, 3000 }, { iKVelPitch, 0 },
                    { iKDriveType, K::dSoft }, { iKBodyDrive, 0.15f } }); break;
         case K::m808:
-            set ({ { iKTune, 52 }, { iKPitch, 4 }, { iKPitchT, 12 }, { iKFollow, 1.5f }, { iKDecay, 900 }, { iKClick, 0.12f },
+            // kalibroitu oikeaan 808:aan 4.12.2026: häntä 49,8 Hz; sävel ~140 Hz (3 ms) -> 66 (10 ms) -> 58 (20 ms) -> 52,4 (40 ms)
+            set ({ { iKTune, 49.8f }, { iKPitch, 24 }, { iKPitchT, 2.5f }, { iKPitch2, 3 }, { iKPitch2T, 30 }, { iKFollow, 0 }, { iKDecay, 1200 }, { iKClick, 0.12f },
                    { iKClickLen, 1 }, { iKClickHz, 1500 }, { iKAttack, 0.5f } }); break;
         case K::mFm:
             set ({ { iKTune, 50 }, { iKPitch, 24 }, { iKPitchT, 12 }, { iKFmRatio, 1.5f }, { iKFmIndex, 3 }, { iKFmDecay, 25 },
@@ -674,7 +677,7 @@ inline kdrum::Snare::Params snareParams (const LayerSnap& s, float vel)
     p.bursts = std::clamp ((int) std::lround (s[iSnBursts]), 1, 4); p.burstMs = s[iSnBurstMs];
     p.bits = s[iSnBits]; p.romRate = s[iSnRate];
     p.drive = s[iSnDrive]; p.hp = s[iSnHp]; p.lp = s[iSnLp]; p.width = s[iSnWidth]; p.velWire = s[iSnVelWire];
-    p.wireDamp = s[iSnWireDamp]; p.holdMs = s[iSnHold];
+    p.wireDamp = s[iSnWireDamp]; p.holdMs = s[iSnHold]; p.tone2 = s[iSnTone2];
     p.vel = vel;
     if (const float gf = std::clamp (s[iSnGhost], 0.0f, 1.0f); gf > 0.0f)   // haamuvaste: hiljainen = lyhyempi, pehmeämpi, tummempi
     {

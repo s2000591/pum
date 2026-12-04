@@ -27,8 +27,9 @@ inline void bars (LayerSnap& s, std::initializer_list<float> levels)
 
 inline Pads init() { return one (defaultLayer()); }
 
-// TR-808: valkoinen kohina, sahaverho kolmesti 10 ms:n välein, 1 kHz:n kaistanpäästö, "kaikuhäntä"
-inline Pads tr808()
+// Vanha 808-mukaelma (ennen v0.26:n kalibrointia): johdettujen lähtöpisteiden pohja, jotta ne eivät muutu.
+// Valkoinen kohina, sahaverho kolmesti 10 ms:n välein, 1 kHz:n kaistanpäästö, "kaikuhäntä"
+inline Pads tr808Base()
 {
     auto s = defaultLayer();
     s[iNoiseA] = 0; s[iNoiseMix] = 0; s[iClappers] = 1; s[iPalmAmt] = 0;
@@ -37,6 +38,22 @@ inline Pads tr808()
     s[iHpHz] = 380; s[iBodyType] = 0; s[iBodyHz] = 1000; s[iBodyQ] = 1.7f; s[iBodyAmt] = 1.0f;
     s[iLpHz] = 9000; s[iTailLevel] = 0.55f; s[iTailLen] = 210; s[iTailHz] = 1000; s[iTailQ] = 1.7f;
     envTo (s, eTail, makeEnv ({ { 0, 0, 0 }, { 0.015f, 1, 0 }, { 1, 0, 0.55f } }));
+    s[iFenvAmt] = 0; s[iRoomMix] = 0; s[iLifeTime] = 0.2f; s[iLifeTone] = 0.1f; s[iLifeLevel] = 0.5f; s[iLifeBurst] = 0.05f;
+    return one (s);
+}
+
+// TR-808: valkoinen kohina, sahaverho kolmesti ~12 ms:n välein, 1 kHz:n kaistanpäästö, "kaikuhäntä".
+// Kalibroitu oikeaan 808:aan 4.12.2026 (purskeet 0,7 / 12 / 25,4 / 36,6 ms; häntä -16 dB 80 ms, -27 dB 150 ms, -36 dB 300 ms,
+// -42 dB 500 ms: nopea alku ja pitkä hiljainen loppu)
+inline Pads tr808()
+{
+    auto s = defaultLayer();
+    s[iNoiseA] = 0; s[iNoiseMix] = 0; s[iClappers] = 1; s[iPalmAmt] = 0;
+    s[iBursts] = 3; s[iSpacing] = 12; s[iBurstLen] = 12; s[iTilt] = 0;
+    envTo (s, eBurst, makeEnv ({ { 0, 0, 0 }, { 0.01f, 1, 0 }, { 1, 0, 0.5f } }));
+    s[iHpHz] = 380; s[iBodyType] = 0; s[iBodyHz] = 1000; s[iBodyQ] = 1.7f; s[iBodyAmt] = 1.0f;
+    s[iLpHz] = 9000; s[iTailLevel] = 0.8f; s[iTailLen] = 700; s[iTailHz] = 1000; s[iTailQ] = 1.7f;
+    envTo (s, eTail, makeEnv ({ { 0, 0, 0 }, { 0.006f, 1, 0 }, { 0.07f, 0.2f, 0.4f }, { 0.25f, 0.055f, 0.3f }, { 0.6f, 0.014f, 0.2f }, { 1, 0, 0 } }));
     s[iFenvAmt] = 0; s[iRoomMix] = 0; s[iLifeTime] = 0.2f; s[iLifeTone] = 0.1f; s[iLifeLevel] = 0.5f; s[iLifeBurst] = 0.05f;
     return one (s);
 }
@@ -413,13 +430,13 @@ inline Pads metalBell()
 }
 inline Pads radioClap()
 {
-    auto s = tr808()[0];
+    auto s = tr808Base()[0];
     s[iBodyType] = B::zRadio; s[iBodyMorph] = 0.8f; s[iBodyQ] = 2.5f; s[iBits] = 7; s[iRate] = 11000; s[iLpHz] = 6000;
     return one (s);
 }
 inline Pads sergePing()
 {
-    auto s = tr808()[0];
+    auto s = tr808Base()[0];
     s[iBodyType] = B::serge; s[iBodyHz] = 1300; s[iBodyQ] = 10; s[iBodyAmt] = 1; s[iFenvAmt] = -0.8f; s[iFenvTime] = 120; s[iTailLevel] = 0.3f;
     return one (s);
 }
@@ -498,16 +515,24 @@ inline Pads hatOpenLow() { return one (hatv (1, { { iHatTune, -4 }, { iHatDecay,
 inline Pads hatClosedLow() { return one (hatv (0, { { iHatTune, -4 } })); }
 inline Pads hatClosedHigh() { return one (hatv (0, { { iHatTune, 5 }, { iHatDecay, 120 }, { iHatHp, 900 } })); }
 // muita koneita mukaillen (eivät tarkkoja kopioita)
-inline Pads hat808c()   // 808: kuusi kanttiaaltoa -> harva, vakaa, sointuva; ei ROMin rakeisuutta
+inline Pads hat808c()   // TR-808: WAVE 808 = kuusi kanttiaaltoa + kaistanpäästöt, kalibroitu oikeaan 808:aan 4.12.2026 (CH: -20 dB 41 ms, -40 dB 75 ms)
 {
-    return one (hatv (0, { { iHatWave, 2 }, { iHatModes, 12 }, { iHatPartials, -1 }, { iHatShimmer, 0.05f }, { iHatFm, 0 }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, 0.25f },
-                           { iHatTilt, 1.5f }, { iHatHp, 3000 }, { iHatDecay, 90 }, { iHatAttack, 0.3f }, { iHatClick, 0 }, { iHatHit, 0 } }));
+    return one (hatv (0, { { iHatWave, 4 }, { iHatShimmer, 0.05f }, { iHatFm, 0 }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, 0 }, { iHatTilt, 0 },
+                           { iHatHp, 300 }, { iHatCore, 3 }, { iHatDecay, 118 }, { iHatAttack, 0.3f }, { iHatClick, 0 }, { iHatHit, 0 }, { iHatSplash, 0 },
+                           { iHatBloom, 0 }, { iHatSwing, 0 }, { iHatBell, 0 } }));
 }
-inline Pads hat808o()
+inline Pads hat808o()   // OH: DECAY-nupin keskikohta (-5 dB 150 ms, -10 dB 300 ms)
 {
-    return one (hatv (1, { { iHatWave, 2 }, { iHatModes, 12 }, { iHatPartials, -1 }, { iHatShimmer, 0.05f }, { iHatFm, 0 }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, 0.25f },
-                           { iHatTilt, 1.5f }, { iHatHp, 3000 }, { iHatDecay, 600 }, { iHatRomLen, 1.2f }, { iHatCore, 1.6f }, { iHatAttack, 0.3f },
-                           { iHatClick, 0 }, { iHatHit, 0 } }));
+    return one (hatv (1, { { iHatWave, 4 }, { iHatShimmer, 0.05f }, { iHatFm, 0 }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, 0 }, { iHatTilt, 0 },
+                           { iHatHp, 300 }, { iHatCore, 4 }, { iHatRomLen, 1.6f }, { iHatDecay, 1300 }, { iHatCurve, 0.5f }, { iHatAttack, 0.3f }, { iHatClick, 0 }, { iHatHit, 0 },
+                           { iHatSplash, 0 }, { iHatBloom, 0 }, { iHatSwing, 0 }, { iHatBell, 0 } }));
+}
+// 808-symbaali: sama lähde, kaksi kaistaa (~3,4 kHz soi pitkään, ~7 kHz lyhyesti). TILT = 808:n TONE, CORE DECAY = DECAY.
+inline Pads cym808()
+{
+    return one (hatv (2, { { iHatWave, 4 }, { iHatShimmer, 0.05f }, { iHatFm, 0 }, { iHatBits, 16 }, { iHatRomRate, 48000 }, { iHatTone, 0 }, { iHatTilt, 0 },
+                           { iHatHp, 300 }, { iHatCore, 3.2f }, { iHatRomLen, 2.0f }, { iHatLinear, 0 }, { iHatDecay, 7000 }, { iHatAttack, 2 }, { iHatClick, 0 },
+                           { iHatHit, 0 }, { iHatSplash, 0 }, { iHatBloom, 0 }, { iHatSwing, 0 }, { iHatBell, 0 } }));
 }
 inline Pads hatNoise()   // CR-78 / 606-henkinen kohinahatti: lähes pelkkää suodatettua kohinaa
 {
@@ -571,7 +596,9 @@ inline Pads snInit() { return one (snare()); }
 inline Pads snTight() { return one (snare ({ { iSnTune, 215 }, { iSnBodyDecay, 80 }, { iSnWireDecay, 110 }, { iSnPos, 0.45f }, { iSnWireHz, 5200 }, { iSnSnap, 0.45f } })); }
 inline Pads snFat() { return one (snare ({ { iSnTune, 150 }, { iSnBodyDecay, 220 }, { iSnPos, 0.1f }, { iSnOvertones, 0.35f }, { iSnWireDecay, 260 }, { iSnWireHz, 3200 }, { iSnDrive, 0.25f }, { iSnPitch, 14 } })); }
 inline Pads snPiccolo() { return one (snare ({ { iSnTune, 290 }, { iSnBodyDecay, 90 }, { iSnPos, 0.6f }, { iSnOvertones, 0.7f }, { iSnWireDecay, 150 }, { iSnWireHz, 6000 }, { iSnWireTone, 0.8f }, { iSnPitch, 6 } })); }
-inline Pads sn808ish() { return one (snare ({ { iSnTune, 175 }, { iSnPos, 0.0f }, { iSnOvertones, 0.2f }, { iSnPitch, 2 }, { iSnBodyDecay, 160 }, { iSnWireHz, 6500 }, { iSnWireTone, 1.0f }, { iSnWireDecay, 170 }, { iSnSnap, 0.1f }, { iSnWidth, 0.0f } })); }
+// TR-808-virveli, kalibroitu oikeaan 808:aan 4.12.2026 (TONE ja SNAPPY keskellä): soinnit 172 ja 339 Hz (808 TONE), kohina ~3 kHz
+inline Pads sn808ish() { return one (snare ({ { iSnTune, 172 }, { iSnTone2, 0.6f }, { iSnPos, 0.0f }, { iSnOvertones, 0.0f }, { iSnPitch, 2.5f }, { iSnPitchT, 3 }, { iSnBodyDecay, 180 },
+                                              { iSnWire, 1.0f }, { iSnWireHz, 3200 }, { iSnWireTone, 0.5f }, { iSnWireDecay, 215 }, { iSnSnap, 0.05f }, { iSnLp, 5500 }, { iSnWidth, 0.0f } })); }
 // ehdollinen matto: räminän pituus tulee iskun voimasta
 inline Pads snRattle() { return one (snare ({ { iSnRattle, 1.0f }, { iSnThresh, 0.1f }, { iSnBodyDecay, 260 }, { iSnPos, 0.25f }, { iSnWireHz, 3800 } })); }
 inline Pads snBuzz() { return one (snare ({ { iSnRattle, 1.0f }, { iSnBuzz, 0.75f }, { iSnThresh, 0.06f }, { iSnBodyDecay, 320 }, { iSnTune, 165 }, { iSnPitch, 5 }, { iSnWireHz, 3000 }, { iSnWireTone, 0.3f } })); }
@@ -601,7 +628,7 @@ inline Pads clapChord()   // A-duuri soi taputuksen alla
     s[iChordMix] = 0.6f; s[iChordNote] = 69; s[iChordType] = 2; s[iChordRing] = 0.55f;
     return one (s);
 }
-inline Pads clapBell() { auto s = tr808()[0]; s[iChordMix] = 0.85f; s[iChordNote] = 76; s[iChordType] = 5; s[iChordRing] = 0.9f; s[iTailLevel] = 0.2f; return one (s); }
+inline Pads clapBell() { auto s = tr808Base()[0]; s[iChordMix] = 0.85f; s[iChordNote] = 76; s[iChordType] = 5; s[iChordRing] = 0.9f; s[iTailLevel] = 0.2f; return one (s); }
 inline Pads clapBounce()  // kimpoava: välit lyhenevät, purskeet lyhenevät ja kirkastuvat
 {
     auto s = defaultLayer();
@@ -656,6 +683,18 @@ inline Pads rom505CongaHi() { return one (perc (PM::mConga, { { iPcTune, 724 }, 
 inline Pads rom505Timbale() { return one (perc (PM::mKlonk, { { iPcTune, 360 }, { iPcDecay, 450 }, { iPcTone, 0.8f }, { iPcDamp, 0.0f }, { iPcSpread, -0.03f } })); }
 inline Pads rom505Rim() { return one (perc (PM::mKlip, { { iPcTune, 950 }, { iPcDecay, 95 }, { iPcTone, 0.9f }, { iPcHard, 1.0f }, { iPcNoise, 0.4f }, { iPcNoiseHz, 5000 }, { iPcNoiseT, 10 } })); }
 inline Pads rom707Rim() { return one (perc (PM::mKlip, { { iPcTune, 940 }, { iPcDecay, 60 }, { iPcTone, 0.5f }, { iPcHard, 1.0f }, { iPcNoise, 0.3f }, { iPcNoiseHz, 4000 }, { iPcNoiseT, 8 } })); }
+// --- TR-808-perkussiot, kalibroitu oikeaan 808:aan 4.12.2026 (docs/SAMPLEPAKETIT.md): tomit ja kongat ovat lähes puhdasta siniä
+inline Pads tom808 (float hz, float dec, float pitch) { return one (perc (PM::mTom, { { iPcTune, hz }, { iPcDecay, dec }, { iPcPitch, pitch }, { iPcPitchT, 6 }, { iPcNoise, 0.03f }, { iPcTone, -1 }, { iPcStrike, 0 }, { iPcHard, 0.5f } })); }
+inline Pads tom808Lo() { return tom808 (88, 560, 6); }
+inline Pads tom808Mid() { return tom808 (135, 390, 5); }
+inline Pads tom808Hi() { return tom808 (188, 305, 4); }
+inline Pads conga808Lo() { return tom808 (200, 540, 2); }
+inline Pads conga808Mid() { return tom808 (281, 270, 1.5f); }
+inline Pads conga808Hi() { return tom808 (412, 240, 1); }
+inline Pads cowbell808() { return one (perc (PM::mCowbell, { { iPcTune, 540 }, { iPcTone, -0.6f }, { iPcDamp, 1.0f }, { iPcDecay, 700 } })); }
+inline Pads clave808() { return one (perc (PM::mKlip, { { iPcTune, 2400 }, { iPcDecay, 60 }, { iPcTone, -1 }, { iPcStrike, 0 }, { iPcNoise, 0 }, { iPcHard, 1 } })); }
+inline Pads rim808() { return one (perc (PM::mKlip, { { iPcTune, 468 }, { iPcDecay, 24 }, { iPcSpread, -0.44f }, { iPcTone, 1 }, { iPcStrike, 1 }, { iPcNoise, 0.3f }, { iPcNoiseHz, 2500 }, { iPcNoiseT, 5 }, { iPcHard, 1 }, { iPcDamp, 0 } })); }
+inline Pads maracas808() { return one (perc (PM::mShaker, { { iPcTune, 10500 }, { iPcDecay, 28 } })); }
 inline Pads romClave() { return one (perc (PM::mKlip, { { iPcTune, 2150 }, { iPcDecay, 60 } })); }
 inline Pads romBlock() { return one (perc (PM::mKlop, { { iPcTune, 1050 }, { iPcDecay, 125 } })); }
 inline Pads romTom (float hz, float dec, float glide, float glideMs)
@@ -772,13 +811,13 @@ inline Pads hwTr8Snare() { return one (snare ({ { iSnTune, 175 }, { iSnBodyDecay
 // clapit: DrumBrute tasavälinen 10,5 ms ja lyhyt häntä, Jomox epätasainen (5-10 ms) ja pidempi häntä
 inline Pads hwBruteClap()
 {
-    auto s = tr808()[0];
+    auto s = tr808Base()[0];
     s[iBursts] = 4; s[iSpacing] = 10.5f; s[iSpaceSkew] = 0.0f; s[iBodyHz] = 1900; s[iTailHz] = 1800; s[iTailLen] = 160; s[iTailLevel] = 0.45f; s[iRoomMix] = 0.0f;
     return one (s);
 }
 inline Pads hwJomoxClap()
 {
-    auto s = tr808()[0];
+    auto s = tr808Base()[0];
     s[iBursts] = 5; s[iSpacing] = 7.5f; s[iSpaceSkew] = 0.18f; s[iBodyHz] = 2300; s[iTailHz] = 2200; s[iTailLen] = 260; s[iTailLevel] = 0.5f;
     return one (s);
 }
@@ -799,7 +838,7 @@ inline Pads trKickShort() { return one (kick (KM::m909, { { iKTune, 58 }, { iKPi
 inline Pads trSnare() { return one (snare ({ { iSnTune, 176 }, { iSnBodyDecay, 160 }, { iSnWireDecay, 160 }, { iSnWireHz, 1500 }, { iSnWireTone, 0.3f }, { iSnSnap, 0.6f }, { iSnHold, 25 } })); }
 inline Pads trClap()   // kerrostettu: epätasaiset välit, kirkas runko, lyhyt häntä
 {
-    auto s = tr808()[0];
+    auto s = tr808Base()[0];
     // kaksi taputtajaa: purskeet limittyvät epätasaisiksi (4-9 ms välit), kuten paketin kerrostetuissa clapeissa
     s[iClappers] = 2; s[iBursts] = 5; s[iSpacing] = 7.0f; s[iSpaceSkew] = 0.15f; s[iBodyHz] = 2200; s[iTailHz] = 2100; s[iTailLen] = 130; s[iTailLevel] = 0.5f;
     s[iRoomMix] = 0.05f; s[iLpHz] = 7000;
@@ -830,7 +869,7 @@ inline Pads tkSnare() { return one (snare ({ { iSnTune, 200 }, { iSnBody, 0.5f }
                                                 { iSnBodyDecay, 185 }, { iSnSnap, 0.6f }, { iSnHold, 15 } })); }
 inline Pads tkClap()
 {
-    auto s = tr808()[0];
+    auto s = tr808Base()[0];
     s[iClappers] = 1; s[iBursts] = 7; s[iSpacing] = 4.5f; s[iSpaceSkew] = 0.05f; s[iBurstLen] = 8; s[iBodyHz] = 2000; s[iTailHz] = 1900;
     s[iTailLen] = 230; s[iTailLevel] = 0.45f; s[iRoomMix] = 0.1f;
     return one (s);
@@ -851,7 +890,7 @@ inline Pads jungleKick() { return one (kick (KM::m909, { { iKTune, 68 }, { iKPit
                                                            { iKKnock, 0.3f }, { iKDriveType, KM::dTape }, { iKOutDrive, 0.3f }, { iKLp, 9000 } })); }
 inline Pads jumpUpKick() { return one (kick (KM::m909, { { iKTune, 66 }, { iKPitch, 18 }, { iKPitchT, 7 }, { iKDecay, 140 }, { iKCurve, -0.15f },
                                                            { iKClickType, KM::cImpulse }, { iKClick, 0.45f }, { iKDriveType, KM::dHard }, { iKOutDrive, 0.3f } })); }
-inline Pads subKick() { return one (kick (KM::m808, { { iKTune, 45 }, { iKPitch, 14 }, { iKPitchT, 25 }, { iKDecay, 820 }, { iKCurve, 0.1f },
+inline Pads subKick() { return one (kick (KM::m808, { { iKTune, 45 }, { iKPitch, 14 }, { iKPitchT, 25 }, { iKPitch2, 0 }, { iKFollow, 1.5f }, { iKDecay, 820 }, { iKCurve, 0.1f },
                                                         { iKClick, 0.15f } })); }
 inline Pads dnbSnare() { return one (snare ({ { iSnTune, 214 }, { iSnBody, 0.5f }, { iSnBodyDecay, 135 }, { iSnWire, 1.0f }, { iSnWireDecay, 130 }, { iSnWireHz, 4000 }, { iSnWireTone, 0.15f }, { iSnSnap, 0.05f }, { iSnHold, 40 },
                                                  { iSnVelLevel, 1.0f }, { iSnVelWire, 0.6f } })); }
@@ -905,13 +944,13 @@ inline const std::vector<Start>& starts()
         { "909 B (ROB ROY)", "CLASSIC", tr909b },
         { "909 OPEN SHORT", "HAT", hatOpenShort, catHat, 1 }, { "909 HALF OPEN", "HAT", hatHalfOpen, catHat, 1 }, { "909 TIGHT", "HAT", hatTight, catHat, 1 },
         { "909 OPEN LOW", "HAT", hatOpenLow, catHat, 1 }, { "909 CLOSED LOW", "HAT", hatClosedLow, catHat, 1 }, { "909 CLOSED HIGH", "HAT", hatClosedHigh, catHat, 1 },
-        { "808-ISH CLOSED", "HAT", hat808c, catHat, 1 }, { "808-ISH OPEN", "HAT", hat808o, catHat, 1 }, { "NOISE HAT", "HAT", hatNoise, catHat, 1 },
+        { "808 CLOSED", "HAT", hat808c, catHat, 1 }, { "808 OPEN", "HAT", hat808o, catHat, 1 }, { "NOISE HAT", "HAT", hatNoise, catHat, 1 },
         { "12-BIT HAT", "HAT", hat12bit, catHat, 1 }, { "PSY HAT", "HAT", hatPsy, catHat, 1 }, { "GOA OPEN", "HAT", hatGoaOpen, catHat, 1 },
         { "MINIMAL TICK", "HAT", hatMinimalTick, catHat, 1 }, { "HOUSE OPEN", "HAT", hatHouseOpen, catHat, 1 }, { "SIZZLE", "HAT", hatSizzle, catHat, 1 },
         { "SHAKER HAT", "HAT", hatShaker, catHat, 1 }, { "CRUNCH HAT", "HAT", hatCrunch, catHat, 1 }, { "BELL TICK", "HAT", hatBellTick, catHat, 1 },
         { "SQUARE METAL", "HAT", hatSquareMetal, catHat, 1 }, { "SAW FIZZ", "HAT", hatSawFizz, catHat, 1 }, { "GRIT OPEN", "HAT", hatGritOpen, catHat, 1 },
         { "SNARE", "SNARE", snInit, catSnare, 0 }, { "TIGHT SNARE", "SNARE", snTight, catSnare, 0 }, { "FAT SNARE", "SNARE", snFat, catSnare, 0 },
-        { "PICCOLO", "SNARE", snPiccolo, catSnare, 0 }, { "808-ISH SNARE", "SNARE", sn808ish, catSnare, 0 },
+        { "PICCOLO", "SNARE", snPiccolo, catSnare, 0 }, { "808 SNARE", "SNARE", sn808ish, catSnare, 0 },
         { "RATTLE SNARE", "SNARE", snRattle, catSnare, 0 }, { "BUZZ SNARE", "SNARE", snBuzz, catSnare, 0 }, { "GHOST SNARE", "SNARE", snGhost, catSnare, 0 },
         { "ROM SNARE 8", "SNARE", snRom8, catSnare, 0 }, { "ROM SNARE 12", "SNARE", snRom12, catSnare, 0 }, { "CRUSHED SNARE", "SNARE", snCrushed, catSnare, 0 },
         { "CLAP SNARE", "SNARE", snClap, catSnare, 0 }, { "RIMSHOT", "SNARE", snRimshot, catSnare, 0 }, { "SIDE STICK", "SNARE", snSideStick, catSnare, 0 },
@@ -949,6 +988,11 @@ inline const std::vector<Start>& starts()
         { "TRANCE SNARE", "TRANCE", trSnare, catSnare, 0 }, { "TRANCE CLAP", "TRANCE", trClap }, { "TRANCE OPEN HAT", "TRANCE", trOpenHat, catHat, 1 },
         { "TRANCE CLOSED HAT", "TRANCE", trClosedHat, catHat, 1 },
         { "JOMOX TOM", "HARDWARE", hwJomoxTom, catTom, 0 }, { "TR-8 TOM", "HARDWARE", hwTr8Tom, catTom, 0 }, { "NORD TOM", "HARDWARE", hwNordTom, catTom, 0 },
+        // v0.26: oikeasta TR-808:sta mitatut (lista jatkuu lopusta, jotta vanhat indeksit ja tasokorjaukset pysyvät)
+        { "808 CYMBAL", "TR-808", cym808, catCymbal, 0 }, { "808 COWBELL", "TR-808", cowbell808, catPerc, 0 }, { "808 CLAVES", "TR-808", clave808, catPerc, 0 },
+        { "808 RIMSHOT", "TR-808", rim808, catPerc, 0 }, { "808 MARACAS", "TR-808", maracas808, catPerc, 0 },
+        { "808 TOM LO", "TR-808", tom808Lo, catTom, 0 }, { "808 TOM MID", "TR-808", tom808Mid, catTom, 0 }, { "808 TOM HI", "TR-808", tom808Hi, catTom, 0 },
+        { "808 CONGA LO", "TR-808", conga808Lo, catPerc, 0 }, { "808 CONGA MID", "TR-808", conga808Mid, catPerc, 0 }, { "808 CONGA HI", "TR-808", conga808Hi, catPerc, 0 },
     };
     return s;
 }
@@ -999,7 +1043,7 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, -0.2f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -3.6f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -2.5f, -2.1f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.7f, 8.1f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, -2.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f, 0.2f, 0.0f, 0.2f, -1.5f, -2.6f, -2.0f, 1.2f, -0.3f, 0.2f, -1.1f, -0.1f, -1.3f, -1.3f, -0.0f, -1.0f, -2.0f, -4.7f, 1.1f, 1.1f, -2.0f, -2.4f, -2.8f, -3.2f, 0.7f, -1.2f, -1.4f, 1.6f, 0.7f, -0.7f, -1.8f, 0.3f, 0.4f, -0.0f, -0.2f, 0.7f, -0.2f, -2.5f, -1.2f };
+    static const float t[] = { -1.0f, 0.6f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -3.6f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -7.0f, -5.9f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.6f, 3.3f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, 0.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f, 0.2f, 0.0f, 0.2f, -1.5f, -2.6f, -2.0f, 1.2f, -0.3f, 0.2f, -1.1f, -0.1f, -1.3f, -1.3f, -0.0f, -1.0f, -2.0f, -4.7f, 1.1f, 1.1f, -2.0f, -2.4f, -2.8f, -3.2f, 0.7f, -1.2f, -1.4f, 1.6f, 0.7f, -0.7f, -1.8f, 0.3f, 0.4f, -0.0f, -0.2f, 0.7f, -0.2f, -2.5f, -1.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.3f, 1.7f, -3.6f, -0.4f, -0.9f, -2.9f, -2.9f, -2.7f, -2.8f, -2.4f, -2.1f };
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum

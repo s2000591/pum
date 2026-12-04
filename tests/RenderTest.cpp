@@ -367,7 +367,7 @@ int main (int argc, char** argv)
         auto ratioDb = [] (const AudioBuffer<float>& a) {
             const float p1 = a.getMagnitude (0, 0, (int) (0.5 * SR)), p2 = a.getMagnitude (0, (int) (0.6 * SR), (int) (0.5 * SR));
             return Decibels::gainToDecibels (p1 / jmax (1e-6f, p2)); };
-        const std::vector<Ev> ev { { 0.05, 36, 127 }, { 0.65, 36, 45 } };
+        const std::vector<Ev> ev { { 0.05, 37, 127 }, { 0.65, 37, 45 } };   // padi 2 (padin 1 808-taputus kalibroitiin v0.26: pitkä hiljainen häntä, huippu lyhyt)
         const float r0 = ratioDb (render (proc, ev, 1.2));
         if (auto* v = proc.apvts.getParameter ("comp")) v->setValueNotifyingHost (0.7f);
         const auto b = render (proc, ev, 1.2);
@@ -836,6 +836,35 @@ int main (int argc, char** argv)
             lay[0][(size_t) pum::iSnGhost] = 1.0f;
             const int n1 = pum::renderHit (eng, lay, 0.0f, 0.0f, 0.3f, 7u, L, R);
             check (n1 < 0.8 * n0, String::formatted ("virveli: GHOST FEEL lyhentää haamua (%.0f -> %.0f ms)", n0 * 1000.0 / SR, n1 * 1000.0 / SR));
+            {   // v0.26: TR-808-kalibrointi. 808 TONE tuo toisen soinnin (1,97 x 172 Hz), WAVE 808 on kaistarajattu, lähtöpisteet soivat
+                auto band = [&] (const std::vector<float>& x, int n, double hz) {   // Goertzel
+                    double s1 = 0, s2 = 0; const double c = 2.0 * std::cos (2.0 * MathConstants<double>::pi * hz / SR);
+                    for (int i = 0; i < n; ++i) { const double t = x[(size_t) i] + c * s1 - s2; s2 = s1; s1 = t; }
+                    return std::sqrt (std::max (0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) / std::max (1, n);
+                };
+                auto startOf = [&] (const char* nm) { for (int i = 0; i < (int) pum::starts().size(); ++i) if (String (pum::starts()[(size_t) i].name) == nm) return i; return -1; };
+                const int sn = startOf ("808 SNARE");
+                auto l8 = pum::makeStart (std::max (0, sn));
+                l8[0][(size_t) pum::iSnWire] = 0.0f; l8[0][(size_t) pum::iSnTone2] = 0.0f;
+                int n8 = pum::renderHit (eng, l8, 0.0f, 0.0f, 1.0f, 7u, L, R); const double a0 = band (L, std::min (n8, (int) (0.03 * SR)), 339.0);
+                l8[0][(size_t) pum::iSnTone2] = 1.0f;
+                n8 = pum::renderHit (eng, l8, 0.0f, 0.0f, 1.0f, 7u, L, R); const double a1 = band (L, std::min (n8, (int) (0.03 * SR)), 339.0);
+                check (sn >= 0 && a1 > 4.0 * a0, String::formatted ("808 SNARE: 808 TONE tuo 339 Hz:n soinnin (%.1f dB)", 20.0 * std::log10 (a1 / std::max (1e-12, a0))));
+                const int ch = startOf ("808 CLOSED");
+                auto lh = pum::makeStart (std::max (0, ch));
+                const int nh = pum::renderHit (eng, lh, 0.0f, 0.0f, 1.0f, 7u, L, R);
+                double lo = 0, hi = 0; for (double f = 500; f < 2500; f += 100) lo += band (L, nh, f); for (double f = 6000; f < 8000; f += 100) hi += band (L, nh, f);
+                check (ch >= 0 && hi > 10.0 * lo && nh < 0.3 * SR, String::formatted ("808 CLOSED (WAVE 808): 6-8 kHz on %.0f dB yli 0,5-2,5 kHz:n, %.0f ms", 20.0 * std::log10 (hi / std::max (1e-12, lo)), nh * 1000.0 / SR));
+                bool all = true; String bad;
+                for (auto* nm : { "808 CYMBAL", "808 COWBELL", "808 CLAVES", "808 RIMSHOT", "808 MARACAS", "808 TOM LO", "808 TOM MID", "808 TOM HI", "808 CONGA LO", "808 CONGA MID", "808 CONGA HI", "808 OPEN", "808 KICK", "808" })
+                {
+                    const int si8 = startOf (nm); float p8 = 0; bool f8 = si8 >= 0;
+                    if (f8) { auto ll = pum::makeStart (si8); const int nn = pum::renderHit (eng, ll, 0.0f, 0.0f, 1.0f, 7u, L, R);
+                              for (int i = 0; i < nn; ++i) { p8 = std::max (p8, std::abs (L[(size_t) i])); f8 &= std::isfinite (L[(size_t) i]); } }
+                    if (! (f8 && p8 > 0.05f && p8 <= 1.0f)) { all = false; bad << nm << " (" << String (p8, 2) << ") "; }
+                }
+                check (all, "TR-808-lähtöpisteet: äärelliset, huippu 0,05..1 " + bad);
+            }
             // KELLO ja MS-20 LP -runko: äärelliset ja kuuluvat
             lay = pum::makeStart (si); lay[0][(size_t) pum::iGen] = (float) pum::gPerc; pum::percModelDefaults (lay[0], kdrum::Perc::mKello);
             const int nk = pum::renderHit (eng, lay, 0.0f, 0.0f, 1.0f, 7u, L, R);

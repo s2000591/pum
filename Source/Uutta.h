@@ -10,10 +10,10 @@
 
 namespace pum::uutta
 {
-constexpr const char* kVersion = "0.25.0";
+constexpr const char* kVersion = "0.26.0";
 
 // kerroksen parametrit (descs-indeksit)
-inline bool layer (int) { return false; }
+inline bool layer (int i) { return i == iHatWave || i == iSnTone2; }   // v0.26: WAVE 808 (symbaalit), 808 TONE (virveli)
 // padin ketjun parametrit (F12 CHAIN)
 inline bool pad (int) { return false; }
 // kitin mikseri (F12 CHAIN)
@@ -22,9 +22,7 @@ inline bool mix (int) { return false; }
 inline bool key (const char* k)
 {
     static const char* keys[] = {
-        "seq.mutesolo", "seq.namemenu",                                // sekvensserin M / S, nimen oikea klikkaus
-        "env.hatdrag",                                                 // hatin VCA-käyrän veto
-        "header.version",                                              // versio ja käännösaika otsikossa
+        "starts.tr808",                                                // v0.26: lähtöpisteryhmä TR-808 (mitattu oikeasta)
     };
     for (auto* x : keys) if (std::strcmp (x, k) == 0) return true;
     return false;
