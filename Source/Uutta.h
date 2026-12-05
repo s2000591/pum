@@ -10,7 +10,7 @@
 
 namespace pum::uutta
 {
-constexpr const char* kVersion = "0.38.0";
+constexpr const char* kVersion = "0.38.1";
 
 // KÄYTTÄJÄN OHJE 4.12.2026: merkintöjä EI poisteta uuden version myötä. Ne pysyvät, kunnes käyttäjä antaa luvan
 // ("kun olen testannut tarpeeksi"). Uudet lisätään vanhojen perään.

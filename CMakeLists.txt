@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Pum VERSION 0.38.0)
+project(Pum VERSION 0.38.1)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -49,7 +49,7 @@ if(NOT PUM_GIT)
     set(PUM_GIT "?")
 endif()
 string(TIMESTAMP PUM_BUILD_UTC "%Y-%m-%d %H:%M" UTC)   # konfigurointiaika UTC:nä (GitHubissa jokainen käännös konfiguroi)
-set(PUM_SOURCES Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/LogicView.cpp Source/SampleView.cpp Source/MixView.cpp)   # MixView: MIXER-MODUULI   # LogicView: LOGIC-MODUULI
+set(PUM_SOURCES Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/UiCommon.cpp Source/PadViews.cpp Source/HitView.cpp Source/EnvEditor.cpp Source/SeqView.cpp Source/Panels.cpp Source/EditorMix.cpp Source/EditorSeq.cpp Source/LogicView.cpp Source/SampleView.cpp Source/MixView.cpp)   # MixView: MIXER-MODUULI   # LogicView: LOGIC-MODUULI
 target_sources(Pum PRIVATE ${PUM_SOURCES})
 target_include_directories(Pum PRIVATE ${KIRJASTO})
 target_compile_definitions(Pum PUBLIC

@@ -31,6 +31,9 @@ void setTheme (int t);
 int numThemes();
 const char* themeName (int t);
 juce::Font mono (float h, bool medium = false);
+// v0.38.1: yhteiset piirtoapurit (UiCommon.cpp), aiemmin PluginEditor.cpp:n sisäisiä
+void header (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& t);   // osion otsikko ja viiva
+void box (juce::Graphics& g, juce::Rectangle<float> r);                           // himmeä kehys
 juce::Font title (float h);
 
 // yhteinen tila editorin osille

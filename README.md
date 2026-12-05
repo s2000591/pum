@@ -306,6 +306,8 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **5.12.2026, v0.38.1:** ei toiminnallisia muutoksia: käyttöliittymän lähdekoodi (PluginEditor.cpp) jaettu näkymittäin
+  useaan tiedostoon.
 - **5.12.2026, v0.38.0:** sekvensserin kellot ja pillit (F5 SEQ): **askelpaneeli** (todennäköisyys, ehdot 1:2 … 4:4 /
   FILL / FIRST, mikroajoitus, rullat 1–8 iskua kiihtyvinä / hidastuvina / hiljenevinä, **parametrilukot** 4 kpl / askel,
   **raitakohtainen pituus**), **FILL**-nappi ja **AUTOFILL**, kuvion **MIDI-vienti** (klikkaus tai veto DAWiin).

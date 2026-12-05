@@ -327,3 +327,14 @@ LEVEL), tilan tallennus ja lataus. Ei voi testata täällä: valikot, klikkaukse
 Jätetty pois (SAMPLERI.md:n listasta): raitakohtainen resoluutio, samplen alkukohta askeleittain (onnistuu lukolla: SAMPLE START),
 euklidiset raidat (LOGIC tekee), logiikan kuvio askelsekvensseriin.
 **Jäljellä:** PluginEditor.cpp:n jako (oma istunto), kohta 34 (MRG LPF/a, odottaa videota), kohta 28 (virvelin DAMP TO).
+
+**Tehty v0.38.1 (5.12.2026): PluginEditor.cpp:n jako näkymittäin (pelkkä refaktorointi, ei toiminnallisia muutoksia).**
+3051 riviä -> PluginEditor.cpp (948: PumEditorin rakentaminen, rivit, asettelu, piirto, näkymän vaihto, F-näppäimet, ajastin),
+UiCommon.cpp (teemat, fontit, NEW-merkki, formatValue, BarRow, Look), PadViews.cpp (PadGrid, LayerList, SnapStrip), HitView.cpp,
+EnvEditor.cpp, SeqView.cpp (SeqView, StepPanel), Panels.cpp (TextPanel, SetupPanel, FKeyBar), EditorMix.cpp (PumEditor: mikserin
+rivit, AUTO, vaihe, snapshotit, ketjupresetit) ja EditorSeq.cpp (PumEditor: BREAK, SAVE LOOP, MIDI-vienti). Koodi siirretty
+sellaisenaan; ainoa muutos: ui::header ja ui::box eivät ole enää tiedoston sisäisiä (esittely PluginEditor.h:ssa).
+Tarkistus: 129 testiä läpi ja 30 kuvakaappausta samat kuin ennen jakoa (erot vain soittokohdan osoittimessa ja versiotekstissä,
+jotka vaihtelevat myös saman koodin kahden ajon välillä).
+**Jäljellä:** kohta 34 (MRG LPF/a, odottaa videota), kohta 28 (virvelin DAMP TO 700 / 1500 Hz, käyttäjän päätös).
+
