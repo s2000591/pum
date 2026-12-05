@@ -177,6 +177,75 @@ int main (int argc, char** argv)
         auto peakIn = [] (const AudioBuffer<float>& x, double a, double b)
         { float m = 0; for (int i = (int) (a * SR); i < jmin (x.getNumSamples(), (int) (b * SR)); ++i) m = jmax (m, std::abs (x.getSample (0, i))); return m; };
         namespace S = pum::steps;
+        {   // v0.38 (erä 6): ehdot, todennäköisyys, mikroajoitus, rullat, polymetria, lukot, tila, MIDI
+            PumProcessor pr; setup (pr);
+            auto& K = pr.kit;
+            auto cnt = [&] (int pad, long k0, long k1) { int n = 0; for (auto& h : pr.seqHits (k0, k1)) if (h.pad == pad) ++n; return n; };
+            auto clear = [&] { for (int p = 0; p < pum::kPads; ++p) { K.trackLen[(size_t) p].store (0); for (int s = 0; s < pum::kSteps; ++s) { K.seq[(size_t) p][(size_t) s].store (0); K.seqx[(size_t) p][(size_t) s].reset(); } } K.fill.store (false); K.fillEvery.store (0); };
+            clear();
+            K.seq[12][0].store (S::make (S::lvOn)); K.seqx[12][0].cond.store (S::cd1of2);
+            K.seq[12][4].store (S::make (S::lvOn)); K.seqx[12][4].cond.store (S::cdFirst);
+            K.seq[12][8].store (S::make (S::lvOn)); K.seqx[12][8].cond.store (S::cdFill);
+            K.seq[12][12].store (S::make (S::lvOn)); K.seqx[12][12].cond.store (S::cd4of4);
+            const int c0 = cnt (12, 0, 64);                       // 1:2 x2, FIRST x1, FILL x0, 4:4 x1
+            K.fillEvery.store (4); const int c1 = cnt (12, 0, 64);   // + fill neljännellä kierroksella
+            K.fill.store (true); const int c2 = cnt (12, 0, 64);     // fill joka kierroksella
+            const int cyc = pr.seqCycleSteps();
+            check (c0 == 4 && c1 == 5 && c2 == 8 && cyc == 64, String::formatted ("sekvensseri: ehdot 1:2, FIRST, FILL, 4:4 (%d / %d / %d iskua 4 kierroksella, jakso %d askelta)", c0, c1, c2, cyc));
+            clear();
+            K.seq[12][0].store (S::make (S::lvOn)); K.seqx[12][0].prob.store (50);
+            const int p50 = cnt (12, 0, 16 * 400);
+            K.seqx[12][0].prob.store (0); const int p0 = cnt (12, 0, 16 * 50);
+            K.seqx[12][0].prob.store (100); const int p100 = cnt (12, 0, 16 * 50);
+            check (p50 > 160 && p50 < 240 && p0 == 0 && p100 == 50, String::formatted ("sekvensseri: todennäköisyys 50 %% -> %d / 400, 0 %% -> %d, 100 %% -> %d / 50", p50, p0, p100));
+            clear();
+            K.seq[12][4].store (S::make (S::lvOn)); K.seqx[12][4].micro.store (25);
+            K.seq[11][8].store (S::make (S::lvOn, 4)); K.seqx[11][8].roll.store (S::makeRoll (S::rtAccel, true, 8));
+            const auto hh = pr.seqHits (0, 16);
+            bool rollOk = hh.size() == 9 && std::abs (hh[0].t - 4.25) < 1e-9;
+            for (size_t i = 2; rollOk && i + 1 < hh.size(); ++i) rollOk = (hh[i + 1].t - hh[i].t) < (hh[i].t - hh[i - 1].t) && hh[i + 1].vel < hh[i].vel && hh[i].t < 9.0;
+            check (rollOk, String::formatted ("sekvensseri: mikroajoitus +25 %% -> %.2f, rulla x8 kiihtyvä ja hiljenevä (%d iskua, välit %.3f .. %.3f)",
+                                              hh.empty() ? 0.0 : hh[0].t, (int) hh.size() - 1, hh.size() > 2 ? hh[2].t - hh[1].t : 0.0, hh.size() > 8 ? hh[8].t - hh[7].t : 0.0));
+            clear();
+            K.seq[12][0].store (S::make (S::lvOn)); K.trackLen[12].store (3);
+            K.seq[8][0].store (S::make (S::lvOn));
+            const int poly = cnt (12, 0, 48), kick = cnt (8, 0, 48); const int cyc3 = pr.seqCycleSteps();
+            K.seqx[12][0].cond.store (S::cd1of2); const int poly2 = cnt (12, 0, 48); const int cyc6 = pr.seqCycleSteps();
+            check (poly == 16 && kick == 3 && poly2 == 8 && cyc3 == 48 && cyc6 == 48, String::formatted ("sekvensseri: raidan pituus 3 -> %d iskua 48 askeleella (kick %d), ehdolla 1:2 %d; jakso %d / %d", poly, kick, poly2, cyc3, cyc6));
+            {   // MIDI-vienti: nuottien määrä = iskut jakson aikana
+                const auto mf = pr.saveMidi();
+                int notes = 0, note0 = -1; double lastT = 0;
+                if (FileInputStream is (mf); is.openedOk())
+                {
+                    MidiFile m; if (m.readFrom (is)) for (int t = 0; t < m.getNumTracks(); ++t) for (auto* e : *m.getTrack (t)) if (e->message.isNoteOn()) { ++notes; if (note0 < 0) note0 = e->message.getNoteNumber(); lastT = e->message.getTimeStamp(); }
+                }
+                check (mf.existsAsFile() && notes == poly2 + kick && note0 >= pum::kFirstNote, String::formatted ("MIDI-vienti: %s, %d nuottia (odotus %d), viimeinen tikki %.0f", mf.getFileName().toRawUTF8(), notes, poly2 + kick, lastT));
+                mf.deleteFile();
+            }
+            {   // parametrilukot: taso, panorointi ja kerroksen parametri vain lukitulla askeleella
+                clear();
+                for (int st : { 0, 4, 8, 12 }) K.seq[12][(size_t) st].store (S::make (S::lvOn));
+                K.seqx[12][4].lt[0].store (S::ltLevel); K.seqx[12][4].lv[0].store (-20.0f);
+                K.seqx[12][8].lt[0].store (S::ltPan); K.seqx[12][8].lv[0].store (1.0f);
+                K.seqx[12][12].lt[1].store ((uint16_t) (S::ltLayer + 0 * pum::kLayerFloats + pum::iLevel)); K.seqx[12][12].lv[1].store (-20.0f);
+                pr.seqPlaying.store (true);
+                auto x = render (pr, {}, 1.95);
+                auto pk = [&] (int chn, double a) { float m = 0; for (int i = (int) (a * SR); i < jmin (x.getNumSamples(), (int) ((a + 0.1) * SR)); ++i) m = jmax (m, std::abs (x.getSample (chn, i))); return m; };
+                const float h0 = pk (0, 0.0), h4 = pk (0, 0.5), l8 = pk (0, 1.0), r8 = pk (1, 1.0), h12 = pk (0, 1.5);
+                const float padLevelAfter = K.pad[12].layer[0].v[pum::iLevel].load();
+                check (h4 < 0.2f * h0 && h4 > 0.03f * h0 && l8 < 0.15f * r8 && h12 < 0.2f * h0 && h12 > 0.03f * h0,
+                       String::formatted ("parametrilukot: taso %.1f dB, pan vasen / oikea %.1f dB, kerroksen LEVEL %.1f dB; padin oma arvo ennallaan (%.1f)",
+                                          20 * std::log10 (h4 / h0), 20 * std::log10 (jmax (1e-6f, l8) / r8), 20 * std::log10 (h12 / h0), padLevelAfter));
+                // tila: lisätiedot ja raidan pituus säilyvät
+                K.trackLen[5].store (7); K.seqx[12][4].prob.store (35); K.seqx[12][4].cond.store (S::cdNotFill); K.seqx[12][4].micro.store (-12); K.seqx[12][4].roll.store (S::makeRoll (S::rtDecel, false, 6)); K.fillEvery.store (8);
+                MemoryBlock mb; pr.getStateInformation (mb);
+                PumProcessor q; q.setStateInformation (mb.getData(), (int) mb.getSize());
+                const auto a = K.seqx[12][4].get(), b = q.kit.seqx[12][4].get(); const auto c12 = q.kit.seqx[12][12].get();
+                check (a.prob == b.prob && a.cond == b.cond && a.micro == b.micro && a.roll == b.roll && a.lt == b.lt && a.lv == b.lv && q.kit.trackLen[5].load() == 7 && q.kit.fillEvery.load() == 8
+                       && c12.lt[0] == S::ltLayer + pum::iLevel && c12.lv[0] == -20.0f && q.kit.seqx[12][0].get().isDefault(),
+                       "sekvensserin lisätiedot: tallennus ja lataus (todennäköisyys, ehto, mikroajoitus, rulla, lukot, raidan pituus, AUTOFILL)");
+            }
+        }
         {
             PumProcessor pr; setup (pr);
             pr.kit.seq[12][0].store (S::make (S::lvOn)); pr.kit.seq[12][8].store (S::make (S::lvGhost));
@@ -1118,7 +1187,16 @@ int main (int argc, char** argv)
         render (proc, { { 0.01, 36 + 10, 127 } }, 0.4);
         if (pe) pe->testSelect (10, 0);
         shot ("editor_kick.png");
-        if (pe) { pe->testSelect (7, 0); pe->testMode (1); }
+        {   // v0.38: kuvaan askelpaneeli ja lisätietojen merkinnät
+            namespace S = pum::steps;
+            auto& K = proc.kit;
+            K.seqx[12][2].prob.store (50); K.seqx[12][6].cond.store (S::cd1of2);
+            K.seq[12][14].store (S::make (S::lvOn, 4)); K.seqx[12][14].roll.store (S::makeRoll (S::rtAccel, false, 6));
+            K.seqx[0][4].micro.store (20);
+            K.seqx[8][8].lt[0].store ((uint16_t) (S::ltLayer + pum::iLevel)); K.seqx[8][8].lv[0].store (-3.0f); K.seqx[8][8].lt[1].store (S::ltPan); K.seqx[8][8].lv[1].store (0.3f);
+            K.trackLen[13].store (12); K.seq[13][0].store (S::make (S::lvOn)); K.seq[13][7].store (S::make (S::lvGhost));
+        }
+        if (pe) { pe->testSelect (7, 0); pe->testMode (1); pe->testSelectStep (8, 8); }
         shot ("editor_seq.png");
         {   // 32 askelta, haamut ja rullat
             namespace S = pum::steps;
@@ -1129,6 +1207,8 @@ int main (int argc, char** argv)
             if (pe) pe->testMode (1);
             shot ("editor_seq32.png");
             proc.kit.seqLen.store (16);
+            for (int p = 0; p < pum::kPads; ++p) { proc.kit.trackLen[(size_t) p].store (0); for (auto& x : proc.kit.seqx[(size_t) p]) x.reset(); }   // v0.38: muut kuvat ennallaan
+            if (pe) pe->testSelectStep (-1, -1);
         }
         // SAMPLER-MODUULI: sample padin 1 toiseen kerrokseen ja näkymä
         {

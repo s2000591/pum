@@ -224,6 +224,24 @@ tahtia (DnB- ja jungle-breakit ovat yleensä kahden tahdin mittaisia). **GROOVE*
 nopeutetuista funk-breakeistä. **VARY**: soitto vaihtelee tahti kerrallaan (haamut, virvelin tuplaiskut, joka
 neljännen tahdin fill-rulla) padin kategorian mukaan; itse kuvio ei muutu.
 
+**Askelpaneeli** (v0.38, SEQ-sivulla verhoeditorin paikalla): klikattu askel valitaan (Ctrl-klikkaus valitsee
+muuttamatta askelta). Paneelissa:
+
+- **PROBABILITY**: todennäköisyys, jolla askel soi (ruudukossa haaleampi).
+- **CONDITION**: 1:2 … 4:4 (soi raidan B kierroksen jaksossa kierroksella A), FILL / NOT FILL, FIRST / NOT FIRST.
+  **FILL**-nappi tai **AUTOFILL** (joka 2., 4. tai 8. kierros) kytkee fillin.
+- **MICRO**: mikroajoitus ±50 % 16-osasta (ruudukossa askel siirtyy sivulle).
+- **ROLL HITS** 1–8, **ROLL TIME** (EVEN / ACCEL / DECEL) ja **ROLL VELOCITY** (FLAT / CRESC / DECRESC).
+- **TRACK LENGTH**: padin raidan oma pituus 1–32 (polymetria); ruudukossa rajaviiva ja raidan oma soittokohta.
+- **LOCK 1–4** (parametrilukot): askeleen taso, panorointi, velocity tai minkä tahansa kerroksen parametri vain
+  tämän askeleen ajaksi. Ruudukossa merkki askeleen oikeassa yläkulmassa (ehto / todennäköisyys: vasemmassa).
+- **CLEAR STEP** ja **TO ALL HITS** (kopioi asetukset raidan kaikille iskuille).
+
+**MIDI**-nappi: kuvio MIDI-tiedostoksi ilman dialogia (`Dokumentit/Pum/midi/pattern001_120bpm.mid`); napista
+vetämällä tiedoston voi pudottaa DAWiin. Nuotit C1 + padi, mukana velocity, swing, groove, mikroajoitus ja rullat;
+pituus kunnes raitojen pituudet ja ehdot palaavat alkuun (enintään 64 tahtia). Parametrilukot eivät siirry MIDIin.
+SAVE LOOP tallentaa kuvion ensimmäisen kierroksen (1:N-ehdoista ne, jotka soivat ensimmäisellä kierroksella).
+
 **BREAK**-nappi: kuvion generointi tyyleillä TWO-STEP, JUNGLE, JUMP UP, AMEN-STYLE ja ROLLER (padit kategorian
 mukaan: kick, virveli tai taputus, toinen virveli = haamut, hatti, symbaali), DNB-äänet padeille 1–6, **SAVE LOOP**
 ja yhden tason kumoa. **F10 sekvensserinäkymässä** tallentaa kuvion luupiksi (`loopNNN_174bpm.wav`): tarkalleen
@@ -288,6 +306,9 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **5.12.2026, v0.38.0:** sekvensserin kellot ja pillit (F5 SEQ): **askelpaneeli** (todennäköisyys, ehdot 1:2 … 4:4 /
+  FILL / FIRST, mikroajoitus, rullat 1–8 iskua kiihtyvinä / hidastuvina / hiljenevinä, **parametrilukot** 4 kpl / askel,
+  **raitakohtainen pituus**), **FILL**-nappi ja **AUTOFILL**, kuvion **MIDI-vienti** (klikkaus tai veto DAWiin).
 - **5.12.2026, v0.37.0:** mikserin viimeistely valmis: **CHOKE FADE** (choke häivytysajalla, F12 CHAIN: CLIP),
   **ketjupresetit** (F12 CHAIN: CHAIN PRESETS; kopioi / liitä, kaikkiin saman kategorian padeihin, 10 tehdaspresettiä,
   omat presetit ilman dialogia) ja **padin snapshotit** (vasen sarake: SNAP 1–4; klikkaus tyhjään = tallenna, täyteen =

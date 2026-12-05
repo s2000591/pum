@@ -888,16 +888,35 @@ public:
         }
     }
 
-    void triggerFromKit (const Kit& kit, int pad, float vel, uint32_t hitSeed, float extraDb = 0.0f)
+    // step >= 0: sekvensserin askel, jonka parametrilukot (v0.38, Steps.h) korvaavat arvot tämän iskun ajaksi
+    void triggerFromKit (const Kit& kit, int pad, float vel, uint32_t hitSeed, float extraDb = 0.0f, int step = -1)
     {
         std::array<LayerSnap, kLayers> L;
         const auto& p = kit.pad[(size_t) pad];
         for (int l = 0; l < kLayers; ++l) readLayer (p.layer[(size_t) l], L[(size_t) l]);
+        float panNow = p.p[pPan].load();
+        if (step >= 0 && step < kSteps)
+        {
+            const auto& x = kit.seqx[(size_t) pad][(size_t) step];
+            for (int i = 0; i < steps::kLocks; ++i)
+            {
+                const int t = x.lt[(size_t) i].load();
+                if (t == steps::ltNone) continue;
+                const float v = x.lv[(size_t) i].load();
+                if (t == steps::ltLevel) extraDb += std::clamp (v, -60.0f, 24.0f);
+                else if (t == steps::ltPan) panNow = std::clamp (v, -1.0f, 1.0f);
+                else if (t >= steps::ltLayer)
+                {
+                    const int li = (t - steps::ltLayer) / kLayerFloats, idx = (t - steps::ltLayer) % kLayerFloats;
+                    if (li < kLayers && idx != iGen) L[(size_t) li][(size_t) idx] = v;
+                }
+            }
+        }
         // v0.36: padin velocity-käyrä (+ = hiljaiset iskut kovempaa: eksponentti alle 1; - = päinvastoin)
         if (const float vc = std::clamp (p.p[pVelCurve].load(), -1.0f, 1.0f); std::abs (vc) > 0.005f) vel = std::pow (std::clamp (vel, 0.0f, 1.0f), std::exp2 (-2.0f * vc));
         const int ch = (int) p.p[pChoke].load();
         if (ch > 0) for (int q = 0; q < kPads; ++q) chokeSec[(size_t) q] = 0.001f * std::clamp (kit.pad[(size_t) q].p[pChokeFade].load(), 0.0f, 2000.0f);   // v0.37
-        triggerPad (pad, L, ch, p.p[pLevel].load() + extraDb, p.p[pPan].load(), vel, hitSeed);
+        triggerPad (pad, L, ch, p.p[pLevel].load() + extraDb, panNow, vel, hitSeed);
     }
 
     // MIXER-MODUULI: äänet renderöidään padikohtaisiin puskureihin, sitten padin ketju, väylät ja master

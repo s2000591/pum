@@ -184,9 +184,46 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     juce::Rectangle<int> grid() const { return getLocalBounds().withTrimmedTop (34).withTrimmedLeft (150).withTrimmedRight (8); }
     int step = -1;
+    long kNow = -1;                       // v0.38: soiva 16-osa (raitakohtaisten pituuksien soittokohta)
+    int selPad = -1, selStep = -1;        // v0.38: askelpaneelin valittu askel
+    std::function<void()> onSelect;       // valinta tai askeleen sisältö muuttui
     std::function<void (int)> openPad;   // oikea klikkaus nimeen: padin editori
 private:
     Ctx& ctx;
+};
+
+// v0.38 (erä 6) askelpaneeli: SEQ-sivulla verhoeditorin paikalla. Valitun askeleen taso, todennäköisyys, ehto,
+// mikroajoitus, rulla, raidan pituus ja enintään neljä parametrilukkoa.
+class StepPanel : public juce::Component
+{
+public:
+    explicit StepPanel (Ctx& c);
+    void paint (juce::Graphics&) override;
+    void select (int pad, int step);     // rakentaa rivit uudelleen
+    void rebuild() { select (pad, step); }
+    std::function<void()> changed;       // askel muuttui: ruudukko piirretään uudelleen
+    int pad = -1, step = -1;
+private:
+    void lockMenu (int i);
+    Ctx& ctx;
+    std::vector<std::unique_ptr<BarRow>> rows;
+    std::array<juce::TextButton, pum::steps::kLocks> lockBtn;
+    juce::TextButton clearBtn { "CLEAR STEP" }, allBtn { "TO ALL HITS" };
+};
+
+// nappi, josta voi myös vetää (MIDI-tiedosto DAWiin)
+class DragButton : public juce::TextButton
+{
+public:
+    using juce::TextButton::TextButton;
+    std::function<void()> onDragOut;
+    bool draggedOut = false;
+    void mouseDown (const juce::MouseEvent& e) override { draggedOut = false; juce::TextButton::mouseDown (e); }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (! draggedOut && e.getDistanceFromDragStart() > 10 && ! getLocalBounds().contains (e.getPosition())) { draggedOut = true; if (onDragOut) onDragOut(); }
+        juce::TextButton::mouseDrag (e);
+    }
 };
 
 class TextPanel : public juce::Component
@@ -256,6 +293,7 @@ public:
     void setScale (double s);
     void repaintD (juce::Rectangle<int> r) { repaint (r.toFloat().transformedBy (juce::AffineTransform::scale (scale())).getSmallestIntegerContainer().expanded (1)); }
     void testTheme (int t) { proc.setSetting ("theme", t); if (setup.themeChanged) setup.themeChanged(); }
+    void testSelectStep (int p, int st) { seq.selPad = p; seq.selStep = st; stepPanel.select (p, st); seq.repaint(); }   // v0.38
     void testMode (int m) { showMode (m); }
     void testSelect (int pad, int layer) { ctx.pad = pad; ctx.layer = layer; refreshAll(); }
     void testPlayhead (double msAgo) { envEd.hitAt = juce::Time::getMillisecondCounterHiRes() - msAgo; timerCallback(); }
@@ -332,11 +370,18 @@ private:
     juce::TextEditor padName;
     std::vector<std::unique_ptr<ui::BarRow>> rows, padRows, seqRows;
     juce::TextButton breakBtn { "BREAK" };
+    // v0.38 (erä 6)
+    ui::StepPanel stepPanel { ctx };
+    juce::TextButton fillBtn { "FILL" };
+    ui::DragButton midiBtn { "MIDI" };
+    juce::File exportMidi();
     struct SeqUndo
     {
         bool valid = false, sounds = false;
         juce::String what;
         std::array<std::array<uint8_t, pum::kSteps>, pum::kPads> seq {};
+        std::array<std::array<pum::steps::StepXV, pum::kSteps>, pum::kPads> x {};   // v0.38
+        std::array<uint8_t, pum::kPads> tl {};
         int len = 16;
         std::array<std::array<pum::LayerSnap, pum::kLayers>, 6> layers {};
         std::array<float, 6> cat {}, choke {};

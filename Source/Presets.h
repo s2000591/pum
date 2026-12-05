@@ -1084,6 +1084,8 @@ inline void initKit (Kit& kit)
         const auto L = makeStart (si);
         for (int l = 0; l < kLayers; ++l) writeLayer (pd.layer[(size_t) l], L[(size_t) l]);
         for (auto& stp : kit.seq[(size_t) p]) stp.store (0);
+        for (auto& x : kit.seqx[(size_t) p]) x.reset();   // v0.38
+        kit.trackLen[(size_t) p].store (0);
     }
     // sekvensseriin peruskuvio: kick neljäsosin (pad 9), taputus 2 ja 4, suljettu hatti välikahdeksasosin
     kit.seq[0][4].store (1); kit.seq[0][12].store (1);

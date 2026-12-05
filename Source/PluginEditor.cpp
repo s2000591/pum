@@ -1174,27 +1174,49 @@ void SeqView::paint (juce::Graphics& g)
             if (p == 0 && newOn (ctx) && pum::uutta::key ("seq.mutesolo")) newBadge (g, { ms.getX() + 4.0f, y - 9.0f, 28.0f, 9.0f }, false);
             g.setFont (mono (13.0f));
         }
+        // v0.38: raitakohtainen pituus (askeleet sen jälkeen himmeinä, rajaviiva) ja raidan oma soittokohta
+        const int tl = ctx.proc.kit.trackLenOf (p, len);
+        const bool ownLen = ctx.proc.kit.trackLen[(size_t) p].load() > 0;
+        if (ownLen && tl < len) { g.setColour (c.bright.withAlpha (0.8f)); g.fillRect (juce::Rectangle<float> (gr.getX() + tl * cw - 1.0f, y + 1.0f, 2.0f, ch - 2.0f)); }
+        if (ownLen && kNow >= 0)
+        {
+            const int ps = (int) (kNow % tl);
+            if (ps < len) { g.setColour (c.mid.withAlpha (0.45f)); g.drawRect (juce::Rectangle<float> (gr.getX() + ps * cw, y, cw, ch).reduced (1.0f), 1.0f); }
+        }
         for (int s = 0; s < len; ++s)
         {
             const auto r = juce::Rectangle<float> (gr.getX() + s * cw, y, cw, ch).reduced (2.0f);
             const uint8_t v = ctx.proc.kit.seq[(size_t) p][(size_t) s].load();
-            const int lv = steps::level (v), n = steps::hits (v);
-            if (lv == 0) { g.setColour (s % grp == 0 ? c.dim : c.dim.withAlpha (0.55f)); g.fillRect (r.withSizeKeepingCentre (3, 3)); continue; }
+            const int lv = steps::level (v);
+            const bool sel = p == selPad && s == selStep;
+            if (sel) { g.setColour (c.bright); g.drawRect (r.expanded (1.5f), 1.0f); }
+            const float fade = s >= tl ? 0.3f : 1.0f;
+            if (lv == 0) { g.setColour ((s % grp == 0 ? c.dim : c.dim.withAlpha (0.55f)).withMultipliedAlpha (fade)); g.fillRect (r.withSizeKeepingCentre (3, 3)); continue; }
+            const auto x = ctx.proc.kit.seqx[(size_t) p][(size_t) s].get();
+            const int n = steps::totalHits (v, x.roll);
             const auto col = lv == steps::lvAccent ? c.bright : lv == steps::lvGhost ? c.dim : c.mid;
-            const auto body = lv == steps::lvAccent ? r : lv == steps::lvGhost ? r.reduced (r.getWidth() * 0.3f, r.getHeight() * 0.3f)
-                                                                              : r.reduced (r.getWidth() * 0.15f, r.getHeight() * 0.15f);
-            g.setColour (col);
+            auto body = lv == steps::lvAccent ? r : lv == steps::lvGhost ? r.reduced (r.getWidth() * 0.3f, r.getHeight() * 0.3f)
+                                                                        : r.reduced (r.getWidth() * 0.15f, r.getHeight() * 0.15f);
+            body.translate (0.01f * (float) x.micro * cw * 0.6f, 0.0f);   // mikroajoitus: runko siirtyy
+            g.setColour (col.withMultipliedAlpha (fade * (x.prob < 100 ? 0.45f + 0.0055f * (float) x.prob : 1.0f)));   // todennäköisyys: haaleampi
             if (n == 1) g.fillRect (body);
             else
             {
-                // rulla: n pystypalkkia, voimistuva = kasvava korkeus
+                // rulla: n pystypalkkia ajoituksen mukaan, voimistuva / hiljenevä = korkeus
                 const float bw = body.getWidth() / (float) (2 * n - 1);
+                const int rt = steps::rollTime (x.roll);
                 for (int i = 0; i < n; ++i)
                 {
-                    const float hgt = steps::crescendo (v) ? body.getHeight() * (0.35f + 0.65f * (float) (i + 1) / (float) n) : body.getHeight();
-                    g.fillRect (juce::Rectangle<float> (body.getX() + 2 * i * bw, body.getBottom() - hgt, bw, hgt));
+                    const float k = steps::decrescendo (x.roll) ? (float) (n - i) / (float) n : steps::crescendo (v) ? (float) (i + 1) / (float) n : 1.0f;
+                    const float hgt = body.getHeight() * (0.35f + 0.65f * k);
+                    const float bx = juce::jmin (body.getRight() - bw, body.getX() + (float) steps::rollPos (i, n, rt) * body.getWidth() * (float) (2 * n) / (float) (2 * n - 1));
+                    g.fillRect (juce::Rectangle<float> (bx, body.getBottom() - hgt, juce::jmax (1.0f, bw), hgt));
                 }
             }
+            // merkit askeleen yläreunassa: vasen = ehto / todennäköisyys, oikea = parametrilukko
+            g.setColour (c.bright.withMultipliedAlpha (fade));
+            if (x.cond != 0 || x.prob < 100) g.fillRect (juce::Rectangle<float> (r.getX(), r.getY() - 3.0f, r.getWidth() * 0.4f, 2.5f));
+            if (x.lt != std::array<uint16_t, steps::kLocks> {}) g.fillRect (juce::Rectangle<float> (r.getRight() - r.getWidth() * 0.4f, r.getY() - 3.0f, r.getWidth() * 0.4f, 2.5f));
         }
     }
 }
@@ -1228,8 +1250,13 @@ void SeqView::mouseDown (const juce::MouseEvent& e)
     auto& cell = ctx.proc.kit.seq[(size_t) p][(size_t) s];
     const uint8_t v = cell.load();
     const int lv = steps::level (v);
+    // v0.38: klikattu askel valitaan askelpaneeliin (ctrl / cmd-klikkaus = vain valinta, askel ei muutu)
+    selPad = p; selStep = s;
+    if (e.mods.isCommandDown() && ! e.mods.isPopupMenu()) { if (onSelect) onSelect(); repaint(); return; }
     if (e.mods.isPopupMenu())
     {
+        if (onSelect) onSelect();
+        repaint();
         juce::PopupMenu m;
         m.addSectionHeader ("STEP " + juce::String (s + 1));
         m.addItem (1, "OFF", true, lv == 0);
@@ -1248,6 +1275,8 @@ void SeqView::mouseDown (const juce::MouseEvent& e)
             if (r >= 1 && r <= 4) c2.store (r == 1 ? (uint8_t) 0 : steps::make (r == 2 ? steps::lvOn : r == 3 ? steps::lvAccent : steps::lvGhost, steps::hits (w), steps::crescendo (w)));
             else if (r > 10 && r <= 14) c2.store (steps::make (steps::level (w), r - 10, steps::crescendo (w) && r > 11));
             else if (r == 20) c2.store (steps::make (steps::level (w), steps::hits (w), ! steps::crescendo (w)));
+            if (steps::level (c2.load()) == 0) sp->ctx.proc.kit.seqx[(size_t) p][(size_t) s].reset();
+            if (sp->onSelect) sp->onSelect();
             sp->repaint();
         });
         return;
@@ -1255,7 +1284,195 @@ void SeqView::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isShiftDown()) cell.store (steps::make (lv == steps::lvAccent ? steps::lvOn : steps::lvAccent, steps::hits (v), steps::crescendo (v)));
     else if (e.mods.isAltDown()) cell.store (lv == steps::lvGhost ? (uint8_t) 0 : steps::make (steps::lvGhost));
     else cell.store (lv == 0 ? steps::make (steps::lvOn) : (uint8_t) 0);
+    if (steps::level (cell.load()) == 0) ctx.proc.kit.seqx[(size_t) p][(size_t) s].reset();   // poistettu askel: lisätiedot nollataan
+    if (onSelect) onSelect();
     repaint();
+}
+
+// ---------------------------------------------------------------------------
+// v0.38 (erä 6) askelpaneeli
+StepPanel::StepPanel (Ctx& c) : ctx (c)
+{
+    for (int i = 0; i < steps::kLocks; ++i)
+    {
+        addChildComponent (lockBtn[(size_t) i]);
+        lockBtn[(size_t) i].onClick = [this, i] { lockMenu (i); };
+        lockBtn[(size_t) i].setTooltip (juce::String::fromUTF8 ("Parametrilukko: valitse kohde (askeleen taso, panorointi, velocity tai minkä tahansa kerroksen parametri). Arvo korvaa padin arvon vain tämän askeleen iskun ajaksi; padin oma ääni ei muutu. Esim. hatin DECAY pidemmäksi yhdellä askeleella, kickin TUNE alas fillissä."));
+    }
+    addChildComponent (clearBtn); addChildComponent (allBtn);
+    clearBtn.setTooltip (juce::String::fromUTF8 ("Nollaa valitun askeleen lisätiedot (todennäköisyys, ehto, mikroajoitus, rullan muoto, lukot). Askel jää päälle."));
+    allBtn.setTooltip (juce::String::fromUTF8 ("Kopioi valitun askeleen lisätiedot (todennäköisyys, ehto, mikroajoitus, rullan muoto, lukot) raidan kaikille iskuille."));
+    clearBtn.onClick = [this]
+    {
+        if (pad < 0) return;
+        ctx.proc.kit.seqx[(size_t) pad][(size_t) step].reset();
+        rebuild(); if (changed) changed();
+    };
+    allBtn.onClick = [this]
+    {
+        if (pad < 0) return;
+        const auto x = ctx.proc.kit.seqx[(size_t) pad][(size_t) step].get();
+        int n = 0;
+        for (int s = 0; s < kSteps; ++s)
+            if (s != step && steps::level (ctx.proc.kit.seq[(size_t) pad][(size_t) s].load()) != 0) { ctx.proc.kit.seqx[(size_t) pad][(size_t) s].set (x); ++n; }
+        if (ctx.status) ctx.status ("STEP SETTINGS COPIED TO " + juce::String (n) + " HITS");
+        if (changed) changed();
+    };
+}
+void StepPanel::paint (juce::Graphics& g)
+{
+    PalScope ps (2);
+    const auto& c = pal();
+    g.setColour (c.dim); g.drawRect (getLocalBounds(), 1);
+    g.setFont (mono (14.0f, true)); g.setColour (c.bright);
+    if (pad < 0)
+    {
+        g.drawText ("STEP", 10, 6, 200, 18, juce::Justification::centredLeft);
+        g.setFont (mono (13.0f)); g.setColour (c.mid);
+        const char* t[] = { "Click a step in the grid to select it.", "", "click          = step on / off (and select)", "ctrl-click     = select only", "shift-click    = accent", "alt-click      = ghost",
+                            "right click    = level / roll menu", "", "Here: probability, condition, micro timing,", "roll shape, track length, parameter locks." };
+        int y = 34; for (auto* l : t) { g.drawText (l, 10, y, getWidth() - 20, 16, juce::Justification::centredLeft); y += 18; }
+    }
+    else
+    {
+        const int cat = (int) ctx.proc.kit.pad[(size_t) pad].p[pCategory].load();
+        g.drawText ("STEP " + juce::String (step + 1) + "   PAD " + juce::String (pad + 1).paddedLeft ('0', 2) + " " + categoryShort (cat) + " " + ctx.proc.padNames[pad].substring (0, 12),
+                    10, 6, getWidth() - 60, 18, juce::Justification::centredLeft);
+        g.setFont (mono (12.0f)); g.setColour (c.mid);
+        g.drawText ("LOCKS", 202, 28, 100, 14, juce::Justification::centredLeft);
+        if (steps::level (ctx.proc.kit.seq[(size_t) pad][(size_t) step].load()) == 0)
+        { g.setColour (c.dim); g.drawText ("(step is off)", getWidth() - 150, 6, 100, 18, juce::Justification::centredRight); }
+    }
+    if (newOn (ctx) && pum::uutta::key ("seq.steppanel")) newBadge (g, getLocalBounds().toFloat().reduced (2.0f), false);
+}
+void StepPanel::select (int p, int s)
+{
+    namespace S = pum::steps;
+    pad = juce::isPositiveAndBelow (p, kPads) && juce::isPositiveAndBelow (s, kSteps) ? p : -1; step = pad < 0 ? -1 : s;
+    rows.clear();
+    for (auto& b : lockBtn) b.setVisible (pad >= 0);
+    clearBtn.setVisible (pad >= 0); allBtn.setVisible (pad >= 0);
+    if (pad < 0) { repaint(); return; }
+    auto& kit = ctx.proc.kit;
+    auto* cell = &kit.seq[(size_t) pad][(size_t) step];
+    auto* x = &kit.seqx[(size_t) pad][(size_t) step];
+    auto touch = [this] { if (changed) changed(); };
+    static const char* lvN[] = { "OFF", "HIT", "ACCENT", "GHOST" };
+    static const char* rtN[] = { "EVEN", "ACCEL", "DECEL" };
+    static const char* rvN[] = { "FLAT", "CRESC", "DECRESC" };
+    static const char* tlN[] = { "PATTERN", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32" };
+    static const Desc dLv { 0, "STEP", "LEVEL", 0, 3, 1, 0, uChoice, 0, 3, lvN, 4, "Askeleen voimakkuus: OFF, HIT, ACCENT tai GHOST (hiljainen haamuisku)." };
+    static const Desc dPr { 0, "STEP", "PROBABILITY", 0, 1, 1, 0, uPct, 0.25f, 1, nullptr, 0, "Todennäköisyys, jolla askel soi. Arvotaan joka kierroksella erikseen (sama kohta kappaleessa antaa saman tuloksen, joten isännän luuppi toistuu samana). Ruudukossa askel on sitä haaleampi, mitä pienempi todennäköisyys." };
+    static const Desc dCd { 0, "STEP", "CONDITION", 0, S::cdCount - 1, 0, 0, uChoice, 0, S::cdCount - 1, S::condNames(), S::cdCount, "Ehto: A:B = soi raidan B kierroksen jaksossa kierroksella A (1:2 = joka toinen kierros, ensimmäisellä; 4:4 = joka neljännen lopuksi). FILL = vain kun FILL on päällä (nappi tai AUTOFILL), NOT FILL = vain kun ei. FIRST = vain ensimmäisellä kierroksella käynnistyksen jälkeen, NOT FIRST = muilla." };
+    static const Desc dMi { 0, "STEP", "MICRO", -0.5f, 0.5f, 0, 0, uPct, -0.2f, 0.2f, nullptr, 0, "Mikroajoitus: askel aikaisemmin (-) tai myöhemmin (+), prosentteina 16-osasta. 120 BPM:ssä 10 % = 12,5 ms. Laahaava virveli +5 .. +15 %, kiirehtivä hatti -5 %. Lisätään swingiin ja grooveen." };
+    static const Desc dRo { 0, "STEP", "ROLL HITS", 1, 8, 1, 0, uInt, 1, 4, nullptr, 0, "Iskuja askeleen sisällä (rulla / ratchet): 1 = yksi isku, enintään 8." };
+    static const Desc dRt { 0, "STEP", "ROLL TIME", 0, 2, 0, 0, uChoice, 0, 2, rtN, 3, "Rullan ajoitus: EVEN = tasavälein, ACCEL = kiihtyvä (välit lyhenevät), DECEL = hidastuva (välit pitenevät, pomppiva pallo)." };
+    static const Desc dRv { 0, "STEP", "ROLL VELOCITY", 0, 2, 0, 0, uChoice, 0, 2, rvN, 3, "Rullan voimakkuus: FLAT = tasainen, CRESC = voimistuu, DECRESC = hiljenee." };
+    static const Desc dTl { 0, "STEP", "TRACK LENGTH", 0, 32, 0, 0, uChoice, 0, 32, tlN, 33, "Tämän padin raidan pituus askelina (polymetria). PATTERN = kuvion pituus (STEPS). Esim. hatti 12 ja kick 16: hatin kuvio kiertää kickin yli ja palaa kohdalleen 3 tahdin välein. Ehtojen kierros lasketaan raidan omasta pituudesta." };
+    auto add = [this] (const Desc& d, std::function<float()> get, std::function<void (float)> set, int col, int row)
+    {
+        auto r = std::make_unique<BarRow> (ctx, d, std::move (get), std::move (set));
+        r->area = 2;
+        r->setBounds (col == 0 ? 8 : 200, (col == 0 ? 30 : 44) + row * 22, col == 0 ? 182 : 184, 18);
+        addAndMakeVisible (*r);
+        rows.push_back (std::move (r));
+    };
+    add (dLv, [cell] { return (float) S::level (cell->load()); }, [this, cell, x, touch] (float v)
+         {
+             const int lv = juce::jlimit (0, 3, juce::roundToInt (v)); const uint8_t w = cell->load();
+             cell->store (lv == 0 ? (uint8_t) 0 : S::make (lv, S::hits (w), S::crescendo (w)));
+             if (lv == 0) x->reset();
+             touch(); repaint();
+         }, 0, 0);
+    add (dPr, [x] { return 0.01f * (float) x->prob.load(); }, [x, touch] (float v) { x->prob.store ((uint8_t) juce::jlimit (0, 100, juce::roundToInt (v * 100.0f))); touch(); }, 0, 1);
+    add (dCd, [x] { return (float) x->cond.load(); }, [x, touch] (float v) { x->cond.store ((uint8_t) juce::jlimit (0, (int) S::cdCount - 1, juce::roundToInt (v))); touch(); }, 0, 2);
+    add (dMi, [x] { return 0.01f * (float) x->micro.load(); }, [x, touch] (float v) { x->micro.store ((int8_t) juce::jlimit (-50, 50, juce::roundToInt (v * 100.0f))); touch(); }, 0, 3);
+    add (dRo, [cell, x] { return (float) S::totalHits (cell->load(), x->roll.load()); }, [cell, x, touch] (float v)
+         {
+             const int n = juce::jlimit (1, 8, juce::roundToInt (v)); const uint8_t w = cell->load(), r = x->roll.load();
+             if (S::level (w) != 0) cell->store (S::make (S::level (w), juce::jmin (4, n), S::crescendo (w)));
+             x->roll.store (S::makeRoll (S::rollTime (r), S::decrescendo (r), n));
+             touch();
+         }, 0, 4);
+    add (dRt, [x] { return (float) S::rollTime (x->roll.load()); }, [cell, x, touch] (float v)
+         { const uint8_t r = x->roll.load(); x->roll.store (S::makeRoll (juce::roundToInt (v), S::decrescendo (r), S::totalHits (cell->load(), r))); touch(); }, 0, 5);
+    add (dRv, [cell, x] { return S::decrescendo (x->roll.load()) ? 2.0f : S::crescendo (cell->load()) ? 1.0f : 0.0f; }, [cell, x, touch] (float v)
+         {
+             const int m = juce::jlimit (0, 2, juce::roundToInt (v)); const uint8_t w = cell->load(), r = x->roll.load();
+             if (S::level (w) != 0) cell->store (S::make (S::level (w), S::hits (w), m == 1));
+             x->roll.store (S::makeRoll (S::rollTime (r), m == 2, S::totalHits (w, r)));
+             touch();
+         }, 0, 6);
+    const int pd = pad;
+    add (dTl, [this, pd] { return (float) ctx.proc.kit.trackLen[(size_t) pd].load(); }, [this, pd, touch] (float v) { ctx.proc.kit.trackLen[(size_t) pd].store ((uint8_t) juce::jlimit (0, kSteps, juce::roundToInt (v))); touch(); }, 0, 7);
+    // lukot
+    static const Desc dLl { 0, "LOCK", "STEP LEVEL", -24, 12, 0, 0, uDb, -12, 6, nullptr, 0, "Tämän askeleen taso desibeleinä padin tason päälle." };
+    static const Desc dLp { 0, "LOCK", "PAN", -1, 1, 0, 0, uPlain, -1, 1, nullptr, 0, "Tämän askeleen panorointi (korvaa padin panoroinnin)." };
+    static const Desc dLvel { 0, "LOCK", "VELOCITY", 0.02f, 1, 0.72f, 0, uPct, 0.2f, 1, nullptr, 0, "Tämän askeleen velocity (korvaa HIT / ACCENT / GHOST -voimakkuuden; vaikuttaa ääneen kuten koskettimilta soitettu velocity)." };
+    for (int i = 0; i < S::kLocks; ++i)
+    {
+        const int t = x->lt[(size_t) i].load();
+        auto& b = lockBtn[(size_t) i];
+        b.setBounds (200, 44 + i * 44, 184, 18);
+        const Desc* d = nullptr; juce::String nm = "(none)";
+        if (t == S::ltLevel) { d = &dLl; nm = "STEP LEVEL"; }
+        else if (t == S::ltPan) { d = &dLp; nm = "PAN"; }
+        else if (t == S::ltVel) { d = &dLvel; nm = "VELOCITY"; }
+        else if (t >= S::ltLayer)
+        {
+            const int li = (t - S::ltLayer) / kLayerFloats, idx = (t - S::ltLayer) % kLayerFloats;
+            d = descFor (idx);
+            if (d) nm = "L" + juce::String (li + 1) + " " + genNames()[juce::jlimit (0, (int) gCount - 1, (int) kit.pad[(size_t) pad].layer[(size_t) juce::jmin (li, kLayers - 1)].v[iGen].load())] + ": " + d->section;
+        }
+        b.setButtonText ("LOCK " + juce::String (i + 1) + " > " + nm);
+        if (d) add (*d, [x, i] { return x->lv[(size_t) i].load(); }, [x, i, touch] (float v) { x->lv[(size_t) i].store (v); touch(); }, 1, 2 * i + 1);
+    }
+    clearBtn.setBounds (8, 224, 88, 18); allBtn.setBounds (102, 224, 88, 18);
+    repaint();
+}
+void StepPanel::lockMenu (int i)
+{
+    namespace S = pum::steps;
+    if (pad < 0) return;
+    auto& kit = ctx.proc.kit;
+    juce::PopupMenu m;
+    const int cur = kit.seqx[(size_t) pad][(size_t) step].lt[(size_t) i].load();
+    m.addItem (9999, "NONE (remove lock)", true, cur == 0);
+    m.addItem (S::ltLevel, "STEP LEVEL (dB)", true, cur == S::ltLevel);
+    m.addItem (S::ltPan, "PAN", true, cur == S::ltPan);
+    m.addItem (S::ltVel, "VELOCITY", true, cur == S::ltVel);
+    m.addSeparator();
+    for (int l = 0; l < kLayers; ++l)
+    {
+        const int gen = (int) kit.pad[(size_t) pad].layer[(size_t) l].v[iGen].load();
+        if (gen == gOff) continue;
+        juce::PopupMenu lm; juce::PopupMenu sec; juce::String secName;
+        auto flush = [&] { if (secName.isNotEmpty()) lm.addSubMenu (secName, sec); sec = {}; };
+        for (auto& d : descs())
+        {
+            if (d.idx == iGen || ! descForGen (d.idx, gen)) continue;
+            if (secName != d.section) { flush(); secName = d.section; }
+            const int code = S::ltLayer + l * kLayerFloats + d.idx;
+            sec.addItem (code, d.name, true, cur == code);
+        }
+        flush();
+        m.addSubMenu ("LAYER " + juce::String (l + 1) + "  " + genNames()[juce::jlimit (0, (int) gCount - 1, gen)], lm);
+    }
+    juce::Component::SafePointer<StepPanel> sp (this);
+    const int p = pad, s = step;
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&lockBtn[(size_t) i]), [sp, p, s, i] (int r)
+    {
+        if (sp == nullptr || r <= 0 || sp->pad != p || sp->step != s) return;
+        auto& k = sp->ctx.proc.kit;
+        auto& x = k.seqx[(size_t) p][(size_t) s];
+        float v = 0.0f;
+        if (r == 9999) r = 0;
+        else if (r == S::ltPan) v = k.pad[(size_t) p].p[pPan].load();
+        else if (r == S::ltVel) v = S::velocity (juce::jmax (1, S::level (k.seq[(size_t) p][(size_t) s].load())));
+        else if (r >= S::ltLayer) v = k.pad[(size_t) p].layer[(size_t) ((r - S::ltLayer) / kLayerFloats)].v[(size_t) ((r - S::ltLayer) % kLayerFloats)].load();   // alkuarvo = padin nykyinen arvo
+        x.lv[(size_t) i].store (v); x.lt[(size_t) i].store ((uint16_t) r);
+        sp->rebuild(); if (sp->changed) sp->changed();
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -1524,6 +1741,7 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
         juce::String::fromUTF8 ("            oikea klikkaus / Shift+F2 = tyyli: FREE tai 80S ROM (mitattujen 80-luvun koneiden alueet)"),
         juce::String::fromUTF8 ("F3 VAR x8   kahdeksan pientä muunnelmaa suoraan WAVeiksi"),
         juce::String::fromUTF8 ("F5 SEQ      sekvensseri: klikkaus = isku, Shift = aksentti, Alt = haamu, oikea klikkaus = valikko (rullat); nimi = soita; STEPS, GROUP, GROOVE, VARY, BREAK"),
+        juce::String::fromUTF8 ("             askelpaneeli (oikea yläkulma): klikattu askel valitaan (Ctrl-klikkaus = vain valinta): todennäköisyys, ehto, mikroajoitus, rulla, raidan pituus, lukot; FILL, AUTOFILL, MIDI"),
         juce::String::fromUTF8 ("            LOGIC-välilehti: rytmit Boolen logiikalla (jakajat, AND / XOR -matriisi, laskuri); EXAMPLES"),
         juce::String::fromUTF8 ("SAMPLE      pudota tiedosto padille; Ctrl+B = selain (nuolet selaavat ja soittavat); [ ] = kansion edellinen / seuraava"),
         juce::String::fromUTF8 ("F6/F7       kopioi / liitä koko padi"),
@@ -1935,6 +2153,28 @@ void PumEditor::buildRows()
     breakBtn.setTooltip (juce::String::fromUTF8 ("Break-generaattori: kuvio tyylin mukaan padeille kategorian perusteella (kick, virveli/taputus, hatti, symbaali), DNB-äänet padeille 1-6, kumoa."));
     breakBtn.onClick = [this] { breakMenu(); };
     addChildComponent (breakBtn);
+    // v0.38 (erä 6): AUTOFILL, FILL, MIDI ja askelpaneeli
+    static const char* afNames[] = { "OFF", "2", "4", "8" };
+    static const Desc afDesc { 0, "SEQ", "AUTOFILL", 0, 3, 0, 0, uChoice, 0, 3, afNames, 4, "Automaattinen fill: joka 2., 4. tai 8. kuvion kierros on fill-kierros (viimeinen kierros jaksosta). Fill-kierroksella soivat askeleet, joiden ehto on FILL, ja NOT FILL -askeleet ovat hiljaa." };
+    auto af = std::make_unique<ui::BarRow> (ctx, afDesc, [this] { const int fe = proc.kit.fillEvery.load(); return fe == 2 ? 1.0f : fe == 4 ? 2.0f : fe == 8 ? 3.0f : 0.0f; },
+                                            [this] (float v) { static const int n[] = { 0, 2, 4, 8 }; proc.kit.fillEvery.store (n[juce::jlimit (0, 3, juce::roundToInt (v))]); });
+    af->setBounds (264 + 748, 335, 216, 16); af->fresh = pum::uutta::key ("seq.fill");
+    addChildComponent (*af); seqRows.push_back (std::move (af));
+    fillBtn.setBounds (264 + 748, 314, 42, 18); midiBtn.setBounds (264 + 794, 314, 48, 18);
+    fillBtn.setClickingTogglesState (true);
+    fillBtn.setTooltip (juce::String::fromUTF8 ("FILL: kun päällä, soivat askeleet, joiden ehto on FILL (ja NOT FILL -askeleet ovat hiljaa). Ehto valitaan askelpaneelista (CONDITION). AUTOFILL tekee saman automaattisesti joka N:nnellä kierroksella."));
+    fillBtn.onClick = [this] { proc.kit.fill.store (fillBtn.getToggleState()); };
+    midiBtn.setTooltip (juce::String::fromUTF8 ("Kuvion vienti MIDInä. Klikkaus = tallenna ilman dialogia (Dokumentit/Pum/midi/pattern001_120bpm.mid). Veto napista = tallenna ja vedä tiedosto DAWiin. Nuotit C1 + padi (sama kartta, jolla Pum soi isännästä), velocity, swing, groove, mikroajoitus ja rullat mukana. Pituus: kunnes raitojen pituudet ja ehdot palaavat alkuun (enintään 64 tahtia). Parametrilukot eivät siirry."));
+    midiBtn.onClick = [this] { if (midiBtn.draggedOut) { midiBtn.draggedOut = false; return; } exportMidi(); };
+    midiBtn.onDragOut = [this]
+    {
+        const auto f = exportMidi();
+        if (f.existsAsFile()) juce::DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, &midiBtn);
+    };
+    addChildComponent (fillBtn); addChildComponent (midiBtn);
+    addChildComponent (stepPanel);
+    stepPanel.changed = [this] { dirty = true; seq.repaint(); };
+    seq.onSelect = [this] { dirty = true; stepPanel.select (seq.selPad, seq.selStep); };
 }
 
 void PumEditor::setScale (double s)
@@ -1960,6 +2200,7 @@ void PumEditor::resized()
     chainBtn.setBounds (264, 718, 128, 18);   // v0.37: CHAIN / MIXER -välilehtien yläpuolella (EQ 2:n alla tyhjää)
     hit.setBounds (264, 52, 562, 250);
     envEd.setBounds (836, 52, 392, 250);
+    stepPanel.setBounds (836, 52, 392, 250);   // v0.38: SEQ-sivulla verhoeditorin paikalla
     if (samplePanel) samplePanel->setBounds (envEd.getBounds());   // SAMPLER-MODUULI
     paramArea = { 264, 312, 964, 450 };
     seq.setBounds (paramArea.withTrimmedTop (22));
@@ -2128,6 +2369,8 @@ void PumEditor::paint (juce::Graphics& g)
     if (mode == 1 || mode == 4)
     {
         ui::header (g, { paramArea.getX(), paramArea.getY(), 140, 18 }, "SEQUENCER");
+        if (mode == 1 && ! proc.lite && ui::newOn (ctx) && pum::uutta::key ("seq.midi"))   // v0.38
+        { ui::newBadge (g, { (float) midiBtn.getRight() - 30.0f, (float) midiBtn.getY() - 9.0f, 28.0f, 9.0f }, false); ui::newBadge (g, { (float) fillBtn.getRight() - 30.0f, (float) fillBtn.getY() - 9.0f, 28.0f, 9.0f }, false); }
         g.setColour (proc.seqPlaying.load() ? c.bright : c.mid); g.setFont (ui::mono (14.0f, true));
         g.drawText (proc.seqPlaying.load() ? "> PLAYING" : "STOPPED  (F9)", paramArea.getRight() - 300, paramArea.getY(), 300, 18, juce::Justification::right);
     }
@@ -2139,7 +2382,9 @@ void PumEditor::showMode (int m)
     for (size_t i = 0; i < rows.size(); ++i) rows[i]->setVisible (m == 0 && rowGen[i] == viewGen());
     for (auto& r : seqRows) r->setVisible (m == 1 || m == 4);
     breakBtn.setVisible (m == 1 && ! proc.lite);
-    if (m == 1 || m == 4) { for (auto& r : seqRows) r->toFront (false); breakBtn.toFront (false); }
+    fillBtn.setVisible (m == 1 && ! proc.lite); midiBtn.setVisible (m == 1 && ! proc.lite);   // v0.38
+    seqRows.back()->setVisible (m == 1 && ! proc.lite);   // AUTOFILL vain askelsekvensserissä
+    if (m == 1 || m == 4) { for (auto& r : seqRows) r->toFront (false); breakBtn.toFront (false); fillBtn.toFront (false); midiBtn.toFront (false); }
     seq.setVisible (m == 1);
     // LOGIC-MODUULI
     if (m == 1 || m == 4) seqPage = m;
@@ -2163,6 +2408,7 @@ void PumEditor::showMode (int m)
     fbar.lit.fill (false);
     fbar.lit[1] = m == 2; fbar.lit[5] = m == 1 || m == 4; fbar.lit[11] = m == 3; fbar.lit[9] = proc.seqPlaying.load(); fbar.lit[12] = m == 6 || m == 7;
     fbar.repaint();
+    updateGenPanels();   // v0.38: SEQ-sivulla askelpaneeli verhoeditorin paikalla
     repaint();
 }
 
@@ -2337,6 +2583,7 @@ void PumEditor::saveSeqUndo (bool withSounds)
     seqUndo.valid = true; seqUndo.sounds = withSounds;
     for (int p = 0; p < kPads; ++p) for (int s = 0; s < kSteps; ++s) seqUndo.seq[(size_t) p][(size_t) s] = proc.kit.seq[(size_t) p][(size_t) s].load();
     seqUndo.len = proc.kit.seqLen.load();
+    for (int p = 0; p < kPads; ++p) { seqUndo.tl[(size_t) p] = proc.kit.trackLen[(size_t) p].load(); for (int s = 0; s < kSteps; ++s) seqUndo.x[(size_t) p][(size_t) s] = proc.kit.seqx[(size_t) p][(size_t) s].get(); }   // v0.38
     if (withSounds)
     {
         seqUndo.names.clear();
@@ -2386,7 +2633,8 @@ void PumEditor::applyBreak (int style, double variation)
     {
         if (pad < 0) return;
         for (int s = 0; s < kSteps; ++s)
-            if (! merge || a[(size_t) s]) proc.kit.seq[(size_t) pad][(size_t) s].store (a[(size_t) s]);
+            if (! merge || a[(size_t) s]) { proc.kit.seq[(size_t) pad][(size_t) s].store (a[(size_t) s]); proc.kit.seqx[(size_t) pad][(size_t) s].reset(); }   // v0.38: uusi kuvio, lisätiedot pois
+        proc.kit.trackLen[(size_t) pad].store (0);
     };
     put (kick, pt.kick, false); put (sn, pt.snare, false);
     if (sn2 >= 0) put (sn2, pt.ghost, false); else put (sn, pt.ghost, true);
@@ -2428,6 +2676,7 @@ void PumEditor::breakMenu()
             auto& u = e.seqUndo;
             for (int p = 0; p < kPads; ++p) for (int s = 0; s < kSteps; ++s) e.proc.kit.seq[(size_t) p][(size_t) s].store (u.seq[(size_t) p][(size_t) s]);
             e.proc.kit.seqLen.store (u.len);
+            for (int p = 0; p < kPads; ++p) { e.proc.kit.trackLen[(size_t) p].store (u.tl[(size_t) p]); for (int s = 0; s < kSteps; ++s) e.proc.kit.seqx[(size_t) p][(size_t) s].set (u.x[(size_t) p][(size_t) s]); }
             if (u.sounds)
                 for (int p = 0; p < 6; ++p)
                 {
@@ -2527,7 +2776,7 @@ void PumEditor::timerCallback()
     if (proc.dataVersion.load() != shownVersion) { shownVersion = proc.dataVersion.load(); refreshAll(); }
     // sekvensserin askel
     const int st = proc.seqStepUi.load();
-    if (st != seq.step) { seq.step = st; if (mode == 1) seq.repaint(); }
+    if (st != seq.step) { seq.step = st; seq.kNow = proc.seqKUi.load(); if (mode == 1) seq.repaint(); }
     if (mode == 4) logicView->poll();   // LOGIC-MODUULI
     if (mode == 6) { for (const auto& s : mixSections) if (s.gr >= 0) repaintD (s.r); }   // MIXER-MODUULI: mittarit
     if (mode == 7) mixerView->poll();
@@ -2551,8 +2800,11 @@ void PumEditor::updateGenPanels()
 {
     if (! samplePanel) return;
     const bool smp = (int) ctx.get (iGen) == gSample;
-    samplePanel->setVisible (smp);
-    envEd.setVisible (! smp);
+    const bool sq = mode == 1 && ! proc.lite;   // v0.38: SEQ-sivulla askelpaneeli verhoeditorin / samplepaneelin paikalla
+    samplePanel->setVisible (smp && ! sq);
+    envEd.setVisible (! smp && ! sq);
+    stepPanel.setVisible (sq);
+    if (sq) { fillBtn.setToggleState (proc.kit.fill.load(), juce::dontSendNotification); stepPanel.rebuild(); }
     if (smp) samplePanel->repaint();
     if (browser && browser->isVisible()) browser->repaint();
 }
@@ -2788,4 +3040,12 @@ void PumEditor::chainMenu()
             done (e.proc.loadChain (file, p) ? "CHAIN: " + file.getFileNameWithoutExtension() : "LOAD FAILED: " + file.getFileName());
         }
     });
+}
+
+// v0.38: kuvion vienti MIDInä (ilman dialogia)
+juce::File PumEditor::exportMidi()
+{
+    const auto f = proc.saveMidi();
+    ctx.status (f.existsAsFile() ? "SAVED " + f.getFileName() + "  (" + proc.lastMidiInfo + ")" : juce::String ("MIDI SAVE FAILED: ") + proc.midiFolder().getFullPathName());
+    return f;
 }

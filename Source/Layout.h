@@ -13,6 +13,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <vector>
+#include "Steps.h"
 #include "Drums.h"
 #include "Kicks.h"
 #include "Snares.h"
@@ -513,6 +514,12 @@ struct Kit
     std::atomic<int> seqLen { 16 };                     // 16 tai 32 askelta
     std::atomic<int> seqGroup { 4 };                    // korostettava iskuryhmä (askelta), 2..8: 4 = 4/4, 3 = kolmijakoinen
     std::atomic<float> groove { 0.0f }, vary { 0.0f };  // BREAK-groove (0..1) ja soiton muunnelma (0..1)
+    // v0.38 (erä 6): askeleen lisätiedot (Steps.h: StepX), raitakohtainen pituus (0 = kuvion pituus, 1..32) ja FILL
+    std::array<std::array<steps::StepX, kSteps>, kPads> seqx;
+    std::array<std::atomic<uint8_t>, kPads> trackLen {};
+    std::atomic<bool> fill { false };                   // FILL-nappi (ehdot FILL / NOT FILL)
+    std::atomic<int> fillEvery { 0 };                   // AUTO FILL: 0 = ei, N = joka N:s kuvion kierros on fill
+    int trackLenOf (int p, int len) const { const int t = trackLen[(size_t) p].load(); return t > 0 ? std::min<int> (t, kSteps) : len; }
 };
 
 // tavallinen kopio kerroksesta (tilannekuva, presetit, renderöinti)

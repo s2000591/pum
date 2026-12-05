@@ -63,6 +63,14 @@ public:
     std::array<std::atomic<float>, pum::kPads> lastVel {};
     std::atomic<bool> seqPlaying { false };
     std::atomic<int> seqStepUi { -1 };
+    std::atomic<long> seqKUi { -1 };   // v0.38: soiva 16-osa kuvion alusta (raitakohtaisten pituuksien soittokohta)
+    // v0.38 (erä 6): kuvion iskut 16-osilta k0 .. k1-1 (ehdot, todennäköisyys, rullat, mikroajoitus, raitojen pituudet)
+    struct SeqHit { double t; int pad; float vel, db; int step; };
+    std::vector<SeqHit> seqHits (long k0, long k1) const;
+    int seqCycleSteps() const;            // montako 16-osaa, ennen kuin kaikki raidat ja ehdot ovat alussa (enintään 1024)
+    juce::File midiFolder() const;
+    juce::File saveMidi();                // kuvio MIDI-tiedostoksi ilman dialogia (pattern001.mid); tyhjä = epäonnistui
+    juce::String lastMidiInfo;
     // LOGIC-MODUULI: logiikkasekvensserin asetukset ja soittokohta (askel alusta, -1 = pysähdyksissä)
     pum::logic::Data logic;
     // LOGIC-MODUULI: MIDI-paikat (isännän nuotti aktivoi tallennetun logiikka-asetuksen)
@@ -187,7 +195,7 @@ private:
     static void seqRoles (const pum::Kit& kit, int* roles);
     template <typename F> static double seqStepEvents (const pum::Kit& kit, long k, int len, double swing, double groove, double varyAmt, const int* roles, F&& f);
     void renderLayersToWav (int pad, const std::array<pum::LayerSnap, pum::kLayers>& layers, uint32_t seed, float vel, const juce::File& f);
-    void trigger (int pad, float vel, float extraDb = 0.0f);
+    void trigger (int pad, float vel, float extraDb = 0.0f, int step = -1);
     uint32_t newSeed() { hitCounter = hitCounter * 1664525u + 1013904223u; return hitCounter >> 4; }
 
     void timerCallback() override { refreshRoms(); sampleBank.collect (juce::Time::getMillisecondCounterHiRes() * 0.001); }

@@ -175,7 +175,7 @@ erikseen silloin, kun halutaan jotain yksinkertaisempaa (ks. SAMPLERI.md, kitit 
 Ehdotettu järjestys:
 1. **(Tehty v0.13.0)** **Samplet kitin sisään (upotus)** ja **kevyt sampleriversio** (`PumSampler`, sama koodi ja tilamuoto). Upotus on
    kevyen version edellytys: kitti ei saa hiljentyä, kun tiedosto siirtyy. Testi: kevyen kitti avautuu täydessä.
-2. **Sekvensserin kellot ja pillit** (SAMPLERI.md: Sekvensseri): askelkohtaiset parametrilukot, ehdot (1:2, fill,
+2. **(Tehty v0.38.0)** **Sekvensserin kellot ja pillit** (SAMPLERI.md: Sekvensseri): askelkohtaiset parametrilukot, ehdot (1:2, fill,
    ensimmäinen kerta) ja todennäköisyys askeleille, rullat ja ratchetit, mikroajoitus, raitakohtainen pituus
    (polymetria), kuvion vienti MIDInä. Logiikan kuvio askelsekvensseriin (LOGIIKKA.md).
 3. **Uudelleensamplaus** padin tai kerroksen lopputuloksesta uudeksi sampleksi ja **WAVin veto DAWiin**.

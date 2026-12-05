@@ -10,7 +10,7 @@
 
 namespace pum::uutta
 {
-constexpr const char* kVersion = "0.37.0";
+constexpr const char* kVersion = "0.38.0";
 
 // KÄYTTÄJÄN OHJE 4.12.2026: merkintöjä EI poisteta uuden version myötä. Ne pysyvät, kunnes käyttäjä antaa luvan
 // ("kun olen testannut tarpeeksi"). Uudet lisätään vanhojen perään.
@@ -42,6 +42,7 @@ inline bool key (const char* k)
         "starts.minimal", "styles.house",                              // v0.30: MINIMAL-lähtöpisteet, HOUSE / MINIMAL -tyylit (F2)
         "chain.glue", "seq.swingquick", "starts.house",               // v0.28: GLUE, SWING-pikavalinnat, house-clapit
         "pad.snap", "chain.presets",                                  // v0.37: padin snapshotit, ketjupresetit
+        "seq.steppanel", "seq.fill", "seq.midi",                      // v0.38: askelpaneeli, FILL / AUTOFILL, MIDI-vienti
     };
     for (auto* x : keys) if (std::strcmp (x, k) == 0) return true;
     return false;

@@ -306,3 +306,24 @@ snapshotit. **Sitten:** erä 6 (sekvensserin kellot ja pillit), PluginEditor.cpp
 Testattu: CHOKE FADE (0 vs. 200 ms), ketjupresetin tallennus / lataus ja tehdaspresetit, snapshotin palautus / kumoa /
 tilan tallennus ja lataus. Valikoita ja klikkauksia ei voi testata kuvakaappauksista: käyttäjän kokeiltavana.
 **Jäljellä:** erä 6 (sekvensserin kellot ja pillit), PluginEditor.cpp:n jako, kohta 34 (MRG LPF/a, odottaa videota), kohta 28.
+
+**Tehty v0.38.0 (5.12.2026): erä 6, sekvensserin kellot ja pillit.**
+- **Data** (Steps.h): askeleen arvo ennallaan; lisätiedot erillään (StepX: prob, cond, micro, roll, 4 lukkoa), Kit::seqx,
+  Kit::trackLen (0 = kuvion pituus), Kit::fill ja Kit::fillEvery. Tila: PAD-elementin tlen-attribuutti ja SX-lapset vain
+  oletuksesta poikkeaville askeleille; vanhat tilat latautuvat ennallaan, ja vanha versio soittaa uuden tilan ilman lisätietoja.
+- **Soitto** (PluginProcessor::seqStepEvents): raidan oma pituus ja kierros, ehdot, todennäköisyys (deterministinen hajautus
+  16-osan numerosta: isännän luuppi toistuu samana, vapaa soitto vaihtelee), mikroajoitus, rullan ajoitus (potenssi 1,7) ja
+  voimakkuus. VARYn lisäämät iskut eivät käytä lisätietoja. Lukot: Engine::triggerFromKit (step) korvaa kerroksen arvot iskun
+  tilannekuvassa (kitti ei muutu), taso lisätään, pan ja velocity korvataan. Padin FX-ketjua ei voi lukita (jatkuva, ei iskukohtainen).
+- **UI:** askelpaneeli (StepPanel) SEQ-sivulla verhoeditorin / samplepaneelin paikalla; ruudukossa valinnan kehys, merkit (vasen
+  yläkulma = ehto / todennäköisyys, oikea = lukko), mikroajoitus siirtää runkoa, todennäköisyys haalentaa, raidan pituuden
+  rajaviiva ja oma soittokohta. Poistettu askel nollaa lisätietonsa. BREAK-generaattori nollaa kirjoittamiensa padien lisätiedot
+  (BREAK > UNDO palauttaa). FILL, AUTOFILL (OFF / 2 / 4 / 8), MIDI (klikkaus = tallenna, veto = vedä DAWiin).
+- **MIDI-vienti:** seqCycleSteps laskee jakson (raitojen pituudet x ehtojen jaksot, satunnaisuudella vähintään 4 kierrosta,
+  enintään 1024 askelta). Lukot eivät siirry (CC-vienti jätetty pois: kohde olisi DAWissa kuitenkin eri).
+- **SAVE LOOP:** molemmat kierrokset lasketaan kuvion ensimmäisenä kierroksena, reunan yli siirtyneet iskut kiertävät.
+Testattu: ehdot, todennäköisyys, mikroajoitus, rullat, polymetria, MIDI-tiedoston nuotit, lukot äänestä (taso, pan, kerroksen
+LEVEL), tilan tallennus ja lataus. Ei voi testata täällä: valikot, klikkaukset, MIDIn veto DAWiin (Renoise).
+Jätetty pois (SAMPLERI.md:n listasta): raitakohtainen resoluutio, samplen alkukohta askeleittain (onnistuu lukolla: SAMPLE START),
+euklidiset raidat (LOGIC tekee), logiikan kuvio askelsekvensseriin.
+**Jäljellä:** PluginEditor.cpp:n jako (oma istunto), kohta 34 (MRG LPF/a, odottaa videota), kohta 28 (virvelin DAMP TO).
