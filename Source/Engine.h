@@ -891,6 +891,8 @@ public:
         std::array<LayerSnap, kLayers> L;
         const auto& p = kit.pad[(size_t) pad];
         for (int l = 0; l < kLayers; ++l) readLayer (p.layer[(size_t) l], L[(size_t) l]);
+        // v0.36: padin velocity-käyrä (+ = hiljaiset iskut kovempaa: eksponentti alle 1; - = päinvastoin)
+        if (const float vc = std::clamp (p.p[pVelCurve].load(), -1.0f, 1.0f); std::abs (vc) > 0.005f) vel = std::pow (std::clamp (vel, 0.0f, 1.0f), std::exp2 (-2.0f * vc));
         triggerPad (pad, L, (int) p.p[pChoke].load(), p.p[pLevel].load() + extraDb, p.p[pPan].load(), vel, hitSeed);
     }
 

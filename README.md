@@ -281,6 +281,9 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **5.12.2026, v0.36.0:** mikserin viimeistelyä (F12 CHAIN): **SEND TAP POST / PRE** (PRE: lähetys ennen mutea, soloa ja
+  sidechainia), **VEL CURVE** (padin velocity-käyrä, CLIP-osiossa), **REV GATE** (gated reverb: kaiun paluu sulkeutuu asetetun
+  ajan kuluttua viimeisestä iskusta; uusi BUS-osio).
 - **5.12.2026, v0.35.0:** kompressorin **AUTO ja GLUE toimivat taustalla** (käyttöliittymä ei jäädy haun ajaksi) ja **myös
   DAWin soitosta**: jos sekvensserin kuvio on tyhjä, AUTO arvioi asetukset viimeisten sekuntien aikana soineen äänen tasosta
   (arvio ilman hakua; tilarivi kertoo kumpi). README:n ääninäytteet päivitetty 808-äänille ja uusille lähtöpisteille.

@@ -284,3 +284,9 @@ Taustasäie on testattu vain kääntämällä ja synkronisen compAuto-kutsun tes
 käyttöliittymään on käyttäjän kokeiltava.
 **Jäljellä:** PluginEditor.cpp:n jako (ehdotus: oma istunto, pelkkä refaktorointi), erä 5 (mikserin viimeistely), erä 6
 (sekvensserin kellot ja pillit), kohta 34 (MRG LPF/a, odottaa videota), kohta 28 (DAMP TO -päätös).
+
+**Tehty v0.36.0 (5.12.2026): osa erästä 5.** pSendPre (45), pVelCurve (46), mRevGate (mix 33). PRE-send otetaan ketjun jälkeen
+ennen sidechainia ja mutea (padin taso on jo äänessä, joten "pre-fader" ei erota tasoa). Gated reverb: portti aukeaa kaiun
+tulosta (yli -40 dB) ja sulkeutuu GATE ms viimeisen iskun jälkeen, 5 ms:n häivytys.
+**Jäljellä erästä 5:** choke häivytysajalla (vaatii release-ajan viiteen äänityyppiin ja kirjastoon), ketjupresetit ja padin
+snapshotit. **Sitten:** erä 6 (sekvensserin kellot ja pillit), PluginEditor.cpp:n jako, kohta 34 (MRG LPF/a), kohta 28.

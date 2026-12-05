@@ -1013,6 +1013,23 @@ int main (int argc, char** argv)
                 const int no = pum::renderHit (e9, lo, 0.0f, 0.0f, 1.0f, 7u, hl, hr);
                 check (no > 3 * nc && bright > dark + 3.0, String::formatted ("hatin ACOUSTIC-tila: avoin %.0f ms vs. suljettu %.0f ms, hiljainen isku %.1f dB tummempi (yli / alle 6 kHz)", no * 1000.0 / SR, nc * 1000.0 / SR, bright - dark));
             }
+            {   // v0.36: gated reverb katkaisee kaiun hännän, PRE-send soi mykistetystä padista, velocity-käyrä nostaa hiljaista iskua
+                PumProcessor g; g.prepareToPlay (SR, 512);
+                auto lv = [&] (const AudioBuffer<float>& a, double t0, double t1) { return a.getRMSLevel (0, (int) (t0 * SR), (int) ((t1 - t0) * SR)); };
+                g.kit.pad[0].p[pum::pSendRev].store (0.8f); g.kit.mix[pum::mRevDecay].store (3.0f);
+                const std::vector<Ev> one { { 0.05, pum::kFirstNote + 0, 127 } };
+                const auto open = render (g, one, 2.0); g.kit.mix[pum::mRevGate].store (150.0f); const auto gated = render (g, one, 2.0);
+                const float t1 = Decibels::gainToDecibels (lv (gated, 1.0, 1.8) / jmax (1e-9f, lv (open, 1.0, 1.8)));
+                g.kit.mix[pum::mRevGate].store (0.0f);
+                g.kit.pad[0].p[pum::pMute].store (1.0f); const auto mutedPost = render (g, one, 1.0);
+                g.kit.pad[0].p[pum::pSendPre].store (1.0f); const auto mutedPre = render (g, one, 1.0);
+                g.kit.pad[0].p[pum::pMute].store (0.0f); g.kit.pad[0].p[pum::pSendPre].store (0.0f); g.kit.pad[0].p[pum::pSendRev].store (0.0f);
+                const std::vector<Ev> soft { { 0.05, pum::kFirstNote + 0, 40 } };
+                const float s0 = render (g, soft, 0.6).getMagnitude (0, 0, (int) (0.5 * SR)); g.kit.pad[0].p[pum::pVelCurve].store (1.0f);
+                const float s1 = render (g, soft, 0.6).getMagnitude (0, 0, (int) (0.5 * SR));
+                check (t1 < -20.0f && mutedPost.getMagnitude (0, 0, mutedPost.getNumSamples()) < 1e-4f && mutedPre.getMagnitude (0, 0, mutedPre.getNumSamples()) > 1e-3f && s1 > 1.5f * s0,
+                       String::formatted ("mikseri v0.36: gated reverb häntä %.0f dB, PRE-send soi mykistettynä, VEL CURVE +: hiljainen isku %.1f dB kovempi", t1, Decibels::gainToDecibels (s1 / jmax (1e-9f, s0))));
+            }
             // suosikit: lisäys, raja 5, poisto (palautetaan koneen asetukset ennalleen)
             const int g = pum::gKick; const auto before = ca.favs (g);
             for (int i : before) ca.toggleFav (g, i);

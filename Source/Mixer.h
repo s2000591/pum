@@ -32,7 +32,9 @@ enum PadFxIdx
     pTrAtk = 40, pTrSus = 41,        // v0.24 transienttimuokkain -1..1 (vaiheenkiertäjän jälkeen, ennen kompressoria)
     pGroup = 42,                     // v0.24 mikserin kanavaryhmä 0 = ei, 1..4
     pScSrc = 43, pScDepth = 44,      // v0.29 sidechain: lähdepadi (0 = pois, 1..16) ja syvyys dB; verho ks. mScHold / mScRel / mScShape
-    pFxFirst = pEqBase, pFxLast = pScDepth,   // 45..47 vapaita
+    pSendPre = 45,                   // v0.36 sendit: 0 = POST (mute, solo ja sidechain vaikuttavat), 1 = PRE (ennen niitä)
+    pVelCurve = 46,                  // v0.36 padin velocity-käyrä -1..1 (+ = hiljaiset iskut kovempaa, - = vain kovat iskut kuuluvat)
+    pFxFirst = pEqBase, pFxLast = pVelCurve,   // 47 vapaa
 };
 constexpr int kAuxOuts = 7;
 inline const char* const* outNames() { static const char* n[] = { "MAIN", "OUT 2", "OUT 3", "OUT 4", "OUT 5", "OUT 6", "OUT 7", "OUT 8" }; return n; }
@@ -51,6 +53,7 @@ enum MixIdx
     mPhRot, mPhBand,                 // v0.24 masterin vaihekierto (asteet) ja kaista (Hz, 0 = koko signaali); ennen monikaistaa
     mScHold, mScRel, mScShape,       // v0.29 sidechain-verho (yhteinen): pito ms, palautuminen ms, muoto 0 = COMP, 1 = GATE
     mTape,                           // v0.30 masterin nauhaväri 0..1 (kompressorin jälkeen, ennen limitteriä)
+    mRevGate,                        // v0.36 gated reverb: kaiun paluu sulkeutuu näin monta ms viimeisen iskun jälkeen (0 = pois)
     kMixUsed,
 };
 constexpr int kMixFloats = 48;   // v0.30: 32 -> 48 (vanhat tilat: puuttuvat arvot = oletukset)
@@ -94,7 +97,7 @@ inline void padFxDefaults (float* p)
     p[pRotate] = 0; p[pDisperse] = 0; p[pDispHz] = 150; p[pPhaseBand] = 0;
     p[pStretch] = 1; p[pGrainMs] = 40; p[pStretchMix] = 1; p[pStretchJit] = 0;
     p[pMute] = 0; p[pSolo] = 0; p[pQuick1] = 0; p[pQuick2] = 0; p[pTrAtk] = 0; p[pTrSus] = 0; p[pGroup] = 0;
-    p[pScSrc] = 0; p[pScDepth] = 12;
+    p[pScSrc] = 0; p[pScDepth] = 12; p[pSendPre] = 0; p[pVelCurve] = 0;
 }
 inline void mixDefaults (float* m)
 {
@@ -176,6 +179,7 @@ public:
             c.out = std::clamp ((int) std::lround (a[pOut]), 0, kAuxOuts);
             c.scSrc = std::clamp ((int) std::lround (a[pScSrc]), 0, kPadsN); if (c.scSrc == p + 1) c.scSrc = 0;   // ei omasta iskusta
             c.scDepth = std::clamp (a[pScDepth], 0.0f, 36.0f);
+            c.sendPre = a[pSendPre] > 0.5f;
             c.fx = c.st.active() || c.eq.active() || c.ph.active() || c.trOn || c.comp.active() || c.clipOn;
             if (a[pFxBypass] > 0.5f || s.mix[mBypass] > 0.5f) { c.fx = false; c.sRev = c.sDly = 0.0f; }   // ohitus
         }
@@ -219,6 +223,8 @@ public:
                 tpLoA = 1.0 - std::exp (-2.0 * 3.141592653589793 * 60.0 / fs); tpLoG = (std::pow (10.0, 3.7 / 20.0) - 1.0) * ta;
                 tpHiA = 1.0 - std::exp (-2.0 * 3.141592653589793 * 5000.0 / fs); tpHiG = 0.22 * ta; tpD = 1.0 + 0.8 * ta;
             }
+            rvGateN = m[mRevGate] >= 1.0f ? (int) (std::clamp ((double) m[mRevGate], 1.0, 2000.0) * 0.001 * fs) : 0;
+            rvGateA = (float) (1.0 - std::exp (-1.0 / (0.005 * fs)));
             scHoldN = std::clamp ((double) m[mScHold], 0.0, 500.0) * 0.001 * fs;
             scRelN = (m[mScRel] < 1.0f ? 250.0 : std::clamp ((double) m[mScRel], 10.0, 2000.0)) * 0.001 * fs;
             scGate = m[mScShape] > 0.5f; scSm = 1.0 - std::exp (-1.0 / (0.0015 * fs));   // 1,5 ms:n pehmennys: ei naksu pudotuksessa
@@ -273,7 +279,7 @@ public:
             pkPad[(size_t) p] = std::max (pkPad[(size_t) p], pk);
             return;
         }
-        if (c.g == 0.0f && c.gT == 0.0f && ! c.fx) return;   // vaimennettu (ketjun tila jatkuu, jos efektejä)
+        if (c.g == 0.0f && c.gT == 0.0f && ! c.fx && ! (c.sendPre && sends)) return;   // vaimennettu (ketjun tila jatkuu, jos efektejä; PRE-sendit soivat)
         for (int i = 0; i < n; ++i)
         {
             double l = inL[i], r = inR[i];
@@ -296,6 +302,7 @@ public:
                 c.comp.process (l, r);
                 if (c.clipOn) { l = clip (l * c.clipG); r = clip (r * c.clipG); }
             }
+            const double preL = l, preR = r;   // PRE-sendit: ketjun jälkeen, ennen sidechainia ja mutea
             if (duck)
             {
                 const double tg = std::pow (10.0, -c.scDepth * scEnv (scA + i) / 20.0);
@@ -305,7 +312,11 @@ public:
             l *= c.g; r *= c.g;
             pk = std::max (pk, (float) std::max (std::abs (l), std::abs (r)));
             L[i] += (float) l; R[i] += (float) r;
-            if (sends) { revL[i] += (float) l * c.sRev; revR[i] += (float) r * c.sRev; dlyL[i] += (float) l * c.sDly; dlyR[i] += (float) r * c.sDly; }
+            if (sends)
+            {
+                const double sl = c.sendPre ? preL : l, sr = c.sendPre ? preR : r;
+                revL[i] += (float) sl * c.sRev; revR[i] += (float) sr * c.sRev; dlyL[i] += (float) sl * c.sDly; dlyR[i] += (float) sr * c.sDly;
+            }
         }
         if (sends) { revUsed = true; dlyUsed = true; }
         if (duck) c.duckDb = (float) (-20.0 * std::log10 (std::max (1e-6, c.duckG)));
@@ -333,7 +344,13 @@ public:
             for (int i = 0; i < n; ++i)
             {
                 float l = revL[i], r = revR[i];
+                if (rvGateN > 0)   // gated reverb: tulo avaa portin, portti sulkeutuu GATE ms viimeisen iskun jälkeen (5 ms:n häivytys)
+                {
+                    if (std::max (std::abs (l), std::abs (r)) > 0.01f) rvGateT = rvGateN; else if (rvGateT > 0) --rvGateT;
+                    rvGateG += rvGateA * ((rvGateT > 0 ? 1.0f : 0.0f) - rvGateG);
+                }
                 if (revType == 0) room.process (l, r); else if (revType == 1) plate.process (l, r); else hall.process (l, r);
+                if (rvGateN > 0) { l *= rvGateG; r *= rvGateG; }
                 L[i] += l * revG; R[i] += r * revG; pk = std::max (pk, std::max (std::abs (l), std::abs (r)));
             }
             pkRev = std::max (pkRev, pk * revG);
@@ -422,11 +439,13 @@ private:
         kfx::ParamEq eq; kfx::Vaihekierto ph; kfx::Venytys st; kfx::KompMalli comp;
         bool clipOn = false, fx = false, trOn = false; float clipG = 1, sRev = 0, sDly = 0, g = 1, gT = 1, trA = 0, trS = 0; int tail = 0, out = 0;
         int scSrc = 0; float scDepth = 0, duckDb = 0; double duckG = 1.0;   // sidechain
+        bool sendPre = false;
         double eF = 0, eS = 0;
     };
     double fs = 48000, bpm = 120;
     std::array<double, kPadsN> scAge = [] { std::array<double, kPadsN> a; a.fill (1e12); return a; }();
     int prevN = 0; double scHoldN = 960, scRelN = 12000, scSm = 0.02; bool scGate = false;
+    int rvGateN = 0, rvGateT = 0; float rvGateG = 0, rvGateA = 0.01f;
     bool tapeOn = false; double tpLoA = 0, tpLoG = 0, tpHiA = 0, tpHiG = 0, tpD = 1, tpLoL = 0, tpLoR = 0, tpHiL = 0, tpHiR = 0;
     std::array<PadChain, kPadsN> pads;
     std::array<float, kBlk> revL {}, revR {}, dlyL {}, dlyR {};
