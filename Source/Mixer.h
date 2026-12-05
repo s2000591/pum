@@ -34,7 +34,8 @@ enum PadFxIdx
     pScSrc = 43, pScDepth = 44,      // v0.29 sidechain: lähdepadi (0 = pois, 1..16) ja syvyys dB; verho ks. mScHold / mScRel / mScShape
     pSendPre = 45,                   // v0.36 sendit: 0 = POST (mute, solo ja sidechain vaikuttavat), 1 = PRE (ennen niitä)
     pVelCurve = 46,                  // v0.36 padin velocity-käyrä -1..1 (+ = hiljaiset iskut kovempaa, - = vain kovat iskut kuuluvat)
-    pFxFirst = pEqBase, pFxLast = pVelCurve,   // 47 vapaa
+    pChokeFade = 47,                 // v0.37 choke-häivytys ms (tämä padi katkaistaessa; 0 = nopea oletus 4-10 ms)
+    pFxFirst = pEqBase, pFxLast = pChokeFade,   // kaikki 48 paikkaa käytössä
 };
 constexpr int kAuxOuts = 7;
 inline const char* const* outNames() { static const char* n[] = { "MAIN", "OUT 2", "OUT 3", "OUT 4", "OUT 5", "OUT 6", "OUT 7", "OUT 8" }; return n; }
@@ -97,7 +98,7 @@ inline void padFxDefaults (float* p)
     p[pRotate] = 0; p[pDisperse] = 0; p[pDispHz] = 150; p[pPhaseBand] = 0;
     p[pStretch] = 1; p[pGrainMs] = 40; p[pStretchMix] = 1; p[pStretchJit] = 0;
     p[pMute] = 0; p[pSolo] = 0; p[pQuick1] = 0; p[pQuick2] = 0; p[pTrAtk] = 0; p[pTrSus] = 0; p[pGroup] = 0;
-    p[pScSrc] = 0; p[pScDepth] = 12; p[pSendPre] = 0; p[pVelCurve] = 0;
+    p[pScSrc] = 0; p[pScDepth] = 12; p[pSendPre] = 0; p[pVelCurve] = 0; p[pChokeFade] = 0;
 }
 inline void mixDefaults (float* m)
 {

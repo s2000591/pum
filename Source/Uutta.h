@@ -10,7 +10,7 @@
 
 namespace pum::uutta
 {
-constexpr const char* kVersion = "0.36.0";
+constexpr const char* kVersion = "0.37.0";
 
 // KÄYTTÄJÄN OHJE 4.12.2026: merkintöjä EI poisteta uuden version myötä. Ne pysyvät, kunnes käyttäjä antaa luvan
 // ("kun olen testannut tarpeeksi"). Uudet lisätään vanhojen perään.
@@ -23,7 +23,7 @@ inline bool layer (int idx)
         || idx == iSnDampLo /* v0.31: DAMP TO */ || idx == iHatVelTone || idx == iHatOpen /* v0.33: ACOUSTIC */;                                        // v0.26
 }
 // padin ketjun parametrit (F12 CHAIN)
-inline bool pad (int idx) { return idx == pTrAtk || idx == pTrSus || idx == pScSrc || idx == pScDepth || idx == pSendPre || idx == pVelCurve; }   // v0.29: sidechain                                                // v0.24
+inline bool pad (int idx) { return idx == pTrAtk || idx == pTrSus || idx == pScSrc || idx == pScDepth || idx == pSendPre || idx == pVelCurve || idx == pChokeFade; }   // v0.29: sidechain                                                // v0.24
 // kitin mikseri (F12 CHAIN)
 inline bool mix (int idx) { return idx == mPhRot || idx == mPhBand || idx == mScHold || idx == mScRel || idx == mScShape || idx == mTape || idx == mRevGate; }   // v0.29: sidechain-verho                                               // v0.24
 // muut käyttöliittymän kohdat avaimella
@@ -41,6 +41,7 @@ inline bool key (const char* k)
         "chain.padauto",                                               // v0.32: padin kompressorin AUTO
         "starts.minimal", "styles.house",                              // v0.30: MINIMAL-lähtöpisteet, HOUSE / MINIMAL -tyylit (F2)
         "chain.glue", "seq.swingquick", "starts.house",               // v0.28: GLUE, SWING-pikavalinnat, house-clapit
+        "pad.snap", "chain.presets",                                  // v0.37: padin snapshotit, ketjupresetit
     };
     for (auto* x : keys) if (std::strcmp (x, k) == 0) return true;
     return false;

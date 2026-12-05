@@ -12,6 +12,7 @@
 #include "SafetyChain.h"
 #include "Dynamics.h"
 #include "LogicSeq.h"   // LOGIC-MODUULI
+#include "PadTools.h"   // v0.37: ketjupresetit ja padin snapshotit
 
 namespace pum
 {
@@ -114,6 +115,22 @@ public:
     juce::File lastSession() const;
     bool saveSession (const juce::File& f);
     bool loadSession (const juce::File& f);
+
+    // --- v0.37 ketjupresetit (F12 CHAIN: PRESETS). Tallennus ilman dialogia: chainFolder()/<padin nimi>-chainNNN.pumchain
+    juce::File chainFolder() const;
+    juce::Array<juce::File> chainFiles() const;            // käyttäjän presetit nimen mukaan
+    juce::File saveChain (int pad);                        // tyhjä = epäonnistui
+    bool loadChain (const juce::File& f, int pad);
+    // --- v0.37 padin snapshotit (vasen sarake: SNAP 1-4). Viestisäie. Tallentuvat kittiin / sessioon (erotuksina).
+    // keossa (noin 0,7 Mt): prosessori voi olla pinossa (testit)
+    std::vector<std::array<pum::padtools::PadSnapshot, pum::padtools::kSnapSlots>> padSnaps = std::vector<std::array<pum::padtools::PadSnapshot, pum::padtools::kSnapSlots>> (pum::kPads);
+    std::vector<pum::padtools::PadSnapshot> snapUndo = std::vector<pum::padtools::PadSnapshot> (pum::kPads);   // tila ennen viimeisintä palautusta (yksi taso)
+    std::array<int, pum::kPads> snapLast = [] { std::array<int, pum::kPads> a; a.fill (-1); return a; }();   // viimeksi tallennettu / palautettu paikka
+    void snapStore (int pad, int slot);
+    bool snapRecall (int pad, int slot);
+    bool snapUndoRecall (int pad);
+    void snapClear (int pad, int slot);
+    int snapModified (int pad) const;                      // snapLast-paikka, jos padi on muuttunut sen jälkeen; muuten -1
 
     // --- WAV-tallennus (viestisäie). Palauttaa tallennetun tiedoston tai tyhjän.
     juce::File nextFileFor (int pad) const;

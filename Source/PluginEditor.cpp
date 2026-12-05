@@ -398,6 +398,57 @@ void LayerList::paint (juce::Graphics& g)
         if (mute && gen != gOff) g.drawText ("MUTE", r.reduced (6, 0), juce::Justification::centredRight);
     }
 }
+// v0.37 padin snapshotit
+void SnapStrip::paint (juce::Graphics& g)
+{
+    PalScope ps (0);
+    const auto& c = pal();
+    const int pad = ctx.pad, last = ctx.proc.snapLast[(size_t) pad], mod = ctx.proc.snapModified (pad);
+    g.setFont (mono (13.0f, true));
+    g.setColour (c.colored ? c.mid : c.dim);
+    g.drawText ("SNAP", juce::Rectangle<int> (5, 0, 46, getHeight()), juce::Justification::centredLeft);
+    for (int k = 0; k < pum::padtools::kSnapSlots; ++k)
+    {
+        const auto r = slotRect (k);
+        const bool used = ctx.proc.padSnaps[(size_t) pad][(size_t) k].used;
+        if (used) { g.setColour (k == last ? c.bright : c.mid); g.fillRect (r); }
+        else { g.setColour (c.dim); g.drawRect (r, 1); }
+        if (k == last) { g.setColour (c.bright); g.drawRect (r.expanded (1), 1); }
+        g.setColour (used ? c.bg : c.dim);
+        g.setFont (mono (13.0f, used));
+        g.drawText (juce::String (k + 1) + (k == mod ? "*" : ""), r, juce::Justification::centred);
+    }
+    if (ctx.proc.snapUndo[(size_t) pad].used) { g.setColour (c.dim); g.setFont (mono (11.0f)); g.drawText ("R=UNDO", juce::Rectangle<int> (52 + 4 * 40, 0, getWidth() - 52 - 4 * 40, getHeight()), juce::Justification::centredRight); }
+    if (newOn (ctx) && pum::uutta::key ("pad.snap")) newBadge (g, getLocalBounds().toFloat(), false);
+}
+void SnapStrip::mouseDown (const juce::MouseEvent& e)
+{
+    int k = -1;
+    for (int i = 0; i < pum::padtools::kSnapSlots; ++i) if (slotRect (i).contains (e.getPosition())) k = i;
+    const bool used = k >= 0 && ctx.proc.padSnaps[(size_t) ctx.pad][(size_t) k].used;
+    if (! e.mods.isPopupMenu())
+    {
+        if (k >= 0 && onAction) onAction (k, (used && ! e.mods.isShiftDown()) ? 1 : 0);
+        return;
+    }
+    juce::PopupMenu m;
+    const bool hasUndo = ctx.proc.snapUndo[(size_t) ctx.pad].used;
+    if (k >= 0)
+    {
+        m.addSectionHeader ("PAD " + juce::String (ctx.pad + 1).paddedLeft ('0', 2) + "  SNAP " + juce::String (k + 1));
+        m.addItem (1, used ? "STORE (overwrite)" : "STORE");
+        m.addItem (2, "RECALL", used);
+        m.addItem (3, "CLEAR", used);
+    }
+    m.addItem (4, "UNDO LAST RECALL", hasUndo);
+    juce::Component::SafePointer<SnapStrip> sp (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [sp, k] (int r)
+    {
+        if (sp == nullptr || r <= 0 || ! sp->onAction) return;
+        sp->onAction (k, r == 1 ? 0 : r == 2 ? 1 : r == 3 ? 2 : 3);
+    });
+}
+
 void LayerList::mouseDown (const juce::MouseEvent& e)
 {
     const int l = juce::jlimit (0, kLayers - 1, e.y / juce::jmax (1, getHeight() / kLayers));
@@ -1417,7 +1468,7 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     ctx.selectionChanged = [this] { envEd.hitAt = -1.0; refreshAll(); };
     ctx.status = [this] (const juce::String& s) { statusText = s; statusTime = juce::Time::getMillisecondCounter(); repaintD ({ 0, 0, kW, 46 }); };
 
-    for (auto* c : std::initializer_list<juce::Component*> { &pads, &layers, &hit, &envEd, &seq, &help, &setup, &fbar })
+    for (auto* c : std::initializer_list<juce::Component*> { &pads, &layers, &snaps, &hit, &envEd, &seq, &help, &setup, &fbar })
         addAndMakeVisible (c);
     fbar.onKey = [this] (int k) { fkey (k); };
     fbar.onAltKey = [this] (int k) { if (k == 2) chooseRandStyle(); };   // TYYLI-MODUULI
@@ -1497,6 +1548,12 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
     phAuto.onClick = [this] { phaseAutoNow(); };
     phAlign.onClick = [this] { phaseAlignMenu(); };
     addChildComponent (phAuto); addChildComponent (phAlign);
+    // v0.37: padin snapshotit ja ketjupresetit
+    snaps.setTooltip (juce::String::fromUTF8 ("PAD SNAPSHOTS: neljä tallennuspaikkaa valitulle padille (kaikki kerrokset, padin arvot, ketju ja nimi). Klikkaus tyhjään = tallenna, täyteen = palauta (A/B-vertailu: tallenna 1, muokkaa, tallenna 2, vaihda). Shift-klikkaus = tallenna päälle. Oikea klikkaus = valikko (tyhjennä, kumoa palautus). * = padia muutettu viimeksi käytetyn paikan jälkeen. Tallentuvat kittiin ja sessioon. Mute / solo eivät palaudu; samplen tiedosto ei ole mukana (vain viittaus)."));
+    snaps.onAction = [this] (int slot, int action) { snapAction (slot, action); };
+    chainBtn.setTooltip (juce::String::fromUTF8 ("CHAIN PRESETS: kopioi / liitä ketju, liitä kaikkiin saman kategorian padeihin, tehdaspresetit ja omat presetit (tallennus ilman dialogia: Dokumentit/Pum/chains, nimi padin mukaan). Ketju = EQ, kompressori, clip, sendit, vaihe, venytys, transientti, sidechainin syvyys ja velocity-käyrä; lähtö, mute / solo, ryhmä, sidechainin lähde ja choke eivät kuulu ketjuun."));
+    chainBtn.onClick = [this] { chainMenu(); };
+    addChildComponent (chainBtn);
     for (auto* b : { &cmpAuto, &mbAuto })
     {
         const int which = b == &cmpAuto ? 0 : 1;
@@ -1662,6 +1719,7 @@ void PumEditor::buildMixRows()
         padD.push_back ({ pTrSus, "TRANSIENT", "SUSTAIN", -1, 1, 0, 0, uPct, -0.5f, 0.5f, nullptr, 0, "Hännän voimistus (+) tai lyhennys (-): esim. tiukempi kick, pidempi virvelin matto, huone esiin." });
         padD.push_back ({ pClip, "CLIP", "DRIVE", 0, 24, 0, 0, uDb, 0, 6, nullptr, 0, "Clipperin ajo (0 = pois). Katto 0 dBFS." });
         padD.push_back ({ pVelCurve, "CLIP", "VEL CURVE", -1, 1, 0, 0, uPct, -0.5f, 0.5f, nullptr, 0, "Padin velocity-käyrä (ennen ääntä): + = hiljaisetkin iskut soivat kovempaa (tasaisempi), - = vain kovat iskut kuuluvat kunnolla (dynaamisempi). 0 = suora. Vaikuttaa kaikkeen, mihin velocity vaikuttaa (taso, sävy, pituus)." });
+        padD.push_back ({ pChokeFade, "CLIP", "CHOKE FADE", 0, 1000, 0, 120, uMs, 0, 250, nullptr, 0, "Choke-häivytys (v0.37): kun saman choke-ryhmän toinen padi iskee, TÄMÄ padi häivytetään näin monessa millisekunnissa. Aseta katkaistavalle padille, esim. avoimelle hatille 40-150 ms: suljettu hatti ei enää naksauta avointa poikki. 0 = nopea katkaisu (4-10 ms, vanha toiminta). Choke-ryhmä valitaan vasemmalta (PAD: CHOKE)." });
         static const char* scSrcN[] = { "OFF", "PAD 01", "PAD 02", "PAD 03", "PAD 04", "PAD 05", "PAD 06", "PAD 07", "PAD 08", "PAD 09", "PAD 10", "PAD 11", "PAD 12", "PAD 13", "PAD 14", "PAD 15", "PAD 16" };
         padD.push_back ({ pScSrc, "SIDECHAIN", "SOURCE", 0, 16, 0, 0, uChoice, 0, 0, scSrcN, 17, "Sidechain: tämä padi vaimenee aina, kun valittu lähdepadi (esim. kick) iskee, ja palautuu verhon mukaan (SC HOLD, SC RELEASE, SC SHAPE alla; yhteiset koko kitille). Ei audioreititystä: lähdepadin isku käynnistää verhon, joten toimii myös, vaikka lähde olisi mykistetty. Vaimennus on ketjun lopussa, joten myös padin sendit vaimenevat." });
         padD.push_back ({ pScDepth, "SIDECHAIN", "DEPTH", 1, 30, 12, 0, uDb, 3, 18, nullptr, 0, "Vaimennuksen syvyys. Mitatuissa sidechain-luupeissa (padit, atmosfäärit) 15-23 dB; rummuille ja bassolle 3-9 dB riittää hengitykseen." });
@@ -1898,6 +1956,8 @@ void PumEditor::resized()
     pads.setBounds (12, 70, 240, 200);
     padName.setBounds (12, 302, 240, 24);
     layers.setBounds (12, 446 + 18, 240, 92);
+    snaps.setBounds (12, 558, 240, 16);   // v0.37 (kerrosten ja MASTER-paneelin väliin)
+    chainBtn.setBounds (264, 718, 128, 18);   // v0.37: CHAIN / MIXER -välilehtien yläpuolella (EQ 2:n alla tyhjää)
     hit.setBounds (264, 52, 562, 250);
     envEd.setBounds (836, 52, 392, 250);
     if (samplePanel) samplePanel->setBounds (envEd.getBounds());   // SAMPLER-MODUULI
@@ -2016,6 +2076,7 @@ void PumEditor::paint (juce::Graphics& g)
             g.drawHorizontalLine (s.r.getBottom(), (float) s.r.getX() + 120, (float) s.r.getRight());
             if (ui::newOn (ctx))   // uudet (Uutta.h): PHASE AUTO / ALIGN, kynnysviiva
             {
+                if (s.name == "EQ 1" && pum::uutta::key ("chain.presets")) ui::newBadge (g, { (float) chainBtn.getRight() - 30.0f, (float) chainBtn.getY() - 9.0f, 28.0f, 10.0f }, false);   // v0.37
                 if (s.name == "COMP" && pum::uutta::key ("chain.padauto")) ui::newBadge (g, { (float) padAuto.getX() + 10.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);
                 if (s.name == "MASTER COMP" && pum::uutta::key ("chain.glue")) ui::newBadge (g, { (float) cmpGlue.getX() + 10.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);
                 if (s.name == "MASTER COMP" && pum::uutta::key ("chain.compauto")) ui::newBadge (g, { (float) cmpAuto.getX() + 10.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);
@@ -2094,6 +2155,7 @@ void PumEditor::showMode (int m)
     phAuto.setVisible (m == 6); phAlign.setVisible (m == 6); cmpAuto.setVisible (m == 6); mbAuto.setVisible (m == 6); cmpGlue.setVisible (m == 6); padAuto.setVisible (m == 6); if (m == 6) padAuto.toFront (false);
     if (m == 6) { cmpAuto.toFront (false); mbAuto.toFront (false); cmpGlue.toFront (false); }
     if (m == 6) { phAuto.toFront (false); phAlign.toFront (false); }
+    chainBtn.setVisible (m == 6); if (m == 6) chainBtn.toFront (false);   // v0.37
     if (m == 6 || m == 7) mixPage = m;
     if (m == 7 && ! mixerView->isVisible()) mixerView->resetMeters();
     mixerView->setVisible (m == 7); if (m == 7) mixerView->toFront (false);
@@ -2626,5 +2688,104 @@ void PumEditor::phaseAlignMenu()
         for (auto& row : sp->mixRows) row->repaint();
         if (sp->ctx.status) sp->ctx.status ("ALIGN to " + juce::String (ref + 1).paddedLeft ('0', 2) + ": ROTATE " + juce::String (juce::roundToInt (a)) + juce::String::fromUTF8 ("°, alapää ")
                                            + (g > 0.05 ? "+" + juce::String (g, 1) + " dB" : juce::String ("ennallaan")));
+    });
+}
+
+// ---------------------------------------------------------------------------
+// v0.37 padin snapshotit
+void PumEditor::snapAction (int slot, int action)
+{
+    const int p = ctx.pad;
+    const juce::String nm = "PAD " + juce::String (p + 1).paddedLeft ('0', 2) + " SNAP " + juce::String (slot + 1);
+    switch (action)
+    {
+        case 0: proc.snapStore (p, slot); ctx.status ("STORED " + nm); break;
+        case 1:
+            if (! proc.snapRecall (p, slot)) { ctx.status ("EMPTY: " + nm); break; }
+            ctx.dataChanged(); refreshAll(); ctx.status ("RECALLED " + nm + "  (right click: undo)");
+            break;
+        case 2: proc.snapClear (p, slot); ctx.status ("CLEARED " + nm); break;
+        case 3:
+            if (! proc.snapUndoRecall (p)) { ctx.status ("NOTHING TO UNDO"); break; }
+            ctx.dataChanged(); refreshAll(); ctx.status ("UNDO RECALL: PAD " + juce::String (p + 1).paddedLeft ('0', 2));
+            break;
+        default: break;
+    }
+    dirty = true;
+    snaps.repaint(); pads.repaint();
+}
+
+// v0.37 ketjupresetit (F12 CHAIN: PRESETS)
+void PumEditor::chainMenu()
+{
+    using namespace pum;
+    const int p = ctx.pad;
+    const int cat = (int) std::lround (proc.kit.pad[(size_t) p].p[pCategory].load());
+    juce::PopupMenu m, fac, usr;
+    m.addSectionHeader ("PAD " + juce::String (p + 1).paddedLeft ('0', 2) + " CHAIN");
+    m.addItem (1, "COPY CHAIN");
+    m.addItem (2, "PASTE CHAIN", hasChainClip);
+    m.addItem (3, juce::String ("PASTE TO ALL ") + categoryName (cat) + " PADS", hasChainClip);
+    m.addItem (4, "UNDO LAST CHAIN CHANGE", chainUndoPad >= 0);
+    m.addSeparator();
+    const auto& f = padtools::factoryChains();
+    for (int i = 0; i < (int) f.size(); ++i) fac.addItem (100 + i, f[(size_t) i].name);
+    m.addSubMenu ("FACTORY", fac);
+    const auto files = proc.chainFiles();
+    for (int i = 0; i < files.size() && i < 200; ++i) usr.addItem (1000 + i, files[i].getFileNameWithoutExtension());
+    if (files.isEmpty()) usr.addItem (999, "(no saved chains yet)", false);
+    m.addSubMenu ("USER", usr);
+    m.addSeparator();
+    m.addItem (5, "SAVE CHAIN  (" + proc.chainFolder().getFileName() + "/, no dialog)");
+    m.addItem (6, "OPEN CHAINS FOLDER");
+    juce::Component::SafePointer<PumEditor> sp (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&chainBtn), [sp, p, cat, files] (int r)
+    {
+        if (sp == nullptr || r <= 0) return;
+        auto& e = *sp;
+        auto& kit = e.proc.kit;
+        auto keepUndo = [&e, &kit, p] { e.chainUndo = padtools::readPad (kit.pad[(size_t) p]); e.chainUndoPad = p; };
+        auto done = [&e] (const juce::String& msg) { e.dirty = true; e.lastChange = juce::Time::getMillisecondCounter(); for (auto& row : e.mixRows) row->repaint(); e.eqGraph->repaint(); e.repaint(); e.ctx.status (msg); };
+        if (r == 1) { e.chainClip = padtools::readPad (kit.pad[(size_t) p]); e.hasChainClip = true; e.ctx.status ("COPIED CHAIN OF PAD " + juce::String (p + 1)); return; }
+        if (r == 2) { keepUndo(); padtools::applyChain (kit.pad[(size_t) p], e.chainClip.data()); done ("PASTED CHAIN TO PAD " + juce::String (p + 1)); return; }
+        if (r == 3)
+        {
+            keepUndo(); int n = 0;
+            for (int q = 0; q < kPads; ++q)
+                if ((int) std::lround (kit.pad[(size_t) q].p[pCategory].load()) == cat) { padtools::applyChain (kit.pad[(size_t) q], e.chainClip.data()); ++n; }
+            done ("PASTED CHAIN TO " + juce::String (n) + " " + categoryName (cat) + " PADS  (undo: this pad only)");
+            return;
+        }
+        if (r == 4)
+        {
+            if (e.chainUndoPad < 0) return;
+            const int q = e.chainUndoPad;
+            const auto back = e.chainUndo;
+            e.chainUndo = padtools::readPad (kit.pad[(size_t) q]);   // kumoa voi kumota
+            padtools::applyChain (kit.pad[(size_t) q], back.data());
+            done ("UNDO CHAIN: PAD " + juce::String (q + 1));
+            return;
+        }
+        if (r == 5)
+        {
+            const auto file = e.proc.saveChain (p);
+            e.ctx.status (file.existsAsFile() ? "SAVED CHAIN " + file.getFileNameWithoutExtension() : juce::String ("SAVE FAILED: ") + e.proc.chainFolder().getFullPathName());
+            return;
+        }
+        if (r == 6) { e.proc.chainFolder().createDirectory(); e.proc.chainFolder().startAsProcess(); return; }
+        if (r >= 100 && r < 100 + (int) padtools::factoryChains().size())
+        {
+            keepUndo();
+            const auto v = padtools::factoryValues (r - 100);
+            padtools::applyChain (kit.pad[(size_t) p], v.data());
+            done (juce::String ("CHAIN: ") + padtools::factoryChains()[(size_t) (r - 100)].name);
+            return;
+        }
+        if (r >= 1000 && r - 1000 < files.size())
+        {
+            keepUndo();
+            const auto& file = files[r - 1000];
+            done (e.proc.loadChain (file, p) ? "CHAIN: " + file.getFileNameWithoutExtension() : "LOAD FAILED: " + file.getFileName());
+        }
     });
 }

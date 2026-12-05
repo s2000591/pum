@@ -179,8 +179,8 @@ Ehdotettu järjestys:
    ensimmäinen kerta) ja todennäköisyys askeleille, rullat ja ratchetit, mikroajoitus, raitakohtainen pituus
    (polymetria), kuvion vienti MIDInä. Logiikan kuvio askelsekvensseriin (LOGIIKKA.md).
 3. **Uudelleensamplaus** padin tai kerroksen lopputuloksesta uudeksi sampleksi ja **WAVin veto DAWiin**.
-4. **Mikserin viimeistely**: ~~mute / solo~~ (v0.23.0), sendien pre / post, choke häivytysajalla, padikohtainen velocity-käyrä,
-   ketjupresetit ja padin snapshotit, gated reverb väylään, GR- ja tasomittarit.
+4. **(Tehty v0.23.0-v0.37.0)** **Mikserin viimeistely**: mute / solo, sendien pre / post, choke häivytysajalla, padikohtainen
+   velocity-käyrä, ketjupresetit ja padin snapshotit, gated reverb väylään, GR- ja tasomittarit.
 5. **Kitin makrot** (kaikki decayt, kirkkaus, viritys) ja **vertailunäyte + EQ-sovitus** referenssiin.
 6. **Logiikan jatko**: kaistan lähtö MIDI-nuottina, portitettu nollaus, siirtorekisteri (Turing Machine), maskibitit
    lähteestä, kaistan sävelkorkeus sanasta.

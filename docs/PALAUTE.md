@@ -290,3 +290,19 @@ ennen sidechainia ja mutea (padin taso on jo äänessä, joten "pre-fader" ei er
 tulosta (yli -40 dB) ja sulkeutuu GATE ms viimeisen iskun jälkeen, 5 ms:n häivytys.
 **Jäljellä erästä 5:** choke häivytysajalla (vaatii release-ajan viiteen äänityyppiin ja kirjastoon), ketjupresetit ja padin
 snapshotit. **Sitten:** erä 6 (sekvensserin kellot ja pillit), PluginEditor.cpp:n jako, kohta 34 (MRG LPF/a), kohta 28.
+
+**Tehty v0.37.0 (5.12.2026): erän 5 loput, erä 5 valmis.**
+- **CHOKE FADE** pChokeFade (47; nyt kaikki 48 padin paikkaa käytössä, pFxLast = 47). Asetetaan katkaistavalle padille (esim.
+  avoin hatti). Kirjasto: release (sec) / choke (sec) viiteen äänityyppiin (Kicks, Snares, Percs, Sampler, Drums 909-ROM) ja
+  taputukselle Enginessä. Lineaarinen häivytys nollaan (hatin ROM: -60 dB:iin samassa ajassa, eksponentiaalinen). Lyhyempi
+  häivytys voittaa (saman padin uusi isku katkaisee nopeasti, vaikka choke-häivytys olisi kesken). 0 = vanha nopea katkaisu.
+- **Ketjupresetit** (PadTools.h): F12 CHAIN: CHAIN PRESETS -valikko: COPY / PASTE / PASTE TO ALL <kategoria> PADS / UNDO (yksi
+  taso), FACTORY (10 kpl), USER (Dokumentit/Pum/chains/*.pumchain, XML), SAVE CHAIN ilman dialogia (padin nimi + chainNNN),
+  OPEN CHAINS FOLDER. Ketjuun eivät kuulu pOut, pFxBypass, mute / solo, pikasäätimet, ryhmä, pScSrc eikä pChokeFade.
+- **Padin snapshotit:** SNAP 1-4 vasemmassa sarakkeessa (kerrokset, padin arvot, ketju, nimi; mute / solo eivät palaudu).
+  Tallennus tilaan erotuksina padin nykytilasta (<SNAP slot l p>), joten tyhjät paikat eivät kasvata kittiä. "*" = padia muutettu
+  viimeksi käytetyn paikan jälkeen. Samplen tiedosto ei ole snapshotissa (vain samplepaikan viittaus).
+  Huom: snapshotit ovat prosessorin keossa (noin 0,7 Mt), koska prosessori voi olla pinossa (testit).
+Testattu: CHOKE FADE (0 vs. 200 ms), ketjupresetin tallennus / lataus ja tehdaspresetit, snapshotin palautus / kumoa /
+tilan tallennus ja lataus. Valikoita ja klikkauksia ei voi testata kuvakaappauksista: käyttäjän kokeiltavana.
+**Jäljellä:** erä 6 (sekvensserin kellot ja pillit), PluginEditor.cpp:n jako, kohta 34 (MRG LPF/a, odottaa videota), kohta 28.

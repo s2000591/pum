@@ -193,6 +193,13 @@ Jokainen padi kulkee oman ketjunsa läpi, ja padit summautuvat väylien kautta m
   1/32–1/2 (myös tripletit ja pisteelliset), feedback, sävy, STEREO / PING-PONG / CROSS.
 - **Master:** monikaista (LOW, MID, HIGH, SPEED, MIX sekä jakotaajuudet ja malli) → kompressori → limitteri
   (DRIVE, katto -0,3 dBFS).
+- **Ketjupresetit** (v0.37, nappi CHAIN PRESETS): kopioi / liitä ketju toiselle padille tai kaikille saman kategorian
+  padeille, tehdaspresetit (PSY KICK, HOUSE CLAP ROOM, HAT CRISP, 80S GATED SNARE, JUNGLE STRETCH, LO-FI CRUNCH,
+  PARALLEL PUNCH, DISPERSE ZAP, TIGHT & DRY, CLEAN) ja omat presetit. Oma tallennus ilman dialogia:
+  `Dokumentit/Pum/chains/<padin nimi>-chain001.pumchain` (nimeä tiedosto halutessasi uudelleen). Ketjuun eivät kuulu
+  lähtö, mute / solo, kanavaryhmä, sidechainin lähde eikä choke.
+- **CHOKE FADE** (v0.37, CLIP-osio): kun saman choke-ryhmän toinen padi iskee, tämä padi häivytetään asetetussa ajassa
+  (esim. avoin hatti 40–150 ms). 0 = nopea katkaisu kuten ennen.
 - **Multi-outit:** padin OUTPUT = MAIN tai OUT 2–8. Väylät otetaan käyttöön isännässä (Renoisessa instrumentin
   lähdöt). Multi-outin padi ohittaa masterin; sendit soivat pääväylällä.
 
@@ -281,6 +288,10 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **5.12.2026, v0.37.0:** mikserin viimeistely valmis: **CHOKE FADE** (choke häivytysajalla, F12 CHAIN: CLIP),
+  **ketjupresetit** (F12 CHAIN: CHAIN PRESETS; kopioi / liitä, kaikkiin saman kategorian padeihin, 10 tehdaspresettiä,
+  omat presetit ilman dialogia) ja **padin snapshotit** (vasen sarake: SNAP 1–4; klikkaus tyhjään = tallenna, täyteen =
+  palauta, shift = tallenna päälle, oikea klikkaus = tyhjennä / kumoa palautus; tallentuvat kittiin ja sessioon).
 - **5.12.2026, v0.36.0:** mikserin viimeistelyä (F12 CHAIN): **SEND TAP POST / PRE** (PRE: lähetys ennen mutea, soloa ja
   sidechainia), **VEL CURVE** (padin velocity-käyrä, CLIP-osiossa), **REV GATE** (gated reverb: kaiun paluu sulkeutuu asetetun
   ajan kuluttua viimeisestä iskusta; uusi BUS-osio).

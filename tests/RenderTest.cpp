@@ -1030,6 +1030,56 @@ int main (int argc, char** argv)
                 check (t1 < -20.0f && mutedPost.getMagnitude (0, 0, mutedPost.getNumSamples()) < 1e-4f && mutedPre.getMagnitude (0, 0, mutedPre.getNumSamples()) > 1e-3f && s1 > 1.5f * s0,
                        String::formatted ("mikseri v0.36: gated reverb häntä %.0f dB, PRE-send soi mykistettynä, VEL CURVE +: hiljainen isku %.1f dB kovempi", t1, Decibels::gainToDecibels (s1 / jmax (1e-9f, s0))));
             }
+            {   // v0.37: CHOKE FADE (suljettu hatti katkaisee avoimen: 0 = nopea, 200 ms = häivytys), ketjupresetit, snapshotit
+                PumProcessor g; g.prepareToPlay (SR, 512);
+                auto lv = [&] (const AudioBuffer<float>& a, double t0, double t1) { return a.getRMSLevel (0, (int) (t0 * SR), (int) ((t1 - t0) * SR)); };
+                const int op = 13, cl = 12;   // oletuskitti: 14 = 909 OPEN (choke 1), 13 = 909 CLOSED
+                g.kit.pad[(size_t) cl].p[pum::pChoke].store (1.0f); g.kit.pad[(size_t) op].p[pum::pChoke].store (1.0f);
+                g.kit.pad[(size_t) cl].p[pum::pMute].store (1.0f);   // vain avoin kuuluu
+                const std::vector<Ev> ch { { 0.05, pum::kFirstNote + op, 127 }, { 0.15, pum::kFirstNote + cl, 127 } };
+                const auto fast = render (g, ch, 0.6);
+                g.kit.pad[(size_t) op].p[pum::pChokeFade].store (200.0f); const auto slow = render (g, ch, 0.6);
+                const float before = lv (slow, 0.10, 0.15), fA = lv (fast, 0.18, 0.25), sA = lv (slow, 0.18, 0.25), sEnd = lv (slow, 0.40, 0.55);
+                check (fA < 0.003f * before && sA > 0.03f * before && sEnd < 0.01f * before,
+                       String::formatted ("CHOKE FADE: 0 ms -> %.0f dB 30-100 ms katkaisusta, 200 ms -> %.0f dB, loppu %.0f dB", Decibels::gainToDecibels (fA / before), Decibels::gainToDecibels (sA / before), Decibels::gainToDecibels (sEnd / jmax (1e-9f, before))));
+                // ketjupreset: tallennus ja lataus, lähtö ja choke eivät kuulu ketjuun
+                auto& P = g.kit.pad[0].p;
+                P[pum::pEq (1, pum::eqG)].store (-5.5f); P[pum::pCompRatio].store (3.0f); P[pum::pClip].store (2.25f); P[pum::pOut].store (2.0f); P[pum::pChokeFade].store (77.0f);
+                const auto file = g.saveChain (0);
+                float def[pum::kPadFloats]; pum::padFxDefaults (def); pum::padtools::applyChain (g.kit.pad[0], def);
+                P[pum::pOut].store (0.0f); P[pum::pChokeFade].store (0.0f);
+                const bool loaded = g.loadChain (file, 0);
+                const bool chainOk = file.existsAsFile() && loaded && std::abs (P[pum::pEq (1, pum::eqG)].load() + 5.5f) < 1e-4f && std::abs (P[pum::pCompRatio].load() - 3.0f) < 1e-4f
+                                     && std::abs (P[pum::pClip].load() - 2.25f) < 1e-4f && P[pum::pOut].load() == 0.0f && P[pum::pChokeFade].load() == 0.0f;
+                file.deleteFile();
+                bool facOk = true; String facBad;
+                for (int i = 0; i < (int) pum::padtools::factoryChains().size(); ++i)
+                {
+                    const auto v = pum::padtools::factoryValues (i); pum::padtools::applyChain (g.kit.pad[0], v.data());
+                    const auto a = render (g, { { 0.05, pum::kFirstNote + 0, 127 } }, 0.6);
+                    bool fin = true; for (int c = 0; c < 2; ++c) for (int n = 0; n < a.getNumSamples(); ++n) fin &= std::isfinite (a.getSample (c, n));
+                    if (! fin || a.getMagnitude (0, 0, a.getNumSamples()) < 1e-3f) { facOk = false; facBad << pum::padtools::factoryChains()[(size_t) i].name << " "; }
+                }
+                check (chainOk && facOk, "ketjupresetit: tallennus / lataus (" + String (chainOk ? "ok" : "VIRHE") + "), lähtö ja CHOKE FADE eivät muutu, " + String ((int) pum::padtools::factoryChains().size()) + " tehdaspresettiä soi" + (facOk ? String() : ": " + facBad));
+                // snapshotit: tallenna, muuta, palauta, kumoa, tilan tallennus (erotuksina) ja lataus
+                g.kit.pad[1].layer[0].v[pum::iLevel].store (-3.0f); g.kit.pad[1].p[pum::pLevel].store (-2.0f);
+                g.snapStore (1, 0);
+                const auto orig = pum::padtools::capture (g.kit.pad[1], {});
+                g.kit.pad[1].layer[0].v[pum::iLevel].store (-9.0f); g.kit.pad[1].p[pum::pLevel].store (-6.0f); g.kit.pad[1].p[pum::pMute].store (1.0f);
+                g.snapStore (1, 2);
+                const int modBefore = g.snapModified (1);
+                g.snapRecall (1, 0);
+                const bool rec = pum::padtools::sameSound (orig, pum::padtools::capture (g.kit.pad[1], {})) && g.kit.pad[1].p[pum::pMute].load() == 1.0f && g.snapModified (1) == -1;
+                g.snapUndoRecall (1);
+                const bool und = g.kit.pad[1].layer[0].v[pum::iLevel].load() == -9.0f && g.kit.pad[1].p[pum::pLevel].load() == -6.0f;
+                g.kit.pad[1].p[pum::pMute].store (0.0f);
+                MemoryBlock mb; g.getStateInformation (mb);
+                PumProcessor h; h.setStateInformation (mb.getData(), (int) mb.getSize());
+                const bool persisted = h.padSnaps[1][0].used && h.padSnaps[1][2].used && ! h.padSnaps[1][1].used && ! h.padSnaps[0][0].used
+                                       && pum::padtools::sameSound (h.padSnaps[1][0], g.padSnaps[1][0]) && pum::padtools::sameSound (h.padSnaps[1][2], g.padSnaps[1][2]);
+                check (modBefore == -1 && rec && und && persisted,
+                       String::formatted ("snapshotit: palautus %s, kumoa %s, tallennus ja lataus %s (tila %d kt)", rec ? "ok" : "VIRHE", und ? "ok" : "VIRHE", persisted ? "ok" : "VIRHE", (int) (mb.getSize() / 1024)));
+            }
             // suosikit: lisäys, raja 5, poisto (palautetaan koneen asetukset ennalleen)
             const int g = pum::gKick; const auto before = ca.favs (g);
             for (int i : before) ca.toggleFav (g, i);
@@ -1048,6 +1098,7 @@ int main (int argc, char** argv)
         render (proc, { { 0.01, 36 + 4, 127 } }, 0.2);
         proc.setSetting ("uiScale", 1.0);   // kuvat täysikokoisina (edellinen ajo voi jättää pienen koon)
         std::unique_ptr<AudioProcessorEditor> ed (proc.createEditor());
+        proc.snapStore (1, 0); proc.snapStore (1, 2);   // v0.37: kuvissa näkyy täysiä snapshot-paikkoja
         auto* pe = dynamic_cast<PumEditor*> (ed.get());
         std::printf ("   editori %d x %d (asetus %.2f)\n", ed->getWidth(), ed->getHeight(), proc.uiScale());
         auto shot = [&] (const String& name)

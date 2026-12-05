@@ -361,6 +361,23 @@ void PumProcessor::getStateInformation (juce::MemoryBlock& destData)
             le->setAttribute ("i", l);
             le->setAttribute ("v", floatsToString (snap.data(), kLayerFloats));
         }
+        // v0.37 padin snapshotit: vain erot padin nykytilaan ("i:arvo", kerrokset indeksillä l * 512 + i, padi omana)
+        for (int k = 0; k < pum::padtools::kSnapSlots; ++k)
+        {
+            const auto& sn = padSnaps[(size_t) p][(size_t) k];
+            if (! sn.used) continue;
+            const auto cur = pum::padtools::capture (kit.pad[(size_t) p], {});
+            auto* se = pe->createNewChildElement ("SNAP");
+            se->setAttribute ("slot", k); se->setAttribute ("name", juce::String::fromUTF8 (sn.name.c_str()));
+            juce::String dl, dp;
+            auto fmt = [] (float v) { return juce::String (v, 5).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."); };
+            for (int l = 0; l < kLayers; ++l)
+                for (int i = 0; i < kLayerFloats; ++i)
+                    if (sn.L[(size_t) l][(size_t) i] != cur.L[(size_t) l][(size_t) i]) { if (dl.isNotEmpty()) dl << ','; dl << (l * kLayerFloats + i) << ':' << fmt (sn.L[(size_t) l][(size_t) i]); }
+            for (int i = 0; i < kPadFloats; ++i)
+                if (sn.P[(size_t) i] != cur.P[(size_t) i]) { if (dp.isNotEmpty()) dp << ','; dp << i << ':' << fmt (sn.P[(size_t) i]); }
+            se->setAttribute ("l", dl); se->setAttribute ("p", dp);
+        }
     }
     {   // SAMPLER-MODUULI: samplejen polut (samplet itse luetaan uudelleen latauksessa)
         auto* se = root.createNewChildElement ("SAMPLES");
@@ -441,6 +458,23 @@ void PumProcessor::setStateInformation (const void* data, int sizeInBytes)
             LayerSnap snap = defaultLayer();
             stringToFloats (le->getStringAttribute ("v"), snap.data(), kLayerFloats);
             writeLayer (kit.pad[(size_t) p].layer[(size_t) l], snap);
+        }
+        // v0.37 snapshotit: padin ladattu tila + tallennetut erot (puuttuvat = ei snapshotteja)
+        for (auto& sn : padSnaps[(size_t) p]) sn = {};
+        snapUndo[(size_t) p] = {}; snapLast[(size_t) p] = -1;
+        for (auto* se : pe->getChildWithTagNameIterator ("SNAP"))
+        {
+            const int k = se->getIntAttribute ("slot", -1);
+            if (! juce::isPositiveAndBelow (k, pum::padtools::kSnapSlots)) continue;
+            auto sn = pum::padtools::capture (kit.pad[(size_t) p], se->getStringAttribute ("name").toStdString());
+            auto apply = [] (const juce::String& txt, auto&& set)
+            {
+                juce::StringArray t; t.addTokens (txt, ",", "");
+                for (auto& e : t) { const int c = e.indexOfChar (':'); if (c > 0) set (e.substring (0, c).getIntValue(), e.substring (c + 1).getFloatValue()); }
+            };
+            apply (se->getStringAttribute ("l"), [&sn] (int i, float v) { if (juce::isPositiveAndBelow (i, kLayers * kLayerFloats)) sn.L[(size_t) (i / kLayerFloats)][(size_t) (i % kLayerFloats)] = v; });
+            apply (se->getStringAttribute ("p"), [&sn] (int i, float v) { if (juce::isPositiveAndBelow (i, kPadFloats)) sn.P[(size_t) i] = v; });
+            padSnaps[(size_t) p][(size_t) k] = sn;
         }
     }
     {   // SAMPLER-MODUULI: samplet uudelleen tiedostoista (puuttuva tiedosto = hiljainen kerros, polku säilyy)
@@ -1050,6 +1084,94 @@ bool PumProcessor::saveSession (const juce::File& f)
     setSetting ("lastSession", f.getFullPathName());
     return true;
 }
+// ---------------------------------------------------------------------------
+// v0.37 ketjupresetit: XML <PUMCHAIN name="..." v="indeksi:arvo,...">, vain ketjun indeksit (padtools::inChain)
+juce::File PumProcessor::chainFolder() const
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Pum").getChildFile ("chains");
+}
+juce::Array<juce::File> PumProcessor::chainFiles() const
+{
+    auto a = chainFolder().findChildFiles (juce::File::findFiles, false, "*.pumchain");
+    std::sort (a.begin(), a.end(), [] (const juce::File& x, const juce::File& y) { return x.getFileName().compareNatural (y.getFileName()) < 0; });
+    return a;
+}
+juce::File PumProcessor::saveChain (int pad)
+{
+    if (! juce::isPositiveAndBelow (pad, kPads)) return {};
+    const auto dir = chainFolder();
+    if (! dir.createDirectory()) return {};
+    juce::String base;
+    for (auto c : padNames[pad].toLowerCase()) base << (juce::CharacterFunctions::isLetterOrDigit (c) ? juce::String::charToString (c) : juce::String ("-"));
+    while (base.contains ("--")) base = base.replace ("--", "-");
+    base = base.trimCharactersAtStart ("-").trimCharactersAtEnd ("-");
+    if (base.isEmpty()) base = "pad";
+    juce::File f;
+    for (int n = 1; n < 1000; ++n) { f = dir.getChildFile (base + "-chain" + juce::String (n).paddedLeft ('0', 3) + ".pumchain"); if (! f.exists()) break; }
+    if (f.exists()) return {};
+    juce::XmlElement x ("PUMCHAIN");
+    x.setAttribute ("version", 1); x.setAttribute ("name", f.getFileNameWithoutExtension()); x.setAttribute ("from", padNames[pad]);
+    juce::String v;
+    for (int i = pFxFirst; i <= pFxLast; ++i)
+        if (pum::padtools::inChain (i)) { if (v.isNotEmpty()) v << ','; v << i << ':' << juce::String (kit.pad[(size_t) pad].p[(size_t) i].load(), 5).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."); }
+    x.setAttribute ("v", v);
+    return x.writeTo (f) ? f : juce::File();
+}
+bool PumProcessor::loadChain (const juce::File& f, int pad)
+{
+    if (! juce::isPositiveAndBelow (pad, kPads)) return false;
+    auto x = juce::XmlDocument::parse (f);
+    if (! x || ! x->hasTagName ("PUMCHAIN")) return false;
+    float a[kPadFloats]; padFxDefaults (a);   // puuttuvat (uudemmat) arvot = oletukset
+    juce::StringArray t; t.addTokens (x->getStringAttribute ("v"), ",", "");
+    for (auto& e : t) { const int c = e.indexOfChar (':'), i = e.substring (0, juce::jmax (0, c)).getIntValue(); if (c > 0 && pum::padtools::inChain (i)) a[i] = e.substring (c + 1).getFloatValue(); }
+    pum::padtools::applyChain (kit.pad[(size_t) pad], a);
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// v0.37 padin snapshotit
+void PumProcessor::snapStore (int pad, int slot)
+{
+    if (! juce::isPositiveAndBelow (pad, kPads) || ! juce::isPositiveAndBelow (slot, pum::padtools::kSnapSlots)) return;
+    padSnaps[(size_t) pad][(size_t) slot] = pum::padtools::capture (kit.pad[(size_t) pad], padNames[pad].toStdString());
+    snapLast[(size_t) pad] = slot;
+}
+bool PumProcessor::snapRecall (int pad, int slot)
+{
+    if (! juce::isPositiveAndBelow (pad, kPads) || ! juce::isPositiveAndBelow (slot, pum::padtools::kSnapSlots)) return false;
+    const auto& sn = padSnaps[(size_t) pad][(size_t) slot];
+    if (! sn.used) return false;
+    snapUndo[(size_t) pad] = pum::padtools::capture (kit.pad[(size_t) pad], padNames[pad].toStdString());
+    pum::padtools::restore (kit.pad[(size_t) pad], sn);
+    padNames.set (pad, juce::String::fromUTF8 (sn.name.c_str()));
+    snapLast[(size_t) pad] = slot;
+    return true;
+}
+bool PumProcessor::snapUndoRecall (int pad)
+{
+    if (! juce::isPositiveAndBelow (pad, kPads) || ! snapUndo[(size_t) pad].used) return false;
+    const auto back = snapUndo[(size_t) pad];
+    snapUndo[(size_t) pad] = pum::padtools::capture (kit.pad[(size_t) pad], padNames[pad].toStdString());   // kumoa voi kumota
+    pum::padtools::restore (kit.pad[(size_t) pad], back);
+    padNames.set (pad, juce::String::fromUTF8 (back.name.c_str()));
+    snapLast[(size_t) pad] = -1;
+    return true;
+}
+void PumProcessor::snapClear (int pad, int slot)
+{
+    if (! juce::isPositiveAndBelow (pad, kPads) || ! juce::isPositiveAndBelow (slot, pum::padtools::kSnapSlots)) return;
+    padSnaps[(size_t) pad][(size_t) slot] = {};
+    if (snapLast[(size_t) pad] == slot) snapLast[(size_t) pad] = -1;
+}
+int PumProcessor::snapModified (int pad) const
+{
+    if (! juce::isPositiveAndBelow (pad, kPads)) return -1;
+    const int k = snapLast[(size_t) pad];
+    if (k < 0 || ! padSnaps[(size_t) pad][(size_t) k].used) return -1;
+    return pum::padtools::sameSound (padSnaps[(size_t) pad][(size_t) k], pum::padtools::capture (kit.pad[(size_t) pad], {})) ? -1 : k;
+}
+
 bool PumProcessor::loadSession (const juce::File& f)
 {
     juce::MemoryBlock mb;

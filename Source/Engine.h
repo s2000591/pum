@@ -291,7 +291,7 @@ public:
         active = true;
     }
 
-    void release() { if (active && fadeStep == 0.0f) fadeStep = 1.0f / (float) (0.004 * fs); }
+    void release (double sec = 0.004) { if (active) fadeStep = std::max (fadeStep, 1.0f / (float) (std::max (0.001, sec) * fs)); }   // v0.37: choke-häivytys
 
     void render (float* outL, float* outR, int n)
     {
@@ -592,7 +592,7 @@ public:
         rc.trigger (1.0f);
         active = true;
     }
-    void release() { rc.choke(); }
+    void release (double sec = 0.01) { rc.choke (sec); }
 
     void render (float* outL, float* outR, int n)
     {
@@ -660,7 +660,7 @@ public:
         k.trigger (kickParams (s, vel, bpm), hitSeed * 31u + (uint32_t) layerIdx);
         active = true;
     }
-    void release() { k.release(); }
+    void release (double sec = 0.005) { k.release (sec); }
     void render (float* outL, float* outR, int n)
     {
         for (int i = 0; i < n; ++i)
@@ -705,7 +705,7 @@ public:
         sn.trigger (snareParams (s, vel), hitSeed * 37u + (uint32_t) layerIdx);
         active = true;
     }
-    void release() { sn.release(); }
+    void release (double sec = 0.005) { sn.release (sec); }
     void render (float* outL, float* outR, int n)
     {
         for (int i = 0; i < n; ++i)
@@ -747,7 +747,7 @@ public:
         pc.trigger (percParams (s, std::clamp (vel, 0.0f, 1.0f)), hitSeed * 41u + (uint32_t) layerIdx);
         active = pc.active();
     }
-    void release() { pc.release(); }
+    void release (double sec = 0.005) { pc.release (sec); }
     void render (float* outL, float* outR, int n)
     {
         for (int i = 0; i < n; ++i)
@@ -806,12 +806,14 @@ public:
         mixer.scTrigger (pad);   // MIXER-MODUULI: sidechain-verho padeille, jotka kuuntelevat tätä padia
         if (choke > 0)
         {
-            for (auto& v : voices) if (v.active && v.choke == choke && v.pad != pad) v.release();
-            for (auto& h : hats) if (h.active && h.choke == choke && h.pad != pad) h.release();
-            for (auto& k : kicks) if (k.active && k.choke == choke && k.pad != pad) k.release();
-            for (auto& sv : snares) if (sv.active && sv.choke == choke && sv.pad != pad) sv.release();
-            for (auto& sm : samples) if (sm.active && sm.choke == choke && sm.pad != pad) sm.release();   // SAMPLER-MODUULI
-            for (auto& pv : percs) if (pv.active && pv.choke == choke && pv.pad != pad) pv.release();
+            // v0.37 CHOKE FADE: katkaistavan padin oma häivytysaika (0 = äänityypin nopea oletus, 4-10 ms)
+            auto fd = [this] (int q, double def) { const float s = chokeSec[(size_t) std::clamp (q, 0, kPads - 1)]; return s > 0.0f ? (double) s : def; };
+            for (auto& v : voices) if (v.active && v.choke == choke && v.pad != pad) v.release (fd (v.pad, 0.004));
+            for (auto& h : hats) if (h.active && h.choke == choke && h.pad != pad) h.release (fd (h.pad, 0.01));
+            for (auto& k : kicks) if (k.active && k.choke == choke && k.pad != pad) k.release (fd (k.pad, 0.005));
+            for (auto& sv : snares) if (sv.active && sv.choke == choke && sv.pad != pad) sv.release (fd (sv.pad, 0.005));
+            for (auto& sm : samples) if (sm.active && sm.choke == choke && sm.pad != pad) sm.release (fd (sm.pad, 0.005));   // SAMPLER-MODUULI
+            for (auto& pv : percs) if (pv.active && pv.choke == choke && pv.pad != pad) pv.release (fd (pv.pad, 0.005));
         }
         for (int l = 0; l < kLayers; ++l)
         {
@@ -893,7 +895,9 @@ public:
         for (int l = 0; l < kLayers; ++l) readLayer (p.layer[(size_t) l], L[(size_t) l]);
         // v0.36: padin velocity-käyrä (+ = hiljaiset iskut kovempaa: eksponentti alle 1; - = päinvastoin)
         if (const float vc = std::clamp (p.p[pVelCurve].load(), -1.0f, 1.0f); std::abs (vc) > 0.005f) vel = std::pow (std::clamp (vel, 0.0f, 1.0f), std::exp2 (-2.0f * vc));
-        triggerPad (pad, L, (int) p.p[pChoke].load(), p.p[pLevel].load() + extraDb, p.p[pPan].load(), vel, hitSeed);
+        const int ch = (int) p.p[pChoke].load();
+        if (ch > 0) for (int q = 0; q < kPads; ++q) chokeSec[(size_t) q] = 0.001f * std::clamp (kit.pad[(size_t) q].p[pChokeFade].load(), 0.0f, 2000.0f);   // v0.37
+        triggerPad (pad, L, ch, p.p[pLevel].load() + extraDb, p.p[pPan].load(), vel, hitSeed);
     }
 
     // MIXER-MODUULI: äänet renderöidään padikohtaisiin puskureihin, sitten padin ketju, väylät ja master
@@ -974,6 +978,7 @@ private:
     HatRomBank* bank = nullptr;
     double fs = 48000;
     uint32_t counter = 0;
+    std::array<float, kPads> chokeSec {};   // v0.37: padien choke-häivytys s (0 = oletus), päivitetään iskussa kitistä
 };
 
 // Tilannekuva padin kerroksista (offline-renderöintiin)

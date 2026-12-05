@@ -107,6 +107,21 @@ private:
     pum::LayerSnap clip {}; bool hasClip = false;
 };
 
+// v0.37 padin snapshotit: SNAP [1] [2] [3] [4]. Klikkaus tyhjään = tallenna, täyteen = palauta; shift = tallenna päälle;
+// oikea klikkaus = valikko (tallenna, palauta, tyhjennä, kumoa palautus). Täysi paikka täytettynä, viimeisin kehystettynä;
+// tähti viimeisimmän perässä = padia on muutettu sen jälkeen.
+class SnapStrip : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit SnapStrip (Ctx& c) : ctx (c) {}
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    std::function<void (int slot, int action)> onAction;   // action: 0 = tallenna, 1 = palauta, 2 = tyhjennä, 3 = kumoa palautus
+    juce::Rectangle<int> slotRect (int k) const { return { 52 + k * 40, 0, 36, getHeight() }; }
+private:
+    Ctx& ctx;
+};
+
 class HitView : public juce::Component
 {
 public:
@@ -269,6 +284,11 @@ private:
 
     ui::PadGrid pads { ctx };
     ui::LayerList layers { ctx };
+    ui::SnapStrip snaps { ctx };   // v0.37
+    juce::TextButton chainBtn { "CHAIN PRESETS" };   // v0.37: F12 CHAIN -sivun ketjupresetit
+    void chainMenu();
+    std::array<float, pum::kPadFloats> chainClip {}, chainUndo {}; bool hasChainClip = false; int chainUndoPad = -1;
+    void snapAction (int slot, int action);
     ui::HitView hit { ctx };
     ui::EnvEditor envEd { ctx };
     ui::SeqView seq { ctx };

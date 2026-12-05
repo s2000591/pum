@@ -106,7 +106,7 @@ public:
         v.trigger (d, sampleParams (s, std::clamp (vel, 0.0f, 1.0f)));
         active = v.active();
     }
-    void release() { v.release(); }
+    void release (double sec = 0.005) { v.release (sec); }
     void render (float* outL, float* outR, int n)
     {
         for (int i = 0; i < n; ++i)
