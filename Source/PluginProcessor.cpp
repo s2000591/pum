@@ -252,6 +252,8 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
 
     // MIXER-MODUULI: mittarit
     for (int p = 0; p < kPads; ++p) grPad[(size_t) p].store (engine.mixer.grPad[(size_t) p]);
+    for (int p = 0; p < kPads; ++p) scDb[(size_t) p].store (engine.mixer.scGainDb (p));   // v0.39
+    scDb[kPads].store (engine.mixer.retScDb (0)); scDb[kPads + 1].store (engine.mixer.retScDb (1));
     grMaster.store (engine.mixer.grMaster); grLim.store (engine.mixer.grLim);
     auto bump = [] (std::atomic<float>& a, float& v) { if (v > a.load()) a.store (v); v = 0.0f; };
     for (int p = 0; p < kPads; ++p) bump (pkPad[(size_t) p], engine.mixer.pkPad[(size_t) p]);
@@ -266,6 +268,12 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
         playMs += a * (engine.mixer.preSq / engine.mixer.preN - playMs);
         playPeakDb.store ((float) (20.0 * std::log10 (playPk + 1e-9))); playRmsDb.store ((float) (10.0 * std::log10 (playMs + 1e-12)));
         if (engine.mixer.prePk > 0.003f) playStamp.store (juce::Time::getMillisecondCounter());
+        for (int b = 0; b < 3; ++b)   // v0.39: kaistojen huiput samalla tavalla (putoaa 6 dB / 8 s)
+        {
+            playBandPk[(size_t) b] = juce::jmax ((double) engine.mixer.preBandPk[(size_t) b], playBandPk[(size_t) b] * std::pow (0.5, sec / 8.0));
+            playBandDb[(size_t) b].store ((float) (20.0 * std::log10 (playBandPk[(size_t) b] + 1e-9)));
+            engine.mixer.preBandPk[(size_t) b] = 0.0f;
+        }
         engine.mixer.prePk = 0; engine.mixer.preSq = 0; engine.mixer.preN = 0;
     }
     processLufs (L, R, total);
@@ -812,6 +820,9 @@ namespace
 {
 const int kAutoMaster[] = { pum::mCompThr, pum::mCompRatio, pum::mCompAtk, pum::mCompRel, pum::mCompMakeup };
 const int kAutoMb[] = { pum::mMbLow, pum::mMbMid, pum::mMbHigh, pum::mMbSpeed };
+// v0.39: MULTIBAND AUTO soitosta: kaistan huipun staattinen vaimennus (dB), jolla mittarin vaimennus on noin 3 dB kuten kuviohaussa.
+// Sovitettu testikuvioon (kick, clap, hatti): matalan kaistan iskut ovat pitkiä (attack ei leikkaa), keski- ja yläkaistan lyhyitä.
+constexpr double kMbStatic[3] = { 4.0, 8.5, 9.5 };
 }
 void PumProcessor::compAutoUndo (int which, const std::array<float, 8>& prev)
 {
@@ -836,7 +847,28 @@ juce::String PumProcessor::compAuto (int which, std::array<float, 8>& prev, floa
     if (ev.empty())
     {
         // v0.35: tyhjä kuvio -> jos Pum on soinut äskettäin (isännän MIDI tai padit), arvio soineen äänen tasosta ilman hakua
-        if (which == 1 || juce::Time::getMillisecondCounter() - playStamp.load() > 20000u || playPeakDb.load() < -50.0f) return {};
+        if (juce::Time::getMillisecondCounter() - playStamp.load() > 20000u || playPeakDb.load() < -50.0f) return {};
+        if (which == 1)   // v0.39: MULTIBAND AUTO soineesta äänestä: kaistan huipusta staattisen käyrän mukaan (ei hakua)
+        {
+            { int k = 0; for (int i : kAutoMb) prev[(size_t) k++] = kit.mix[(size_t) i].load(); }
+            const int idx[3] = { pum::mMbLow, pum::mMbMid, pum::mMbHigh };
+            static const char* bn[3] = { " LOW ", " MID ", " HIGH " };
+            juce::String s = "MULTIBAND AUTO (from what just played, estimate):";
+            for (int b = 0; b < 3; ++b)
+            {
+                const double pk = playBandDb[(size_t) b].load();
+                // Monikaista: kynnys -4 - 32 x määrä, suhde 1,5 + 4,5 x määrä. Staattinen vaimennus huipussa = (huippu - kynnys)(1 - 1/suhde);
+                // tavoite kMbStatic[b] (huipun staattinen vaimennus on suurempi kuin mittarin näyttämä attackin takia; sovitettu kuviohakuun)
+                auto grAt = [pk] (double a) { const double thr = -4.0 - 32.0 * a, ratio = 1.5 + 4.5 * a; return std::max (0.0, pk - thr) * (1.0 - 1.0 / ratio); };
+                double lo = 0.0, hi = 1.0;
+                for (int it = 0; it < 20; ++it) { const double a = 0.5 * (lo + hi); if (grAt (a) > kMbStatic[b]) hi = a; else lo = a; }
+                float v = (float) std::round (0.5 * (lo + hi) * 100.0) / 100.0f;
+                if (pk < -40.0 || (v > 0.97f && grAt (1.0) < 0.5 * kMbStatic[b])) v = 0.0f;   // kaistalla ei sisältöä
+                kit.mix[(size_t) idx[b]].store (v);
+                s << bn[b] << juce::roundToInt (v * 100.0f) << " %";
+            }
+            return s + "  (band peaks " + juce::String (playBandDb[0].load(), 0) + " / " + juce::String (playBandDb[1].load(), 0) + " / " + juce::String (playBandDb[2].load(), 0) + " dB; right-click = undo)";
+        }
         const bool glue = which == 2;
         { int k = 0; for (int i : kAutoMaster) prev[(size_t) k++] = kit.mix[(size_t) i].load(); }
         const double pk = playPeakDb.load(), crest = pk - playRmsDb.load();

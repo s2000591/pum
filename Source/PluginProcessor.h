@@ -154,6 +154,7 @@ public:
     std::atomic<float> compGrDb { 0.0f };
     // MIXER-MODUULI: mittarit käyttöliittymälle
     std::array<std::atomic<float>, pum::kPads> grPad {};
+    std::array<std::atomic<float>, pum::kPads + 2> scDb {};   // v0.39: sidechain-vaimennus dB (padit, REV, DLY) mikserin mittariin
     std::atomic<float> grMaster { 0.0f }, grLim { 0.0f };
     // MIXER-MODUULI: huipputasot mikserinäkymälle (äänisäie kasvattaa, käyttöliittymä lukee ja nollaa: exchange (0))
     std::array<std::atomic<float>, pum::kPads> pkPad {};
@@ -162,7 +163,9 @@ public:
     std::atomic<float> inMaster { 0.0f };
     // v0.35: soivan äänen taso masterin tulossa (noin 8 s:n ikkuna): huippu ja RMS (dB) sekä viimeisin hetki, jolloin ääntä kuului
     std::atomic<float> playPeakDb { -120.0f }, playRmsDb { -120.0f }; std::atomic<juce::uint32> playStamp { 0 };
+    std::array<std::atomic<float>, 3> playBandDb { -120.0f, -120.0f, -120.0f };   // v0.39: soineen äänen kaistojen liukuva huippu (MULTIBAND AUTO)
     double playPk = 0, playMs = 0;   // äänisäikeen omat
+    std::array<double, 3> playBandPk {};   // v0.39
     // LUFS (ITU-R BS.1770, K-painotus, päälähtö ennen päävoimakkuutta ja turvaketjua): hetkellinen 400 ms,
     // lyhyt 3 s ja integroitu (portit -70 LUFS ja -10 LU) histogrammista. Käyttöliittymä nollaa (lufsReset).
     std::atomic<float> lufsM { -100.0f }, lufsS { -100.0f };

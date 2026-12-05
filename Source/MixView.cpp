@@ -184,6 +184,10 @@ const Desc& mixDesc (int idx)
         { mCompRatio, "MASTER COMP", "RATIO", 1, 20, 1, 4, uPlain, 1, 8, nullptr, 0, "Masterin kompressorin suhde (1 = pois)." },
         { mLimit, "LIMITER", "DRIVE", 0, 18, 0, 0, uDb, 0, 6, nullptr, 0, "Limitteri: tulon vahvistus kattoon -0,3 dBFS (0 = pois)." },
         { mPhRot, "MASTER PHASE", "ROTATE", 0, 360, 0, 90, uDeg, 0, 360, nullptr, 0, "Masterin vaihekierto (BAND-taajuuden alapuoli, F12 CHAIN)." },
+        { mRevScSrc, "REVERB", "SC SRC", 0, 16, 0, 0, uChoice, 0, 0, scSrcNames(), 17, "Kaikuväylän paluun sidechain (v0.39): paluu vaimenee aina, kun valittu padi (esim. kick) iskee; verho on sama kuin padeilla (F12 CHAIN: SC HOLD, SC RELEASE, SC SHAPE). Kaiku hengittää kickin tahdissa eikä puuroudu iskujen päälle." },
+        { mRevScDepth, "REVERB", "SC DEPTH", 1, 30, 12, 0, uDb, 3, 18, nullptr, 0, "Kaikuväylän sidechain-vaimennuksen syvyys." },
+        { mDlyScSrc, "DELAY", "SC SRC", 0, 16, 0, 0, uChoice, 0, 0, scSrcNames(), 17, "Viiveväylän paluun sidechain (v0.39): toistot vaimenevat valitun padin iskuista (klassinen ducking delay: toistot kuuluvat iskujen väleissä)." },
+        { mDlyScDepth, "DELAY", "SC DEPTH", 1, 30, 12, 0, uDb, 3, 18, nullptr, 0, "Viiveväylän sidechain-vaimennuksen syvyys." },
     };
     for (auto& x : d) if (x.idx == idx) return x;
     return d[0];
@@ -292,6 +296,7 @@ MixerView::Ctl MixerView::control (int s, int e) const
     {
         const QDef* q = s == kRev ? kRevQ : kDlyQ;
         if (e >= eQ0 && e <= eQ3) return atomicCtl (&mixDesc (q[e - eQ0].idx), mixF (q[e - eQ0].idx));
+        if (e == eQ4 || e == eQ5) { const int i = s == kRev ? (e == eQ4 ? mRevScSrc : mRevScDepth) : (e == eQ4 ? mDlyScSrc : mDlyScDepth); return atomicCtl (&mixDesc (i), mixF (i)); }   // v0.39
         if (e == eFader) { const int i = s == kRev ? mRevLevel : mDlyLevel; return atomicCtl (&mixDesc (i), mixF (i)); }
         return {};
     }
@@ -325,6 +330,7 @@ void MixerView::poll()
     };
     auto& pr = ctx.proc;
     for (int p = 0; p < 16; ++p) { upd (lvl[(size_t) p], hold[(size_t) p], holdAge[(size_t) p], pr.pkPad[(size_t) p].exchange (0.0f)); gr[(size_t) p] = pr.grPad[(size_t) p].load(); }
+    for (int k = 0; k < 18; ++k) sc[(size_t) k] = pr.scDb[(size_t) k].load();   // v0.39
     upd (lvl[kRev], hold[kRev], holdAge[kRev], pr.pkRev.exchange (0.0f));
     upd (lvl[kDly], hold[kDly], holdAge[kDly], pr.pkDly.exchange (0.0f));
     const float a = pr.pkOutL.exchange (0.0f), b = pr.pkOutR.exchange (0.0f);
@@ -419,6 +425,7 @@ void MixerView::paintStrip (juce::Graphics& g, int s)
         const char* lab = c.d->name;
         if (s < 16 && favPage) lab = c.d->name;
         else if (s < 16) { const int l = layerOf (s); const auto& q = quickFor ((int) kit.pad[(size_t) s].layer[(size_t) l].v[iGen].load()); lab = q[(size_t) (e - eQ0)].label; }
+        else if ((s == kRev || s == kDly) && e >= eQ4) lab = e == eQ4 ? "SC SRC" : "SC DEPTH";   // v0.39
         else if (s == kRev) lab = kRevQ[e - eQ0].label; else if (s == kDly) lab = kDlyQ[e - eQ0].label; else lab = kMstQ[e - eQ0].label;
         paintMini (g, elemRect (s, e), c, lab, hoverOn (e));
     }
@@ -538,6 +545,22 @@ void MixerView::paintStrip (juce::Graphics& g, int s)
             const auto knob = juce::Rectangle<float> ((float) cx - 9.0f, y - 5.0f, 19.0f, 10.0f);
             g.setColour (hoverOn (eFader) ? pc.bright : pc.mid); g.fillRect (knob);
             g.setColour (pc.bg); g.drawHorizontalLine ((int) y, knob.getX() + 2, knob.getRight() - 2);
+        }
+        // v0.39: sidechain-vaimennus mittarin vasemmalla (palkki ylhäältä alas, 0 .. 24 dB), kun sidechain on käytössä
+        {
+            const int si = s < 16 ? s : s == kRev ? 16 : s == kDly ? 17 : -1;
+            const bool scOn = s < 16 ? kit.pad[(size_t) s].p[pScSrc].load() > 0.5f : s == kRev ? kit.mix[mRevScSrc].load() > 0.5f : s == kDly ? kit.mix[mDlyScSrc].load() > 0.5f : false;
+            if (si >= 0 && scOn)
+            {
+                const auto sb = juce::Rectangle<float> ((float) mL.getX() - 6.0f, (float) track.getY(), 3.0f, (float) track.getHeight());
+                g.setColour (pc.dim.withAlpha (0.4f)); g.fillRect (sb);
+                const float sd = juce::jlimit (0.0f, 24.0f, sc[(size_t) si]);
+                g.setColour (pc.bright); g.fillRect (sb.withHeight (sb.getHeight() * sd / 24.0f));
+                g.setFont (mono (8.0f, true)); g.setColour (sd > 0.5f ? pc.bright : pc.dim);
+                g.drawText ("SC", (int) sb.getX() - 5, fr.getY() + 1, 14, 10, juce::Justification::centred, false);
+                if (si == 16 && newOn (ctx) && pum::uutta::key ("sc.returns")) newBadge (g, elemRect (s, eQ4).getUnion (elemRect (s, eQ5)).toFloat(), true);
+            }
+            else if (s == kRev && newOn (ctx) && pum::uutta::key ("sc.returns")) newBadge (g, elemRect (s, eQ4).getUnion (elemRect (s, eQ5)).toFloat(), true);
         }
         if (s < 16 && gr[(size_t) s] > 0.5f)   // kompressorin vaimennusledi mittarin yläpuolella
         {

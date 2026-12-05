@@ -122,7 +122,7 @@ PumEditor::PumEditor (PumProcessor& p) : AudioProcessorEditor (&p), proc (p), ct
         const int which = b == &cmpAuto ? 0 : 1;
         b->setTooltip (juce::String::fromUTF8 (which == 0
             ? "MASTER COMP AUTO (kertapainallus): renderöi sekvenssin kuvion ja asettaa lähtöpisteen: RATIO ja ATTACK materiaalin huippuisuuden mukaan, RELEASE tempon mukaan (kaksi 16-osaa), THRESHOLD niin, että vaimennus on noin 4 dB, MAKEUP palauttaa äänekkyyden. MODEL ja MIX eivät muutu. Ei jää päälle. Oikea klikkaus = kumoa."
-            : "MULTIBAND AUTO (kertapainallus): hakee LOW / MID / HIGH -määrät niin, että kukin kaista vaimentaa noin 3 dB sekvenssin kuviolla. Tyhjä kaista jää pois. Oikea klikkaus = kumoa."));
+            : "MULTIBAND AUTO (kertapainallus): hakee LOW / MID / HIGH -määrät niin, että kukin kaista vaimentaa noin 3 dB sekvenssin kuviolla. Jos kuvio on tyhjä, arvio tehdään juuri soineesta äänestä (isännän MIDI tai padit, viimeiset 20 s; v0.39): kaistojen huiput mitataan masterin tulosta. Tyhjä kaista jää pois. Oikea klikkaus = kumoa."));
         b->onClick = [this, which] { compAutoNow (which, false); };
         addChildComponent (*b);
     }
@@ -538,6 +538,7 @@ void PumEditor::paint (juce::Graphics& g)
                 if (s.name == "COMP" && pum::uutta::key ("chain.padauto")) ui::newBadge (g, { (float) padAuto.getX() + 10.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);
                 if (s.name == "MASTER COMP" && pum::uutta::key ("chain.glue")) ui::newBadge (g, { (float) cmpGlue.getX() + 10.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);
                 if (s.name == "MASTER COMP" && pum::uutta::key ("chain.compauto")) ui::newBadge (g, { (float) cmpAuto.getX() + 10.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);
+                if (s.name == "MULTIBAND" && pum::uutta::key ("mb.autoplay")) ui::newBadge (g, { (float) mbAuto.getX() - 22.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);   // v0.39
                 if (s.name == "MULTIBAND" && pum::uutta::key ("chain.compauto")) ui::newBadge (g, { (float) mbAuto.getX() + 10.0f, (float) s.r.getY() - 7.0f, 28.0f, 10.0f }, false);
                 if (s.name == "PHASE" && pum::uutta::key ("chain.phaseauto")) ui::newBadge (g, { (float) phAuto.getX(), (float) s.r.getY() - 5.0f, 28.0f, 10.0f }, false);
                 if ((s.gr == 0 || s.gr == 16) && pum::uutta::key ("chain.threshold")) ui::newBadge (g, { (float) s.r.getX() + 70.0f, (float) s.r.getY() + 1.0f, 28.0f, 10.0f }, false);
@@ -710,18 +711,10 @@ void PumEditor::applyStart()
     juce::PopupMenu m;
     const auto& s = starts();
     m.addItem (1, "INIT");
+    m.addItem (900002, juce::String ("SEARCH...   (Ctrl+F)") + (ui::newOn (ctx) && pum::uutta::key ("starts.search") ? "   [NEW]" : ""));   // v0.39
     // v0.34: lähtöpisteitä on yli 240, joten löytämisen avuksi SUOSIKIT, VIIMEISIMMÄT ja TYYPIN MUKAAN (koneen asetukset).
     // Merkki * nimen perässä = sovitettu mittauksiin (oikea kone tai samplepaketti, docs/SAMPLEPAKETIT.md); muut ovat mukaelmia.
-    auto measured = [] (const Start& st)
-    {
-        static const char* grp[] = { "TR-808", "PSY (MEASURED)", "ROM 80S", "HARDWARE", "DNB / JUNGLE", "TECHNO HITS", "TRANCE" };
-        static const char* nm[] = { "909", "909 B (ROB ROY)", "909 KICK", "909 LONG", "909 SHORT", "909 CLOSED", "909 OPEN", "909 CRASH", "909 RIDE", "707", "808", "808 KICK", "808 SNARE",
-                                    "808 CLOSED", "808 OPEN", "ACOUSTIC HAT CLOSED", "ACOUSTIC HAT HALF", "ACOUSTIC HAT OPEN", "HOUSE CLAP LATE", "MINIMAL CLAP", "DR-110 CLOSED", "DR-110 OPEN" };
-        for (auto* g : grp) if (juce::String (st.group) == g) return true;
-        for (auto* n : nm) if (juce::String (st.name) == n) return true;
-        return false;
-    };
-    auto label = [&] (int i) { return juce::String (s[(size_t) i].name) + (measured (s[(size_t) i]) ? " *" : ""); };
+    auto label = [&] (int i) { return juce::String (s[(size_t) i].name) + (startMeasured (i) ? " *" : ""); };
     auto indexOf = [&] (const juce::String& n) { for (int i = 0; i < (int) s.size(); ++i) if (n == s[(size_t) i].name) return i; return -1; };
     juce::StringArray favs, recent;
     favs.addTokens (proc.settingString ("startFavs"), "|", ""); recent.addTokens (proc.settingString ("startRecent"), "|", "");
@@ -751,7 +744,7 @@ void PumEditor::applyStart()
     {
         juce::PopupMenu sub;
         for (int i = 0; i < (int) s.size(); ++i) if (gname == s[(size_t) i].group) sub.addItem (i + 1, label (i));
-        const bool fresh = ui::newOn (ctx) && ((gname == "TR-808" && pum::uutta::key ("starts.tr808")) || (gname == "HOUSE" && pum::uutta::key ("starts.house")) || (gname == "MINIMAL" && pum::uutta::key ("starts.minimal")));
+        const bool fresh = ui::newOn (ctx) && ((gname == "TR-808" && pum::uutta::key ("starts.tr808")) || (gname == "HOUSE" && pum::uutta::key ("starts.house")) || (gname == "MINIMAL" && pum::uutta::key ("starts.minimal")) || ((gname == "KELLO METAL" || gname == "KICK HOLD") && pum::uutta::key ("starts.kello")));
         m.addSubMenu (fresh ? gname + "   [NEW]" : gname, sub);
     }
     juce::Component::SafePointer<PumEditor> sp (this);
@@ -768,29 +761,63 @@ void PumEditor::applyStart()
             e.ctx.status ((f.contains (n) ? "START FAVORITE ADDED: " : "START FAVORITE REMOVED: ") + n);
             return;
         }
-        const auto& st = starts()[(size_t) r - 1];
-        {
-            juce::StringArray rc; rc.addTokens (e.proc.settingString ("startRecent"), "|", ""); rc.removeEmptyStrings();
-            rc.removeString (st.name); rc.insert (0, st.name); while (rc.size() > 10) rc.remove (rc.size() - 1);
-            e.proc.setSetting ("startRecent", rc.joinIntoString ("|"));
-        }
-        const auto L = makeStart (r - 1);
-        for (int l = 0; l < kLayers; ++l) writeLayer (e.proc.kit.pad[(size_t) e.ctx.pad].layer[(size_t) l], L[(size_t) l]);
-        e.proc.padNames.set (e.ctx.pad, st.name);
-        auto& pp = e.proc.kit.pad[(size_t) e.ctx.pad].p;
-        if (st.category != catClap) pp[pCategory].store ((float) st.category);
-        if (st.choke >= 0) pp[pChoke].store ((float) st.choke);
-        if (st.padFx != nullptr)   // MIXER-MODUULI
-        {
-            float f[kPadFloats]; for (int i = 0; i < kPadFloats; ++i) f[i] = pp[(size_t) i].load();
-            st.padFx (f); for (int i = pFxFirst; i <= pFxLast; ++i) pp[(size_t) i].store (f[i]);
-        }
-        e.ctx.layer = 0;
-        e.ctx.dataChanged();
-        e.refreshAll();
-        e.ctx.status (juce::String ("LOADED ") + st.name);
-        e.proc.hitFromUi (e.ctx.pad, 1.0f);
+        if (r == 900002) { e.openStartSearch(); return; }
+        e.loadStart (r - 1);
     });
+}
+
+// v0.39: (siirretty F8-valikosta) lähtöpiste valitulle padille, viimeisimpiin ja soitto
+bool PumEditor::startMeasured (int i)
+{
+    const auto& s = starts();
+    if (! juce::isPositiveAndBelow (i, (int) s.size())) return false;
+    const auto& st = s[(size_t) i];
+    static const char* grp[] = { "TR-808", "PSY (MEASURED)", "ROM 80S", "HARDWARE", "DNB / JUNGLE", "TECHNO HITS", "TRANCE" };
+    static const char* nm[] = { "909", "909 B (ROB ROY)", "909 KICK", "909 LONG", "909 SHORT", "909 CLOSED", "909 OPEN", "909 CRASH", "909 RIDE", "707", "808", "808 KICK", "808 SNARE",
+                                "808 CLOSED", "808 OPEN", "ACOUSTIC HAT CLOSED", "ACOUSTIC HAT HALF", "ACOUSTIC HAT OPEN", "HOUSE CLAP LATE", "MINIMAL CLAP", "DR-110 CLOSED", "DR-110 OPEN" };
+    for (auto* g : grp) if (juce::String (st.group) == g) return true;
+    for (auto* n : nm) if (juce::String (st.name) == n) return true;
+    return false;
+}
+void PumEditor::loadStart (int i)
+{
+    if (! juce::isPositiveAndBelow (i, (int) starts().size())) return;
+    const auto& st = starts()[(size_t) i];
+    {
+        juce::StringArray rc; rc.addTokens (proc.settingString ("startRecent"), "|", ""); rc.removeEmptyStrings();
+        rc.removeString (st.name); rc.insert (0, st.name); while (rc.size() > 10) rc.remove (rc.size() - 1);
+        proc.setSetting ("startRecent", rc.joinIntoString ("|"));
+    }
+    const auto L = makeStart (i);
+    for (int l = 0; l < kLayers; ++l) writeLayer (proc.kit.pad[(size_t) ctx.pad].layer[(size_t) l], L[(size_t) l]);
+    proc.padNames.set (ctx.pad, st.name);
+    auto& pp = proc.kit.pad[(size_t) ctx.pad].p;
+    if (st.category != catClap) pp[pCategory].store ((float) st.category);
+    if (st.choke >= 0) pp[pChoke].store ((float) st.choke);
+    if (st.padFx != nullptr)   // MIXER-MODUULI
+    {
+        float f[kPadFloats]; for (int k = 0; k < kPadFloats; ++k) f[k] = pp[(size_t) k].load();
+        st.padFx (f); for (int k = pFxFirst; k <= pFxLast; ++k) pp[(size_t) k].store (f[k]);
+    }
+    ctx.layer = 0;
+    ctx.dataChanged();
+    refreshAll();
+    ctx.status (juce::String ("LOADED ") + st.name);
+    proc.hitFromUi (ctx.pad, 1.0f);
+}
+void PumEditor::openStartSearch()
+{
+    if (proc.lite) return;
+    if (! startSearch)
+    {
+        startSearch = std::make_unique<ui::StartSearch> (ctx);
+        startSearch->onPick = [this] (int i) { loadStart (i); };
+        startSearch->isMeasured = [] (int i) { return startMeasured (i); };
+        startSearch->onClose = [this] { startSearch->setVisible (false); grabKeyboardFocus(); };
+        addChildComponent (*startSearch);
+    }
+    startSearch->setBounds (264 + 200, 312, 560, 450);
+    startSearch->open();
 }
 
 void PumEditor::fkey (int k)
@@ -850,6 +877,7 @@ bool PumEditor::keyPressed (const juce::KeyPress& k)
     for (int i = 1; i <= 12; ++i)
         if (k.getKeyCode() == juce::KeyPress::F1Key + (i - 1)) { fkey (i); return true; }
     if (k == juce::KeyPress::spaceKey) { proc.hitFromUi (ctx.pad, 1.0f); return true; }
+    if (k == juce::KeyPress ('f', juce::ModifierKeys::commandModifier, 0)) { openStartSearch(); return true; }   // v0.39: lähtöpisteiden haku
     // SAMPLER-MODUULI: Ctrl+B = selain, [ ja ] = saman kansion edellinen / seuraava sample
     if (k == juce::KeyPress ('b', juce::ModifierKeys::commandModifier, 0)) { showMode (mode == 5 ? 0 : 5); return true; }
     if ((k.getTextCharacter() == '[' || k.getTextCharacter() == ']') && (int) ctx.get (iGen) == gSample) { samplePanel->stepFile (k.getTextCharacter() == ']' ? 1 : -1); return true; }

@@ -91,6 +91,7 @@ private:
     float lvlR = -100, holdR = -100, holdAgeR = 0;           // masterin oikea kanava
     bool clip = false;
     std::array<float, 16> gr {};
+    std::array<float, 18> sc {};   // v0.39: sidechain-vaimennus (padit, REV, DLY)
     float lufsMv = -100, lufsSv = -100, lufsIv = -100;
     int lufsTick = 0;
 };

@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "Styles.h"   // TYYLI-MODUULI
+#include <complex>
 using namespace juce;
 
 namespace
@@ -461,6 +462,85 @@ int main (int argc, char** argv)
         }
         check (n >= 8 && inRange && othersKept, String::formatted ("tyyli 80S ROM: %d parametria alueillaan, muut ja lukitut ennallaan", n));
         check (pum::machineCharFor (29400.0f, 8.0f) >= 0 && pum::machineCharFor (12345.0f, 8.0f) < 0, "lo-fi-konehahmot: tunnistus arvoista");
+    }
+    { // v0.39: PERC KELLO METAL (kello -> symbaali): spektri tihenee ja kirkastuu, lähtöpisteet soivat
+        auto spec = [] (const std::vector<float>& x, double t0, int& dense, double& cent)
+        {
+            const int N = 8192; std::vector<std::complex<double>> a ((size_t) N);
+            for (int i = 0; i < N; ++i) { const size_t j = (size_t) (t0 * SR) + (size_t) i; const double w = 0.5 - 0.5 * std::cos (2 * MathConstants<double>::pi * i / (N - 1)); a[(size_t) i] = j < x.size() ? x[j] * w : 0.0; }
+            for (int i = 1, j = 0; i < N; ++i) { int b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) std::swap (a[(size_t) i], a[(size_t) j]); }
+            for (int len = 2; len <= N; len <<= 1) { const auto wl = std::polar (1.0, -2 * MathConstants<double>::pi / len); for (int i = 0; i < N; i += len) { std::complex<double> w (1); for (int k = 0; k < len / 2; ++k) { auto u = a[(size_t) (i + k)], v = a[(size_t) (i + k + len / 2)] * w; a[(size_t) (i + k)] = u + v; a[(size_t) (i + k + len / 2)] = u - v; w *= wl; } } }
+            double mx = 0, sw = 0, sf = 0; const int b0 = (int) (500.0 * N / SR), b1 = (int) (14000.0 * N / SR);
+            for (int k = b0; k < b1; ++k) mx = std::max (mx, std::abs (a[(size_t) k]));
+            dense = 0; for (int k = b0; k < b1; ++k) { const double m = std::abs (a[(size_t) k]); if (m > mx * 0.0316) ++dense; sw += m * m; sf += m * m * k * SR / N; }   // -30 dB
+            cent = sf / std::max (1e-20, sw);
+        };
+        auto hit = [] (std::initializer_list<std::pair<int, float>> ov, std::vector<float>& L, std::vector<float>& R)
+        {
+            pum::Engine eng (8); eng.prepare (SR);
+            std::array<pum::LayerSnap, pum::kLayers> lay; for (auto& l : lay) l = pum::emptyLayer();
+            lay[0] = pum::st::perc (kdrum::Perc::mKello, { { pum::iPcTune, 520 }, { pum::iPcDecay, 2500 } });
+            for (auto& o : ov) lay[0][(size_t) o.first] = o.second;
+            pum::renderHit (eng, lay, 0.0f, 0.0f, 1.0f, 77u, L, R);
+        };
+        std::vector<float> L0, R0, L1, R1; int d0 = 0, d1 = 0; double c0 = 0, c1 = 0;
+        hit ({}, L0, R0); hit ({ { pum::iPcMetal, 1.0f } }, L1, R1);
+        spec (L0, 0.05, d0, c0); spec (L1, 0.05, d1, c1);
+        bool fin = true; float pk1 = 0; for (auto v : L1) { fin &= std::isfinite (v); pk1 = std::max (pk1, std::abs (v)); }
+        check (fin && d1 > 4 * d0 && c1 > 1.5 * c0 && pk1 < 1.0f, String::formatted ("PERC KELLO METAL: tiheys %d -> %d taajuuskaistaa (-30 dB), painopiste %.0f -> %.0f Hz, huippu %.2f", d0, d1, c0, c1, pk1));
+        int ok = 0, all = 0; String pks;
+        for (int i = 0; i < (int) pum::starts().size(); ++i)
+            if (String (pum::starts()[(size_t) i].group) == "KELLO METAL")
+            {
+                ++all; pum::Engine eng (8); eng.prepare (SR); std::vector<float> L, R;
+                pum::renderHit (eng, pum::makeStart (i), 0.0f, 0.0f, 1.0f, 5u, L, R);
+                float pk = 0; for (size_t n = 0; n < L.size(); ++n) pk = std::max ({ pk, std::abs (L[n]), std::abs (R[n]) });
+                pks << String (20 * std::log10 (std::max (1e-6f, pk)), 1) << " ";
+                if (pk > 0.1f && pk <= 1.0f) ++ok;
+            }
+        check (all == 5 && ok == all, String::formatted ("KELLO METAL -lähtöpisteet: %d / %d soi (huiput dBFS: ", ok, all) + pks.trim() + ")");
+        // kickin HOLD-versiot: runko (10-60 ms) voimakkaampi kuin perusversiossa, pituus (-40 dB) lähes sama
+        auto kickOf = [] (const char* name, std::vector<float>& L)
+        {
+            pum::Engine eng (8); eng.prepare (SR); std::vector<float> R;
+            for (int i = 0; i < (int) pum::starts().size(); ++i) if (String (pum::starts()[(size_t) i].name) == name) { pum::renderHit (eng, pum::makeStart (i), 0.0f, 0.0f, 1.0f, 9u, L, R); return; }
+        };
+        auto rmsIn = [] (const std::vector<float>& x, double a, double b) { double e = 0; int n = 0; for (size_t i = (size_t) (a * SR); i < (size_t) (b * SR) && i < x.size(); ++i, ++n) e += x[i] * x[i]; return std::sqrt (e / std::max (1, n)); };
+        auto len40 = [] (const std::vector<float>& x) { float pk = 0; for (auto v : x) pk = std::max (pk, std::abs (v)); size_t last = 0; for (size_t i = 0; i < x.size(); ++i) if (std::abs (x[i]) > pk * 0.01f) last = i; return 1000.0 * last / SR; };
+        String hs; bool hok = true;
+        for (auto pr : { std::pair<const char*, const char*> { "PSY KICK 47", "PSY KICK 47 HOLD" }, { "TRANCE KICK", "TRANCE KICK HOLD" }, { "DNB KICK", "DNB KICK HOLD" } })
+        {
+            std::vector<float> a, b; kickOf (pr.first, a); kickOf (pr.second, b);
+            const double ra = rmsIn (a, 0.01, 0.06) / std::max (1e-9, rmsIn (a, 0.0, 0.01)), rb = rmsIn (b, 0.01, 0.06) / std::max (1e-9, rmsIn (b, 0.0, 0.01));
+            const double la = len40 (a), lb = len40 (b);
+            float pk = 0; for (auto v : b) pk = std::max (pk, std::abs (v));
+            hok &= ! b.empty() && rb > ra * 1.05 && std::abs (lb - la) < 0.25 * la && pk > 0.1f && pk <= 1.0f;
+            hs << String (pr.second) << String::formatted (": runko %+.1f dB, pituus %.0f -> %.0f ms, huippu %.1f dBFS; ", 20 * std::log10 (rb / ra), la, lb, 20 * std::log10 (pk));
+        }
+        check (hok, "kickin HOLD-versiot: " + hs.trimEnd());
+    }
+    { // v0.39: paluuväylien sidechain (REV / DLY vaimenevat lähdepadin iskusta) ja mittari
+        auto run = [] (int revSrc, int dlySrc, float endT, float& scRev)
+        {
+            PumProcessor g;
+            if (auto* v = g.apvts.getParameter ("volume")) v->setValueNotifyingHost (v->convertTo0to1 (0.0f));
+            auto& K = g.kit;
+            K.pad[0].p[pum::pSendRev].store (1.0f); K.pad[0].p[pum::pSendDly].store (1.0f); K.pad[0].p[pum::pSendPre].store (1.0f); K.pad[0].p[pum::pMute].store (1.0f);
+            K.pad[8].p[pum::pMute].store (1.0f);   // lähdepadi ei itse kuulu
+            K.mix[pum::mRevDecay].store (3.0f); K.mix[pum::mRevType].store (2.0f); K.mix[pum::mDlyFb].store (0.7f);
+            K.mix[pum::mRevScSrc].store ((float) revSrc); K.mix[pum::mDlyScSrc].store ((float) dlySrc);
+            K.mix[pum::mRevScDepth].store (18.0f); K.mix[pum::mDlyScDepth].store (18.0f);
+            auto a = render (g, { { 0.01, pum::kFirstNote + 0, 127 }, { 0.6, pum::kFirstNote + 8, 127 } }, endT);
+            scRev = g.scDb[pum::kPads].load();
+            return a;
+        };
+        auto rms = [] (const AudioBuffer<float>& x, double t0, double t1) { return x.getRMSLevel (0, (int) (t0 * SR), (int) ((t1 - t0) * SR)); };
+        float m0 = 0, m1 = 0, mEnd = 0;
+        const auto off = run (0, 0, 0.75f, m0), on = run (9, 9, 0.75f, m1);
+        run (9, 9, 0.64f, mEnd);
+        const float before = rms (on, 0.45, 0.58) / std::max (1e-9f, rms (off, 0.45, 0.58)), after = rms (on, 0.62, 0.70) / std::max (1e-9f, rms (off, 0.62, 0.70));
+        check (std::abs (Decibels::gainToDecibels (before)) < 0.5f && Decibels::gainToDecibels (after) < -10.0f && mEnd > 8.0f && m0 < 0.01f,
+               String::formatted ("paluuväylien sidechain: ennen iskua %.1f dB, iskun jälkeen %.1f dB (syvyys 18), mittari %.1f dB", Decibels::gainToDecibels (before), Decibels::gainToDecibels (after), mEnd));
     }
     { // 80-luvun ROM-lähtöpisteet soivat
         int ok = 0, all = 0;
@@ -990,6 +1070,40 @@ int main (int argc, char** argv)
             const String mm = ca.compAuto (1, prev);
             const float lo = ca.kit.mix[pum::mMbLow].load(), mid = ca.kit.mix[pum::mMbMid].load(), hi = ca.kit.mix[pum::mMbHigh].load();
             check (mm.isNotEmpty() && lo >= 0.0f && lo <= 1.0f && lo + mid + hi > 0.05f, "MULTIBAND AUTO: " + mm.upToFirstOccurrenceOf ("(", false, false));
+            {   // v0.39: MULTIBAND AUTO soineesta äänestä (ei kuviota): sama kuvio soitetaan ja verrataan kuviohakuun
+                ca.compAutoUndo (1, prev);
+                ca.seqPlaying.store (true); render (ca, {}, 4.0); ca.seqPlaying.store (false);
+                std::array<std::array<uint8_t, pum::kSteps>, pum::kPads> keep {};
+                for (int p = 0; p < pum::kPads; ++p) for (int st = 0; st < pum::kSteps; ++st) { keep[(size_t) p][(size_t) st] = ca.kit.seq[(size_t) p][(size_t) st].load(); ca.kit.seq[(size_t) p][(size_t) st].store (0); }
+                std::array<float, 8> pv {};
+                const String pm = ca.compAuto (1, pv);
+                const float l2 = ca.kit.mix[pum::mMbLow].load(), m2 = ca.kit.mix[pum::mMbMid].load(), h2 = ca.kit.mix[pum::mMbHigh].load();
+                const float dmax = std::max ({ std::abs (l2 - lo), std::abs (m2 - mid), std::abs (h2 - hi) });
+                check (pm.contains ("from what just played") && dmax <= 0.2f,
+                       String::formatted ("MULTIBAND AUTO soineesta äänestä: %.0f / %.0f / %.0f %% (kuviohaku %.0f / %.0f / %.0f %%, suurin ero %.0f %%-yks.)", 100 * l2, 100 * m2, 100 * h2, 100 * lo, 100 * mid, 100 * hi, 100 * dmax)
+                       + " " + pm.fromFirstOccurrenceOf ("(band", true, false).upToFirstOccurrenceOf (";", false, false));
+                ca.compAutoUndo (1, pv);
+                {   // toinen kuvio (yleistyykö sovitus): kick neljäsosin, avoin hatti välikahdeksasosin, clap 2 ja 4, ride 16-osin
+                    PumProcessor c2; c2.prepareToPlay (SR, 512);
+                    for (auto& row : c2.kit.seq) for (auto& c : row) c.store (0);
+                    for (int st = 0; st < 16; st += 4) c2.kit.seq[9][(size_t) st].store (S::make (S::lvAccent));
+                    for (int st = 2; st < 16; st += 4) c2.kit.seq[13][(size_t) st].store (S::make (S::lvOn));
+                    for (int st = 0; st < 16; ++st) c2.kit.seq[15][(size_t) st].store (S::make (st % 2 ? S::lvGhost : S::lvOn));
+                    c2.kit.seq[1][4].store (S::make (S::lvOn)); c2.kit.seq[1][12].store (S::make (S::lvOn));
+                    std::array<float, 8> q {};
+                    c2.compAuto (1, q);
+                    const float a0 = c2.kit.mix[pum::mMbLow].load(), a1 = c2.kit.mix[pum::mMbMid].load(), a2 = c2.kit.mix[pum::mMbHigh].load();
+                    c2.compAutoUndo (1, q);
+                    c2.seqPlaying.store (true); render (c2, {}, 4.0); c2.seqPlaying.store (false);
+                    for (auto& row : c2.kit.seq) for (auto& c : row) c.store (0);
+                    c2.compAuto (1, q);
+                    const float b0 = c2.kit.mix[pum::mMbLow].load(), b1 = c2.kit.mix[pum::mMbMid].load(), b2 = c2.kit.mix[pum::mMbHigh].load();
+                    const float d2 = std::max ({ std::abs (b0 - a0), std::abs (b1 - a1), std::abs (b2 - a2) });
+                    check (d2 <= 0.2f, String::formatted ("MULTIBAND AUTO soitosta, toinen kuvio: %.0f / %.0f / %.0f %% (kuviohaku %.0f / %.0f / %.0f %%, suurin ero %.0f %%-yks.)", 100 * b0, 100 * b1, 100 * b2, 100 * a0, 100 * a1, 100 * a2, 100 * d2));
+                }
+                for (int p = 0; p < pum::kPads; ++p) for (int st = 0; st < pum::kSteps; ++st) ca.kit.seq[(size_t) p][(size_t) st].store (keep[(size_t) p][(size_t) st]);
+                ca.kit.mix[pum::mMbLow].store (lo); ca.kit.mix[pum::mMbMid].store (mid); ca.kit.mix[pum::mMbHigh].store (hi);
+            }
             {   // v0.28: GLUE nostaa iskujen välejä suhteessa iskuihin; house-clapien runko tulee 10-30 ms iskun jälkeen
                 ca.compAutoUndo (1, prev);
                 const double t0g = Time::getMillisecondCounterHiRes();
@@ -1196,6 +1310,14 @@ int main (int argc, char** argv)
             K.seqx[8][8].lt[0].store ((uint16_t) (S::ltLayer + pum::iLevel)); K.seqx[8][8].lv[0].store (-3.0f); K.seqx[8][8].lt[1].store (S::ltPan); K.seqx[8][8].lv[1].store (0.3f);
             K.trackLen[13].store (12); K.seq[13][0].store (S::make (S::lvOn)); K.seq[13][7].store (S::make (S::lvGhost));
         }
+        if (pe)   // v0.39: lähtöpisteiden haku
+        {
+            const int n909 = pe->testStartSearch ("909 open"), nNone = pe->testStartSearch ("zzqq"), nKello = pe->testStartSearch ("kello metal");
+            check (n909 >= 3 && nNone == 0 && nKello == 5, String::formatted ("lähtöpisteiden haku: \"909 open\" %d, \"kello metal\" %d, ei osumia %d", n909, nKello, nNone));
+            pe->testStartSearch ("kick");
+            shot ("editor_search.png");
+            pe->testStartSearch ({});
+        }
         if (pe) { pe->testSelect (7, 0); pe->testMode (1); pe->testSelectStep (8, 8); }
         shot ("editor_seq.png");
         {   // 32 askelta, haamut ja rullat
@@ -1251,6 +1373,7 @@ int main (int argc, char** argv)
             shot ("editor_mix.png");
             // mikserinäkymä (F12 MIXER): mittarit soiton jälkeen, padi 3 mute, padi 9 solo pois
             proc.kit.pad[2].p[pum::pMute].store (1.0f);
+            proc.kit.pad[1].p[pum::pScSrc].store (9.0f); proc.kit.pad[1].p[pum::pScDepth].store (18.0f);   // v0.39: SC-mittari kuvaan
             if (pe) pe->testMode (7);
             render (proc, { { 0.01, 36 + 1, 127 }, { 0.02, 36 + 8, 110 }, { 0.03, 36 + 12, 100 } }, 0.15);
             if (pe) pe->pollNow();

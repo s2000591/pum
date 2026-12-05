@@ -205,7 +205,7 @@ osasävelten sekoitus ja suodatus), jotta sävy liukuu kellosta kohti symbaalia.
 **Tehty v0.24.0 PERC-mallina KELLO** (kirjaston `kdrum::Perc`, Kellon materiaalitaulukot `kfx::modeRatio`): MATERIAL
 liukuu kielestä puuhun, kirkonkelloon ja lasiin, 16 moodia; PERCin isku, rulla, sävelverho, kohina ja elävyys
 toimivat sellaisenaan. Perustelu: oma generaattori olisi toistanut PERCin koko rungon. Metallikäsittely kohti
-symbaalia ei vielä (toinen kerros hattina toimii jo).
+symbaalia: **tehty v0.39.0** (PERC: METAL).
 
 Odottaa käyttäjän kuuntelua: symbaalien viritys, samplerin HQ-tila, kompressorimallien luonne, logiikan MUTATE.
 
@@ -281,7 +281,7 @@ Mittauksista (docs/SAMPLEPAKETIT.md, Syvempi mittaus):
    **Tehty v0.24.0** (F12 CHAIN: PHASE-osion AUTO; padin koko ketju, myös samplerikerrokset).
 7. **MATCH (uudelleensynteesi):** pudota sample padille, Pum hakee generaattorin parametrit, joilla mitat osuvat
    lähimmäs (sama koordinaattihaku kuin tämän päivän sovituksissa). Ensin komentorivityökaluna, sitten napiksi.
-8. **Kickin tasainen runko:** lähtöpisteisiin HOLD 20–30 ms -versiot (PSY, TRANCE, DNB) kuunneltavaksi.
+8. **Kickin tasainen runko:** lähtöpisteisiin HOLD 20–30 ms -versiot (PSY, TRANCE, DNB) kuunneltavaksi. **Tehty v0.39.0** (KICK HOLD).
 
 Muuta:
 9. **Kuviopankit A–H** ja MIDI-nuotilla vaihto (runko, fill, breakdown); breakbeat-paketista jäänyt.

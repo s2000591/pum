@@ -695,6 +695,12 @@ inline Pads pcLogDrum() { return one (perc (PM::mMarimba, { { iPcTune, 98 }, { i
 inline Pads pcTriangle() { return one (perc (PM::mTriangle)); }
 inline Pads pcShaker() { return one (perc (PM::mShaker, { { iPcLife, 0.5f } })); }
 inline Pads pcPsyTick() { return one (perc (PM::mKlip, { { iPcTune, 3800 }, { iPcDecay, 18 }, { iPcSpread, 0.3f }, { iPcNoise, 0.3f }, { iPcNoiseHz, 9000 }, { iPcLife, 0.1f } })); }
+// v0.39: KELLO + METAL (kello -> symbaali)
+inline Pads kelloBell() { return one (perc (PM::mKello, { { iPcTune, 620 }, { iPcDecay, 2200 }, { iPcMaterial, 2.0f } })); }
+inline Pads kelloRideBell() { return one (perc (PM::mKello, { { iPcTune, 760 }, { iPcDecay, 1800 }, { iPcMaterial, 2.4f }, { iPcMetal, 0.4f }, { iPcHard, 0.85f }, { iPcStrike, 0.2f }, { iPcHp, 300 } })); }
+inline Pads kelloCymbal() { return one (perc (PM::mKello, { { iPcTune, 420 }, { iPcDecay, 3200 }, { iPcMaterial, 2.6f }, { iPcMetal, 0.85f }, { iPcHard, 0.9f }, { iPcStrike, 0.7f }, { iPcSpread, 0.15f }, { iPcHp, 400 }, { iPcWidth, 0.6f } })); }
+inline Pads kelloGong() { return one (perc (PM::mKello, { { iPcTune, 140 }, { iPcDecay, 4500 }, { iPcMaterial, 2.2f }, { iPcMetal, 0.6f }, { iPcHard, 0.4f }, { iPcPitch, -1.5f }, { iPcPitchT, 900 }, { iPcWidth, 0.5f } })); }
+inline Pads kelloMetalHat() { return one (perc (PM::mKello, { { iPcTune, 1350 }, { iPcDecay, 140 }, { iPcMaterial, 3.0f }, { iPcMetal, 1.0f }, { iPcHard, 1.0f }, { iPcHp, 2500 } })); }
 inline Pads pcAlienKlonk() { return one (perc (PM::mKlonk, { { iPcTune, 340 }, { iPcSpread, -0.45f }, { iPcPitch, 12 }, { iPcPitchT, 120 }, { iPcDecay, 260 }, { iPcDrive, 0.3f } })); }
 // --- 80-luvun ROM-koneet: sovitettu SampleRadarin "Obscure Drum Machines" -paketin mittauksiin
 // (sävel, pituus -20/-40/-60 dB, painopiste, purskeiden välit; luvut docs/SAMPLEPAKETIT.md). Ei tarkkoja kopioita,
@@ -951,6 +957,11 @@ inline Pads stretchSnare() { return one (snare ({ { iSnTune, 225 }, { iSnBodyDec
                                                      { iSnBits, 12 }, { iSnRate, 22000 }, { iSnLp, 8000 }, { iSnVelLevel, 1.0f } })); }
 inline void stretchSnareFx (float* p) { p[pStretch] = 6.0f; p[pGrainMs] = 38.0f; p[pStretchMix] = 1.0f; p[pStretchJit] = 0.05f; }
 inline Pads jungleRide() { return one (hatv (3, { { iHatDecay, 900 }, { iHatTune, 1 } })); }
+// v0.39: kickin tasainen runko (SUUNNITELMA.md, ideat mittauksista 8): HOLD 20-25 ms ennen decayta, decay vastaavasti lyhyempi,
+// jotta kokonaispituus pysyy. Runko soi täydellä tasolla pidempään: paksumpi ja "kompressoidumpi" ilman kompressoria.
+inline Pads psyKick47Hold() { auto p = psyKick47(); p[0][iKHold] = 25; p[0][iKDecay] = 275; return p; }
+inline Pads trKickHold() { auto p = trKick(); p[0][iKHold] = 25; p[0][iKDecay] = 210; return p; }
+inline Pads dnbKickHold() { auto p = dnbKick(); p[0][iKHold] = 20; p[0][iKDecay] = 130; return p; }
 } // namespace st
 
 inline const std::vector<Start>& starts()
@@ -1046,6 +1057,12 @@ inline const std::vector<Start>& starts()
         { "ACOUSTIC HAT CLOSED", "ACOUSTIC", acHatClosed, catHat, 1 }, { "ACOUSTIC HAT OPEN", "ACOUSTIC", acHatOpen, catHat, 1 },
         { "DR-110 CLOSED", "ROM 80S", dr110Closed, catHat, 1 }, { "DR-110 OPEN", "ROM 80S", dr110Open, catHat, 1 },
         { "ACOUSTIC HAT HALF", "ACOUSTIC", acHatHalf, catHat, 1 },   // v0.33
+        // v0.39: KELLO kohti symbaalia (METAL)
+        { "KELLO BELL", "KELLO METAL", kelloBell, catPerc, 0 }, { "KELLO RIDE BELL", "KELLO METAL", kelloRideBell, catCymbal, 0 },
+        { "KELLO CYMBAL", "KELLO METAL", kelloCymbal, catCymbal, 0 }, { "KELLO GONG", "KELLO METAL", kelloGong, catCymbal, 0 },
+        { "KELLO METAL HAT", "KELLO METAL", kelloMetalHat, catHat, 0 },
+        { "PSY KICK 47 HOLD", "KICK HOLD", psyKick47Hold, catKick, 0 }, { "TRANCE KICK HOLD", "KICK HOLD", trKickHold, catKick, 0 },
+        { "DNB KICK HOLD", "KICK HOLD", dnbKickHold, catKick, 0 },
     };
     return s;
 }
@@ -1098,7 +1115,8 @@ inline void initKit (Kit& kit)
 // tasokorjaukset (dB), mitattu: huippu noin -4 dBFS täydellä velocityllä
 inline float startTrim (int i)
 {
-    static const float t[] = { -1.0f, 0.6f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -3.6f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -7.0f, -5.9f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.6f, 3.3f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, 0.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f, 0.2f, 0.0f, 0.2f, -1.5f, -2.6f, -2.0f, 1.2f, -0.3f, 0.2f, -1.1f, -0.1f, -1.3f, -1.3f, -0.0f, -1.0f, -2.0f, -4.7f, 1.1f, 1.1f, -2.0f, -2.4f, -2.8f, -3.2f, 0.7f, -1.2f, -1.4f, 1.6f, 0.7f, -0.7f, -1.8f, 0.3f, 0.4f, -0.0f, -0.2f, 0.7f, -0.2f, -2.5f, -1.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.6f, 1.7f, -3.6f, -2.2f, -0.9f, -2.9f, -2.9f, -2.7f, -2.8f, -2.4f, -2.1f, 5.5f, 5.0f, 1.0f, -0.7f, -0.9f, -2.6f, -2.5f, 3.5f, 9.0f, 6.5f, 6.1f, 6.3f, 3.1f, 5.8f };
+    static const float t[] = { -1.0f, 0.6f, 3.8f, -0.0f, 2.7f, -3.2f, -1.7f, 3.2f, 1.1f, -3.6f, -1.6f, -1.5f, 0.4f, 1.0f, 7.0f, -0.3f, 0.0f, -3.1f, 0.3f, -6.6f, -1.2f, -3.0f, -5.8f, 12.3f, 4.3f, 0.2f, -0.1f, 1.1f, 2.0f, 5.3f, -0.8f, 1.2f, -3.8f, 3.4f, -2.1f, 1.1f, -2.6f, -1.3f, -4.6f, -7.7f, 1.7f, 0.4f, 3.1f, 3.2f, 1.2f, 1.7f, 3.8f, 3.4f, 4.0f, 2.4f, 3.8f, 7.1f, 4.4f, 2.6f, 0.9f, 1.5f, -2.0f, -2.1f, -1.7f, -7.0f, -5.9f, -2.1f, -9.2f, -4.1f, -7.5f, -6.9f, -7.4f, -12.9f, -9.3f, -2.1f, 1.0f, 1.1f, -1.3f, -0.9f, -7.9f, -9.2f, 1.9f, 4.5f, 5.9f, 4.2f, 4.0f, 2.3f, 4.5f, 6.6f, 3.3f, 8.4f, 4.9f, 6.1f, 5.8f, 7.4f, 5.2f, 5.1f, 12.7f, 4.3f, 3.6f, 7.3f, 5.3f, 2.1f, 0.2f, 0.9f, 0.2f, -2.2f, 0.0f, -1.7f, -0.4f, -0.5f, 0.2f, 0.5f, -1.0f, 4.0f, -1.8f, -2.0f, -4.4f, -0.9f, 1.6f, 2.0f, 6.8f, 6.9f, -1.3f, 2.0f, 0.2f, 0.0f, 0.2f, -1.5f, -2.6f, -2.0f, 1.2f, -0.3f, 0.2f, -1.1f, -0.1f, -1.3f, -1.3f, -0.0f, -1.0f, -2.0f, -4.7f, 1.1f, 1.1f, -2.0f, -2.4f, -2.8f, -3.2f, 0.7f, -1.2f, -1.4f, 1.6f, 0.7f, -0.7f, -1.8f, 0.3f, 0.4f, -0.0f, -0.2f, 0.7f, -0.2f, -2.5f, -1.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.6f, 1.7f, -3.6f, -2.2f, -0.9f, -2.9f, -2.9f, -2.7f, -2.8f, -2.4f, -2.1f, 5.5f, 5.0f, 1.0f, -0.7f, -0.9f, -2.6f, -2.5f, 3.5f, 9.0f, 6.5f, 6.1f, 6.3f, 3.1f, 5.8f,
+                              2.0f, 4.2f, 2.2f, 2.7f, 5.8f, -3.3f, 0.8f, -0.7f };   // v0.39: KELLO METAL, KICK HOLD
     return i >= 0 && i < (int) (sizeof (t) / sizeof (t[0])) ? t[i] : 0.0f;
 }
 } // namespace pum

@@ -10,7 +10,7 @@
 
 namespace pum::uutta
 {
-constexpr const char* kVersion = "0.38.1";
+constexpr const char* kVersion = "0.39.0";
 
 // KÄYTTÄJÄN OHJE 4.12.2026: merkintöjä EI poisteta uuden version myötä. Ne pysyvät, kunnes käyttäjä antaa luvan
 // ("kun olen testannut tarpeeksi"). Uudet lisätään vanhojen perään.
@@ -18,6 +18,7 @@ constexpr const char* kVersion = "0.38.1";
 // kerroksen parametrit (descs-indeksit)
 inline bool layer (int idx)
 {
+    if (idx == iPcMetal) return true;   // v0.39
     return idx == iSnGhost || idx == iPcMaterial || idx == iPcModel /* KELLO */ || idx == iBodyType /* MS-20 LP */   // v0.24
         || idx == iHatWave /* WAVE 808 */ || idx == iSnTone2 /* 808 TONE */
         || idx == iSnDampLo /* v0.31: DAMP TO */ || idx == iHatVelTone || idx == iHatOpen /* v0.33: ACOUSTIC */;                                        // v0.26
@@ -43,6 +44,7 @@ inline bool key (const char* k)
         "chain.glue", "seq.swingquick", "starts.house",               // v0.28: GLUE, SWING-pikavalinnat, house-clapit
         "pad.snap", "chain.presets",                                  // v0.37: padin snapshotit, ketjupresetit
         "seq.steppanel", "seq.fill", "seq.midi",                      // v0.38: askelpaneeli, FILL / AUTOFILL, MIDI-vienti
+        "starts.search", "starts.kello", "sc.returns", "mb.autoplay",  // v0.39: haku, KELLO METAL / KICK HOLD, paluiden sidechain, MB AUTO soitosta
     };
     for (auto* x : keys) if (std::strcmp (x, k) == 0) return true;
     return false;

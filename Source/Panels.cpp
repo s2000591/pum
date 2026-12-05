@@ -7,6 +7,7 @@
 #include "Uutta.h"      // uusien ominaisuuksien NEW-merkit
 #include "Styles.h"      // TYYLI-MODUULI
 #include "BinaryData.h"
+#include "Presets.h"
 #include "ui/Tooltip.h"
 #include <complex>
 
@@ -153,5 +154,118 @@ void FKeyBar::mouseDown (const juce::MouseEvent& e)
             else if (onKey) onKey (k);
             return;
         }
+}
+
+// ---------------------------------------------------------------------------
+// v0.39 lähtöpisteiden tekstihaku
+StartSearch::StartSearch (Ctx& c) : ctx (c)
+{
+    addAndMakeVisible (ed);
+    ed.setFont (mono (16.0f, true));
+    ed.setTextToShowWhenEmpty ("type: name, group or type (e.g. 909 open, psy kick, metal)", pal().dim);
+    ed.onTextChange = [this] { sel = 0; top = 0; update(); };
+    ed.onReturnKey = [this] { pick(); };
+    ed.onEscapeKey = [this] { if (onClose) onClose(); };
+    ed.addKeyListener (this);
+    setWantsKeyboardFocus (false);
+}
+void StartSearch::open()
+{
+    ed.setColour (juce::TextEditor::backgroundColourId, pal().bg);
+    ed.setColour (juce::TextEditor::textColourId, pal().bright);
+    ed.setColour (juce::TextEditor::outlineColourId, pal().mid);
+    ed.setColour (juce::TextEditor::focusedOutlineColourId, pal().bright);
+    ed.setColour (juce::CaretComponent::caretColourId, pal().bright);
+    setVisible (true); toFront (true);
+    ed.selectAll(); ed.grabKeyboardFocus();
+    update();
+}
+void StartSearch::resized() { ed.setBounds (10, 30, getWidth() - 20, 24); }
+void StartSearch::update()
+{
+    hits.clear();
+    juce::StringArray words; words.addTokens (ed.getText().toLowerCase(), " ", ""); words.removeEmptyStrings();
+    const auto& s = pum::starts();
+    for (int i = 1; i < (int) s.size(); ++i)
+    {
+        const auto& st = s[(size_t) i];
+        const juce::String hay = (juce::String (st.name) + " " + st.group + " " + pum::categoryName (st.category) + " " + pum::categoryShort (st.category)).toLowerCase();
+        bool ok = true;
+        for (auto& w : words) if (! hay.contains (w)) { ok = false; break; }
+        if (ok) hits.push_back (i);
+    }
+    // nimen alusta osuvat ensin
+    if (words.size() > 0)
+        std::stable_sort (hits.begin(), hits.end(), [&] (int a, int b)
+        { return juce::String (s[(size_t) a].name).toLowerCase().startsWith (words[0]) > juce::String (s[(size_t) b].name).toLowerCase().startsWith (words[0]); });
+    sel = juce::jlimit (0, juce::jmax (0, (int) hits.size() - 1), sel);
+    repaint();
+}
+void StartSearch::pick()
+{
+    if (! juce::isPositiveAndBelow (sel, (int) hits.size())) return;
+    if (onPick) onPick (hits[(size_t) sel]);
+    ed.grabKeyboardFocus();
+    repaint();
+}
+bool StartSearch::keyPressed (const juce::KeyPress& k, juce::Component*)
+{
+    const int rows = rowArea().getHeight() / kRowH;
+    auto move = [&] (int d)
+    {
+        sel = juce::jlimit (0, juce::jmax (0, (int) hits.size() - 1), sel + d);
+        if (sel < top) top = sel;
+        if (sel >= top + rows) top = sel - rows + 1;
+        repaint();
+    };
+    if (k == juce::KeyPress::downKey) { move (1); return true; }
+    if (k == juce::KeyPress::upKey) { move (-1); return true; }
+    if (k == juce::KeyPress::pageDownKey) { move (rows); return true; }
+    if (k == juce::KeyPress::pageUpKey) { move (-rows); return true; }
+    if (k == juce::KeyPress::spaceKey && k.getModifiers().isCtrlDown()) { ctx.proc.hitFromUi (ctx.pad, 1.0f); return true; }
+    return false;
+}
+void StartSearch::paint (juce::Graphics& g)
+{
+    PalScope ps (2);
+    const auto& c = pal();
+    g.fillAll (c.bg);
+    glowFrame (g, getLocalBounds().toFloat().reduced (0.5f), c.bright, true, 4.0f);
+    g.setFont (mono (14.0f, true)); g.setColour (c.bright);
+    g.drawText ("FIND STARTING POINT  >  PAD " + juce::String (ctx.pad + 1).paddedLeft ('0', 2), 10, 6, getWidth() - 20, 18, juce::Justification::centredLeft);
+    g.setFont (mono (12.0f)); g.setColour (c.mid);
+    g.drawText (juce::String ((int) hits.size()) + " found", 10, 6, getWidth() - 20, 18, juce::Justification::centredRight);
+    const auto ra = rowArea();
+    const int rows = ra.getHeight() / kRowH;
+    const auto& s = pum::starts();
+    for (int r = 0; r < rows && top + r < (int) hits.size(); ++r)
+    {
+        const int i = hits[(size_t) (top + r)];
+        const auto row = juce::Rectangle<int> (ra.getX(), ra.getY() + r * kRowH, ra.getWidth(), kRowH);
+        const bool on = top + r == sel;
+        if (on) { g.setColour (c.bright); g.fillRect (row); }
+        g.setColour (on ? c.bg : c.bright); g.setFont (mono (14.0f, on));
+        g.drawText (juce::String (s[(size_t) i].name) + (isMeasured && isMeasured (i) ? " *" : ""), row.withTrimmedLeft (6), juce::Justification::centredLeft);
+        g.setColour (on ? c.bg : c.mid); g.setFont (mono (12.0f));
+        g.drawText (juce::String (pum::categoryShort (s[(size_t) i].category)) + "   " + s[(size_t) i].group, row.withTrimmedRight (6), juce::Justification::centredRight);
+    }
+    g.setFont (mono (11.0f)); g.setColour (c.dim);
+    g.drawText ("up / down = select   enter / click = load (stays open)   ctrl+space = play   esc = close   * = calibrated",
+                10, getHeight() - 18, getWidth() - 20, 14, juce::Justification::centredLeft);
+    if (newOn (ctx) && pum::uutta::key ("starts.search")) newBadge (g, getLocalBounds().toFloat().reduced (3.0f), false);
+}
+void StartSearch::mouseDown (const juce::MouseEvent& e)
+{
+    const auto ra = rowArea();
+    if (! ra.contains (e.getPosition())) return;
+    const int r = top + (e.y - ra.getY()) / kRowH;
+    if (! juce::isPositiveAndBelow (r, (int) hits.size())) return;
+    sel = r; pick();
+}
+void StartSearch::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+{
+    const int rows = rowArea().getHeight() / kRowH;
+    top = juce::jlimit (0, juce::jmax (0, (int) hits.size() - rows), top + (w.deltaY < 0 ? 3 : -3));
+    repaint();
 }
 } // namespace ui

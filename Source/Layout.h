@@ -85,6 +85,7 @@ enum Idx
     iSnTone2 = 488,                  // v0.26: TR-808-virvelin toinen sointi (0 = pois)
     iHatVelTone = 490, iHatOpen = 491,   // v0.33 hatin ACOUSTIC-tila: velocity -> kirkkaus, OPENNESS (kiinni -> auki)
     iSnDampLo = 489,                 // v0.31 (väliaikainen vertailu): WIRE DAMPin alaraja 0 = 700 Hz, 1 = 1500 Hz
+    iPcMetal = 492,                  // v0.39: PERC KELLO -mallin metallikäsittely 0..1 (kello -> symbaali; 0 = pois)
 };
 enum EnvId { eBurst = 0, eTail = 1, eFilter = 2 };
 constexpr int envIdx (int e) { return iEnvBase + e * kEnvStride; }
@@ -141,7 +142,7 @@ enum PercIdx
 };
 static_assert ((int) iSmLast < (int) iPcFirst && (int) iPcLast < kLayerFloats, "oheisrummut eivät mahdu");
 static_assert ((int) iPcLast < (int) iSm2First && (int) iSm2Last < kLayerFloats, "samplerin jatko ei mahdu");   // SAMPLER-MODUULI
-inline bool isPercIdx (int idx) { return (idx >= iPcFirst && idx <= iPcLast) || idx == iPcMaterial; }
+inline bool isPercIdx (int idx) { return (idx >= iPcFirst && idx <= iPcLast) || idx == iPcMaterial || idx == iPcMetal; }
 inline const char* const* percModelNames()
 {
     static const char* n[kdrum::Perc::mCount]; static bool init = false;
@@ -305,6 +306,7 @@ inline const std::vector<Desc>& descs()
         { iPcDecay, "PERC", "DECAY", 5, 5000, 90, 300, uMs, 30, 1000, nullptr, 0, "Perussävelen soiton pituus (-60 dB)." },
         { iPcTone, "PERC", "TONE", -1, 1, 0, 0, uPlain, -0.5f, 0.5f, nullptr, 0, "Osasävelten kallistus: - = tumma, + = kirkas." },
         { iPcMaterial, "PERC", "MATERIAL", 0, 3, 2, 0, uPlain, 0.5f, 3, nullptr, 0, "Vain KELLO-mallissa (Kello-syntikan materiaalit): 0 = kieli (harmoninen), 1 = puu, 2 = kirkonkello, 3 = lasi; väliarvot liukuvat. SPREAD venyttää, POSITION on iskukohta, DAMP sammuttaa ylemmät." },
+        { iPcMetal, "PERC", "METAL", 0, 1, 0, 0, uPct, 0, 0.6f, nullptr, 0, "Vain KELLO-mallissa (v0.39): kellosta kohti symbaalia. Moodit kahdentuvat huojuviksi pareiksi, suhteet hajoavat, perussävel vaimenee, yläpää nousee ja soi pidempään, kohinapesu 7,5 kHz:n ympärillä ja moodien summan särö tihentää spektrin (909-hattien tapaan). 30-50 % = ride-kupu, 70-100 % = crash / gong-symbaali. DECAY pitkäksi (1-4 s) symbaalia varten." },
         { iPcSpread, "PERC", "SPREAD", -0.5f, 0.5f, 0, 0, uPlain, -0.2f, 0.2f, nullptr, 0, "Osasävelten suhteiden venytys: muuttaa materiaalia (puu, pelti, kalvo)." },
         { iPcDamp, "PERC", "DAMP", 0, 1, 0.3f, 0, uPct, 0.1f, 0.7f, nullptr, 0, "Korkeat osasävelet vaimenevat nopeammin (pehmeä materiaali)." },
         { iPcHard, "STRIKE", "HARDNESS", 0, 1, 0.6f, 0, uPct, 0.3f, 1, nullptr, 0, "Kapulan kovuus: pehmeä = tumma ja pyöreä, kova = napsakka." },
@@ -722,6 +724,7 @@ inline kdrum::Perc::Params percParams (const LayerSnap& s, float vel)
     p.life = P (iPcLife); p.width = P (iPcWidth); p.drive = P (iPcDrive); p.hp = P (iPcHp); p.lp = P (iPcLp);
     p.velLevel = P (iPcVelLevel); p.velTone = P (iPcVelTone); p.vel = vel;
     p.material = P (iPcMaterial);
+    p.metal = P (iPcMetal);
     return p;
 }
 // oletuskerros generaattorille

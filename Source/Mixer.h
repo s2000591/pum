@@ -55,11 +55,13 @@ enum MixIdx
     mScHold, mScRel, mScShape,       // v0.29 sidechain-verho (yhteinen): pito ms, palautuminen ms, muoto 0 = COMP, 1 = GATE
     mTape,                           // v0.30 masterin nauhaväri 0..1 (kompressorin jälkeen, ennen limitteriä)
     mRevGate,                        // v0.36 gated reverb: kaiun paluu sulkeutuu näin monta ms viimeisen iskun jälkeen (0 = pois)
+    mRevScSrc, mRevScDepth, mDlyScSrc, mDlyScDepth,   // v0.39 paluuväylien sidechain: lähdepadi (0 = pois, 1..16) ja syvyys dB
     kMixUsed,
 };
 constexpr int kMixFloats = 48;   // v0.30: 32 -> 48 (vanhat tilat: puuttuvat arvot = oletukset)
 static_assert (kMixUsed <= kMixFloats, "mikseri ei mahdu");
 
+inline const char* const* scSrcNames() { static const char* n[] = { "OFF", "PAD 01", "PAD 02", "PAD 03", "PAD 04", "PAD 05", "PAD 06", "PAD 07", "PAD 08", "PAD 09", "PAD 10", "PAD 11", "PAD 12", "PAD 13", "PAD 14", "PAD 15", "PAD 16" }; return n; }   // v0.39
 inline const char* const* fxOnNames() { static const char* n[] = { "ON", "BYPASS" }; return n; }
 inline const char* const* revTypeNames() { static const char* n[] = { "ROOM", "PLATE", "HALL" }; return n; }
 inline const char* const* dlyModeNames() { static const char* n[] = { "STEREO", "PING-PONG", "CROSS" }; return n; }
@@ -110,6 +112,7 @@ inline void mixDefaults (float* m)
     m[mLimit] = 0;
     m[mPhRot] = 0; m[mPhBand] = 120;
     m[mScHold] = 20; m[mScRel] = 250; m[mScShape] = 0;
+    m[mRevScSrc] = 0; m[mRevScDepth] = 12; m[mDlyScSrc] = 0; m[mDlyScDepth] = 12;
 }
 
 // tilannekuva äänisäikeelle
@@ -229,11 +232,17 @@ public:
             scHoldN = std::clamp ((double) m[mScHold], 0.0, 500.0) * 0.001 * fs;
             scRelN = (m[mScRel] < 1.0f ? 250.0 : std::clamp ((double) m[mScRel], 10.0, 2000.0)) * 0.001 * fs;
             scGate = m[mScShape] > 0.5f; scSm = 1.0 - std::exp (-1.0 / (0.0015 * fs));   // 1,5 ms:n pehmennys: ei naksu pudotuksessa
+            for (int b = 0; b < 2; ++b)   // v0.39 paluuväylät
+            {
+                retSc[(size_t) b].src = std::clamp ((int) std::lround (m[b == 0 ? mRevScSrc : mDlyScSrc]), 0, kPadsN);
+                retSc[(size_t) b].depth = std::clamp (m[b == 0 ? mRevScDepth : mDlyScDepth], 0.0f, 36.0f);
+            }
             kfx::Monikaista::Params mp;
             mp.low = m[mMbLow]; mp.mid = m[mMbMid]; mp.high = m[mMbHigh]; mp.speed = m[mMbSpeed]; mp.mix = m[mMbMix];
             mp.xLo = std::clamp ((double) m[mMbXLo], 40.0, 1000.0); mp.xHi = std::clamp ((double) m[mMbXHi], 500.0, 12000.0);
             mp.model = std::clamp ((int) std::lround (m[mMbModel]), 0, (int) kfx::cmCount - 1);
             mb.set (mp);
+            bAlo = 1.0 - std::exp (-2.0 * 3.141592653589793 * mp.xLo / fs); bAhi = 1.0 - std::exp (-2.0 * 3.141592653589793 * mp.xHi / fs);   // v0.39
             // limitteri: tulon vahvistus kohti -0,3 dBFS:n kattoa
             limOn = m[mLimit] > 0.01f;
             limIn = std::pow (10.0f, m[mLimit] / 20.0f);
@@ -256,6 +265,24 @@ public:
         return t > 4.0 ? 0.0 : std::exp (-2.3 * t);   // REL = aika, jossa vaimennuksesta on jäljellä 10 %
     }
     float scGainDb (int p) const { return pads[(size_t) p].duckDb; }   // mittari: nykyinen vaimennus dB (>= 0)
+    float retScDb (int b) const { return retSc[(size_t) b].duckDb; }    // v0.39: paluuväylä 0 = REV, 1 = DLY
+    // v0.39: paluuväylän sidechain (sama verho kuin padeilla), näyte i lohkon alusta
+    struct RetSc { int src = 0; float depth = 12, duckDb = 0; double g = 1.0; bool on = false; };
+    void retScBegin (RetSc& d)
+    {
+        const double a = d.src > 0 ? scAge[(size_t) (d.src - 1)] : 1e12;
+        d.on = d.src > 0 && d.depth > 0.05f && ! bypassAll && (a < scHoldN + 4.0 * scRelN || d.g < 0.9995);
+        if (! d.on) { d.g = 1.0; d.duckDb = 0.0f; }
+    }
+    float retScGain (RetSc& d, int i)
+    {
+        if (! d.on) return 1.0f;
+        const double tg = std::pow (10.0, -d.depth * scEnv (scAge[(size_t) (d.src - 1)] + i) / 20.0);
+        d.g += scSm * (tg - d.g);
+        return (float) d.g;
+    }
+    void retScEnd (RetSc& d) { if (d.on) d.duckDb = (float) (-20.0 * std::log10 (std::max (1e-6, d.g))); }
+
 
     // lähtö padille: multi-out-väylä, jos se on käytössä (auxL/R != nullptr), muuten pääväylä
     int padOut (int p) const { return pads[(size_t) p].out; }
@@ -342,6 +369,7 @@ public:
         if (revTail > 0 && revG > 0.0f)
         {
             float pk = 0;
+            retScBegin (retSc[0]);
             for (int i = 0; i < n; ++i)
             {
                 float l = revL[i], r = revR[i];
@@ -352,30 +380,44 @@ public:
                 }
                 if (revType == 0) room.process (l, r); else if (revType == 1) plate.process (l, r); else hall.process (l, r);
                 if (rvGateN > 0) { l *= rvGateG; r *= rvGateG; }
+                { const float sg = retScGain (retSc[0], i); l *= sg; r *= sg; }   // v0.39
                 L[i] += l * revG; R[i] += r * revG; pk = std::max (pk, std::max (std::abs (l), std::abs (r)));
             }
             pkRev = std::max (pkRev, pk * revG);
+            retScEnd (retSc[0]);
             revTail = revUsed || pk > 3e-6f ? revTail - n : 0;
         }
-        else revTail = 0;
+        else { revTail = 0; retSc[0].duckDb = 0.0f; retSc[0].g = 1.0; }
         if (dlyUsed) dlyTail = (int) (30.0 * fs);
         if (dlyTail > 0 && dlyG > 0.0f)
         {
             float pk = 0;
+            retScBegin (retSc[1]);
             for (int i = 0; i < n; ++i)
             {
                 float l = dlyL[i], r = dlyR[i];
                 dly.process (l, r);
+                { const float sg = retScGain (retSc[1], i); l *= sg; r *= sg; }   // v0.39
                 L[i] += l * dlyG; R[i] += r * dlyG; pk = std::max (pk, std::max (std::abs (l), std::abs (r)));
             }
             pkDly = std::max (pkDly, pk * dlyG);
+            retScEnd (retSc[1]);
             dlyTail = dlyUsed || pk > 3e-6f ? dlyTail - n : 0;
         }
-        else dlyTail = 0;
+        else { dlyTail = 0; retSc[1].duckDb = 0.0f; retSc[1].g = 1.0; }
         {   // v0.35: masterin tulon taso (ennen master-ketjua) kompressorin AUTOa varten, kun ääni tulee isännän MIDI-soitosta
             float pk = 0; double sq = 0;
             for (int i = 0; i < n; ++i) { pk = std::max (pk, std::max (std::abs (L[i]), std::abs (R[i]))); sq += 0.5 * ((double) L[i] * L[i] + (double) R[i] * R[i]); }
             prePk = std::max (prePk, pk); preSq += sq; preN += n;
+            // v0.39: kaistojen huiput monikaistan AUTOa varten (rajat X LOW / X HIGH; kaksi yksinapaista kaskadissa)
+            for (int i = 0; i < n; ++i)
+            {
+                const double x = 0.5 * ((double) L[i] + (double) R[i]);
+                bLo1 += bAlo * (x - bLo1); bLo2 += bAlo * (bLo1 - bLo2);
+                bHi1 += bAhi * (x - bHi1); bHi2 += bAhi * (bHi1 - bHi2);
+                const double lo = bLo2, hi = x - bHi2, mid = x - lo - hi;
+                preBandPk[0] = std::max (preBandPk[0], (float) std::abs (lo)); preBandPk[1] = std::max (preBandPk[1], (float) std::abs (mid)); preBandPk[2] = std::max (preBandPk[2], (float) std::abs (hi));
+            }
         }
         // master: monikaista -> kompressori -> limitteri
         const bool mbOn = cur.mix[mMbLow] > 0.0005f || cur.mix[mMbMid] > 0.0005f || cur.mix[mMbHigh] > 0.0005f;
@@ -432,6 +474,7 @@ public:
     std::array<float, 16> inPad {};
     float inMaster = 0;
     float prePk = 0; double preSq = 0; int preN = 0;   // v0.35: kertyy, prosessori nollaa
+    std::array<float, 3> preBandPk {};                 // v0.39: kaistojen huiput (LOW, MID, HIGH), prosessori nollaa
 
 private:
     static double clip (double x) { const double a = std::abs (x); return x / std::pow (1.0 + std::pow (a, 8.0), 0.125); }
@@ -446,6 +489,8 @@ private:
     double fs = 48000, bpm = 120;
     std::array<double, kPadsN> scAge = [] { std::array<double, kPadsN> a; a.fill (1e12); return a; }();
     int prevN = 0; double scHoldN = 960, scRelN = 12000, scSm = 0.02; bool scGate = false;
+    std::array<RetSc, 2> retSc {};   // v0.39
+    double bAlo = 0.02, bAhi = 0.3, bLo1 = 0, bLo2 = 0, bHi1 = 0, bHi2 = 0;   // v0.39 kaistojen mittaus
     int rvGateN = 0, rvGateT = 0; float rvGateG = 0, rvGateA = 0.01f;
     bool tapeOn = false; double tpLoA = 0, tpLoG = 0, tpHiA = 0, tpHiG = 0, tpD = 1, tpLoL = 0, tpLoR = 0, tpHiL = 0, tpHiR = 0;
     std::array<PadChain, kPadsN> pads;

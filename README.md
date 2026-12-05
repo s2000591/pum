@@ -198,6 +198,8 @@ Jokainen padi kulkee oman ketjunsa läpi, ja padit summautuvat väylien kautta m
   PARALLEL PUNCH, DISPERSE ZAP, TIGHT & DRY, CLEAN) ja omat presetit. Oma tallennus ilman dialogia:
   `Dokumentit/Pum/chains/<padin nimi>-chain001.pumchain` (nimeä tiedosto halutessasi uudelleen). Ketjuun eivät kuulu
   lähtö, mute / solo, kanavaryhmä, sidechainin lähde eikä choke.
+- **Paluuväylien sidechain** (v0.39, F12 MIXER: REV- ja DLY-liuskan SC SRC ja SC DEPTH): kaiku tai viive vaimenee
+  valitun padin iskusta samalla verholla kuin padien sidechain. Mikserin liuskoissa SC-palkki mittarin vasemmalla.
 - **CHOKE FADE** (v0.37, CLIP-osio): kun saman choke-ryhmän toinen padi iskee, tämä padi häivytetään asetetussa ajassa
   (esim. avoin hatti 40–150 ms). 0 = nopea katkaisu kuten ennen.
 - **Multi-outit:** padin OUTPUT = MAIN tai OUT 2–8. Väylät otetaan käyttöön isännässä (Renoisessa instrumentin
@@ -306,6 +308,10 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **5.12.2026, v0.39.0:** **PERC KELLO: METAL** (kellosta kohti symbaalia; lähtöpisteet KELLO METAL: BELL, RIDE BELL,
+  CYMBAL, GONG, METAL HAT), **lähtöpisteiden haku** (F8 > SEARCH tai Ctrl+F), kickien **HOLD**-versiot (KICK HOLD),
+  **sidechain kaiku- ja viivepaluille** (F12 MIXER: REV / DLY SC SRC ja SC DEPTH) ja **SC-mittari** mikserin liuskoihin,
+  **MULTIBAND AUTO soineesta äänestä** (ei tarvitse sekvensserin kuviota).
 - **5.12.2026, v0.38.1:** ei toiminnallisia muutoksia: käyttöliittymän lähdekoodi (PluginEditor.cpp) jaettu näkymittäin
   useaan tiedostoon.
 - **5.12.2026, v0.38.0:** sekvensserin kellot ja pillit (F5 SEQ): **askelpaneeli** (todennäköisyys, ehdot 1:2 … 4:4 /

@@ -338,3 +338,23 @@ Tarkistus: 129 testiä läpi ja 30 kuvakaappausta samat kuin ennen jakoa (erot v
 jotka vaihtelevat myös saman koodin kahden ajon välillä).
 **Jäljellä:** kohta 34 (MRG LPF/a, odottaa videota), kohta 28 (virvelin DAMP TO 700 / 1500 Hz, käyttäjän päätös).
 
+## 5.12.2026 (käyttäjä klo 12.57: "voit tehdä kellon metallikäsittelyn, lähtöpisteasiat, sidechain parannus, multiband auto";
+## suodin MRG LPF/a myöhemmin tänään, muut tulevaisuudessa)
+
+**Tehty v0.39.0:**
+- **PERC KELLO METAL** (iPcMetal 492; kirjasto Percs.h Params::metal): moodit kahdentuvat huojuviksi pareiksi (16 x 2 = kMax 32),
+  suhteet hajoavat kiinteällä mallikohtaisella hajonnalla (±2,7 st), perussävel vaimenee, yläpää nousee ja soi pidempään, kohinapesu
+  7,5 kHz:n ympärillä (puolet decaysta) ja moodien summan tanh-särö (keskinäismodulaatio). Mitattu: METAL 0 -> 100 %: kaistoja
+  -30 dB:n sisällä 38 -> 527, painopiste 870 -> 2 490 Hz. Lähtöpisteet KELLO METAL (5 kpl, tasokorjattu).
+- **Lähtöpisteiden haku** (ui::StartSearch, Panels.cpp): F8 > SEARCH tai Ctrl+F. Sanat täsmätään nimeen, ryhmään ja tyyppiin;
+  nimen alusta osuvat ensin. Lataus ei sulje ikkunaa. PumEditor::loadStart erotettu F8-valikosta (sama koodi molemmille).
+- **KICK HOLD:** PSY KICK 47 HOLD, TRANCE KICK HOLD, DNB KICK HOLD (HOLD 20-25 ms, decay lyhyempi). Mitattu runko (10-60 ms
+  suhteessa iskuun) +0,6 / +1,9 / +0,7 dB, pituus (-40 dB) +0-9 ms: ero on pieni, koska sävelverho hallitsee alkua.
+- **Sidechain:** paluuväylät (mRevScSrc / mRevScDepth / mDlyScSrc / mDlyScDepth, mix 34-37) samalla verholla; säätimet mikserinäkymän
+  REV- ja DLY-liuskoissa (CHAIN-sivulla ei tilaa). SC-mittari (PumProcessor::scDb) mikserin liuskoissa, kun sidechain on käytössä.
+  Testattu: kaiun paluu -12,3 dB kickin jälkeen (syvyys 18), ennen iskua 0,0 dB.
+- **MULTIBAND AUTO soineesta äänestä:** Mixer mittaa kaistojen huiput masterin tulosta (yksinapaiset kaskadit X LOW / X HIGH),
+  liukuva huippu kuten v0.35:ssä. Määrä staattisesta käyrästä kaistakohtaisella tavoitteella (4 / 8,5 / 9,5 dB), sovitettu
+  kuviohakuun: testikuvio ero 2 %-yks., toinen kuvio 13 %-yks. (arvio, ei haku).
+**Jäljellä:** kohta 34 (MRG LPF/a, tänään myöhemmin), kohta 28 (DAMP TO), ja idealistan muut (tulevaisuudessa).
+

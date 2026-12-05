@@ -250,6 +250,33 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
 };
 
+// v0.39 lähtöpisteiden tekstihaku (F8 > SEARCH tai Ctrl+F): kirjoita nimen, ryhmän tai tyypin osia (kaikki sanat
+// täsmättävä), nuolet valitsevat, Enter / klikkaus lataa padille (ikkuna jää auki: kokeile seuraavaa), Esc sulkee.
+class StartSearch : public juce::Component, private juce::KeyListener
+{
+public:
+    explicit StartSearch (Ctx& c);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void open();
+    int setQuery (const juce::String& t) { ed.setText (t, false); sel = 0; top = 0; update(); return (int) hits.size(); }   // testit
+    std::function<void (int)> onPick;       // lähtöpisteen indeksi starts()-listassa
+    std::function<bool (int)> isMeasured;   // * = sovitettu mittauksiin
+    std::function<void()> onClose;
+private:
+    bool keyPressed (const juce::KeyPress&, juce::Component*) override;
+    void update();
+    void pick();
+    juce::Rectangle<int> rowArea() const { return getLocalBounds().reduced (10).withTrimmedTop (60).withTrimmedBottom (20); }
+    static constexpr int kRowH = 20;
+    Ctx& ctx;
+    juce::TextEditor ed;
+    std::vector<int> hits;
+    int sel = 0, top = 0;
+};
+
 class FKeyBar : public juce::Component
 {
 public:
@@ -298,6 +325,7 @@ public:
     void testTheme (int t) { proc.setSetting ("theme", t); if (setup.themeChanged) setup.themeChanged(); }
     void testSelectStep (int p, int st) { seq.selPad = p; seq.selStep = st; stepPanel.select (p, st); seq.repaint(); }   // v0.38
     void testMode (int m) { showMode (m); }
+    int testStartSearch (const juce::String& q) { openStartSearch(); if (q.isEmpty()) { startSearch->setVisible (false); return 0; } return startSearch->setQuery (q); }   // v0.39
     void testSelect (int pad, int layer) { ctx.pad = pad; ctx.layer = layer; refreshAll(); }
     void testPlayhead (double msAgo) { envEd.hitAt = juce::Time::getMillisecondCounterHiRes() - msAgo; timerCallback(); }
 
@@ -314,6 +342,10 @@ private:
     void randomize();
     void chooseRandStyle();   // TYYLI-MODUULI
     void applyStart();
+    void loadStart (int i);   // v0.39: lähtöpiste valitulle padille (F8-valikko ja haku)
+    static bool startMeasured (int i);
+    std::unique_ptr<ui::StartSearch> startSearch;
+    void openStartSearch();
     void refreshAll();
     int viewGen();                       // näkyvä parametriasettelu: gClap tai gHat
     void setLayerValue (int idx, float v);
