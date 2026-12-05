@@ -1407,7 +1407,7 @@ int main (int argc, char** argv)
                 pe->testTheme (t);
                 const auto nm = String (ui::themeName (t)).toLowerCase().replace (" ", "");
                 pe->testSelect (1, 0); pe->testMode (0); shot ("theme_" + nm + ".png");
-                if (t == 4) { pe->testMode (6); shot ("theme_neon_mix.png"); pe->testMode (1); shot ("theme_neon_seq.png"); pe->testMode (0); }
+                if (t == 4) { pe->testMode (6); shot ("theme_neon_mix.png"); pe->testMode (7); shot ("theme_neon_mixer.png"); pe->testMode (1); shot ("theme_neon_seq.png"); pe->testMode (0); }
             }
             proc.setSetting ("crt", crt0); pe->testTheme (th0);
             check (ui::numThemes() == 17, String::formatted ("teemat: %d", ui::numThemes()));

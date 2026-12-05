@@ -376,3 +376,10 @@ ei valittua parametria) päälle, vihjeteksti luki tyhjää säädintä (std::ba
 Vika oli mukana v0.35:stä asti. Korjaus: tyhjän paikan ohje ensin. Regressiotesti käy läpi jokaisen mikserielementin vihjeen
 (vanha koodi kaatuu testissä). Uusi rasitustesti tests/Stress.cpp (-DPUM_BUILD_TESTS=ON -DPUM_ASAN=ON): soitto
 reaaliajassa minuutteja mikserinäkymä auki, mikserin arvoja muutetaan; 4 min AddressSanitizerilla ilman virheitä.
+
+**Tehty v0.41.0 (5.12.2026): mikserinäkymän luettavuus** (käyttäjä: "kanavat erottuisi toisistaan paremmin ja slidereiden ei
+tarvi olla noin korkeita"; hyväksyi kohdat 1-5, "katso ettei sotke teemoja"). (1) Joka toinen kanava eri taustasävyllä ja
+kanavien väliin viiva. (2) Kategorianauhat ylhäällä: peräkkäiset saman kategorian padit yhden nauhan alla (CLAP, KICK...);
+väri teeman alueväristä, kuten padeissa (yksiväriteemoissa nauha erottaa ryhmät tekstillä ja raoilla). (3) Fader matalampi
+(ura noin 180 px, ennen noin 280 px); vapautunut tila isompiin riveihin. (4) Paluut (RETURNS: REV, DLY) ja MASTER omina
+ryhminään raon jälkeen. (5) Isommat ja kirkkaammat arvot, nimet ja otsikot. NEW-merkki CLAP-nauhan kohdalla (mixer.layout).

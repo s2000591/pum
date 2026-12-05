@@ -211,9 +211,10 @@ float toDb (float a) { return a > 1e-6f ? 20.0f * std::log10 (a) : -100.0f; }
 juce::Rectangle<int> MixerView::stripRect (int s) const
 {
     const int h = getHeight() - 20;   // alin rivi: ohjeteksti
-    if (s < 16) return { s * 48, 0, 46, h };
-    if (s < kMaster) return { 772 + (s - kRev) * 48, 0, 46, h };
-    return { 872, 0, getWidth() - 872, h };
+    // v0.41: padien jälkeen rako, paluut (REV, DLY) ja master omina ryhminään
+    if (s < 16) return { s * 47, 0, 45, h };
+    if (s < kMaster) return { 768 + (s - kRev) * 47, 0, 45, h };
+    return { 866, 0, getWidth() - 866, h };
 }
 juce::Rectangle<int> MixerView::elemRect (int s, int e) const
 {
@@ -221,13 +222,14 @@ juce::Rectangle<int> MixerView::elemRect (int s, int e) const
     const int x = r.getX(), w = r.getWidth();
     switch (e)
     {
-        case eName: return { x, 0, w, 30 };
-        case eQ0: case eQ1: case eQ2: case eQ3: case eQ4: case eQ5: case eQ6: return { x, 34 + (e - eQ0) * 26, w, 25 };
-        case eFx: return { x, 218, w, 26 };
-        case eRev: return { x, 248, w, 25 };
-        case eDly: return { x, 274, w, 25 };
-        case ePan: return { x, 300, w, 25 };
-        case eFader: return { x, 330, w, r.getHeight() - 330 - 44 };
+        // v0.41: ylhäällä kategorianauha (0..13), isommat rivit ja matalampi fader
+        case eName: return { x, 15, w, 30 };
+        case eQ0: case eQ1: case eQ2: case eQ3: case eQ4: case eQ5: case eQ6: return { x, 48 + (e - eQ0) * 34, w, 33 };
+        case eFx: return { x, 288, w, 26 };
+        case eRev: return { x, 318, w, 33 };
+        case eDly: return { x, 352, w, 33 };
+        case ePan: return { x, 386, w, 33 };
+        case eFader: return { x, 424, w, r.getHeight() - 424 - 44 };
         case eMute: return { x, r.getHeight() - 40, w / 2 - 1, 18 };
         case eSolo: return { x + w / 2 + 1, r.getHeight() - 40, w / 2 - 1, 18 };
         case eInfo: return { x, r.getHeight() - 18, w, 14 };
@@ -347,16 +349,16 @@ void MixerView::paintMini (juce::Graphics& g, juce::Rectangle<int> r, const Ctl&
     const auto& pc = pal();
     if (c.d == nullptr) return;
     const float v = c.get(), n = toNorm (*c.d, v);
-    g.setFont (mono (9.5f));
-    g.setColour (pc.dim.brighter (0.2f));
-    g.drawText (label, r.getX() + 1, r.getY(), r.getWidth() - 2, 10, juce::Justification::left, false);
-    const auto bar = juce::Rectangle<float> ((float) r.getX() + 1.0f, (float) r.getY() + 11.0f, (float) r.getWidth() - 2.0f, 13.0f);
+    g.setFont (mono (10.0f));
+    g.setColour (pc.dim.brighter (0.35f));
+    g.drawText (label, r.getX() + 1, r.getY(), r.getWidth() - 2, 12, juce::Justification::left, false);
+    const auto bar = juce::Rectangle<float> ((float) r.getX() + 1.0f, (float) r.getY() + 13.0f, (float) r.getWidth() - 2.0f, (float) r.getHeight() - 14.0f);
     g.setColour (pc.dim.withAlpha (hover ? 0.9f : 0.5f)); g.drawRect (bar, 1.0f);
     const bool bip = c.d->lo < 0.0f && c.d->hi > 0.0f;
     const float z = bip ? toNorm (*c.d, 0.0f) : 0.0f;
     const float x0 = bar.getX() + bar.getWidth() * std::min (z, n), x1 = bar.getX() + bar.getWidth() * std::max (z, n);
     g.setColour (pc.dim.withAlpha (0.8f)); g.fillRect (juce::Rectangle<float> (x0, bar.getY() + 1.0f, std::max (1.0f, x1 - x0), bar.getHeight() - 2.0f));
-    g.setColour (hover ? pc.bright : pc.mid); g.setFont (mono (9.5f));
+    g.setColour (hover ? pc.bright : pc.bright.interpolatedWith (pc.mid, 0.35f)); g.setFont (mono (10.5f, true));
     g.drawText (compact (*c.d, v), bar.toNearestInt(), juce::Justification::centred, false);
 }
 
@@ -385,20 +387,23 @@ void MixerView::paintStrip (juce::Graphics& g, int s)
     const auto hv = isMouseOver() ? hitTest (mouse) : Hit {};
     auto hoverOn = [&] (int e) { return (drag.strip == s && drag.elem == e) || (hv.strip == s && hv.elem == e); };
     const bool sel = s == ctx.pad;
-    g.setColour (sel ? pc.dim.withAlpha (0.28f) : pc.dim.withAlpha (0.10f)); g.fillRect (r);
-    if (sel) { g.setColour (pc.mid); g.drawRect (r, 1); }
+    // v0.41: joka toinen kanava eri sävyllä ja kanavien väliin viiva (erottuvat toisistaan)
+    const auto body = r.withTrimmedTop (14);
+    g.setColour (sel ? pc.dim.withAlpha (0.30f) : pc.dim.withAlpha ((s % 2) == 0 ? 0.08f : 0.17f)); g.fillRect (body);
+    g.setColour (pc.dim.withAlpha (0.55f)); g.fillRect (r.getRight(), body.getY(), 1, body.getHeight());
+    if (sel) { g.setColour (pc.mid); g.drawRect (body, 1); }
 
     // nimi
     {
         const auto n = elemRect (s, eName);
         g.setColour (hoverOn (eName) ? pc.bright : sel ? pc.bright : pc.mid);
-        g.setFont (mono (11.0f, true));
+        g.setFont (mono (12.5f, true));
         juce::String a, b;
         if (s < 16) { a = juce::String (s + 1).paddedLeft ('0', 2) + " " + categoryShort ((int) kit.pad[(size_t) s].p[pCategory].load()); b = ctx.proc.padNames[s].substring (0, 7); }
         else a = s == kRev ? "REV" : s == kDly ? "DLY" : "MASTER";
-        g.drawText (a, n.getX() + 2, n.getY() + 2, n.getWidth() - 4, 13, juce::Justification::centredLeft, false);
-        g.setFont (mono (9.5f)); g.setColour (pc.mid);
-        g.drawText (b, n.getX() + 2, n.getY() + 15, n.getWidth() - 4, 12, juce::Justification::centredLeft, false);
+        g.drawText (a, n.getX() + 2, n.getY() + 1, n.getWidth() - 4, 14, juce::Justification::centredLeft, false);
+        g.setFont (mono (10.5f)); g.setColour (pc.mid);
+        g.drawText (b, n.getX() + 2, n.getY() + 15, n.getWidth() - 4, 13, juce::Justification::centredLeft, false);
     }
     // pikasäätimet
     for (int e = eQ0; e <= eQ6; ++e)
@@ -412,7 +417,7 @@ void MixerView::paintStrip (juce::Graphics& g, int s)
                 if (layerOf (s) < 0) continue;
                 g.setColour (pc.dim.withAlpha (hoverOn (e) ? 0.9f : 0.45f));
                 const float dash[] = { 2.0f, 2.0f };
-                const auto br = er.toFloat().reduced (1.0f, 0.0f).withTrimmedTop (11.0f);
+                const auto br = er.toFloat().reduced (1.0f, 0.0f).withTrimmedTop (13.0f).withTrimmedBottom (1.0f);
                 g.drawDashedLine ({ br.getX(), br.getY(), br.getRight(), br.getY() }, dash, 2, 1.0f);
                 g.drawDashedLine ({ br.getX(), br.getBottom(), br.getRight(), br.getBottom() }, dash, 2, 1.0f);
                 g.setFont (mono (10.0f)); g.drawText ("+", br.toNearestInt(), juce::Justification::centred, false);
@@ -431,7 +436,7 @@ void MixerView::paintStrip (juce::Graphics& g, int s)
     }
     if (s == kMaster)   // A / B ja LUFS
     {
-        const auto ab = elemRect (s, eQ4).withTrimmedTop (9);
+        const auto ab = elemRect (s, eQ4).withTrimmedTop (12);
         for (int k = 0; k < 2; ++k)
         {
             const auto br = juce::Rectangle<int> (ab.getX() + 2 + k * (ab.getWidth() / 2), ab.getY(), ab.getWidth() / 2 - 4, ab.getHeight() - 1);
@@ -441,17 +446,17 @@ void MixerView::paintStrip (juce::Graphics& g, int s)
             g.drawText (k == 0 ? "MIX A" : "MIX B", br, juce::Justification::centred, false);
         }
         g.setFont (mono (9.5f)); g.setColour (pc.dim.brighter (0.2f));
-        g.drawText ("A / B", ab.getX() + 1, ab.getY() - 10, 60, 10, juce::Justification::left, false);
+        g.drawText ("A / B", ab.getX() + 1, ab.getY() - 12, 60, 12, juce::Justification::left, false);
         auto lu = [] (float v) { return v <= -99.0f ? juce::String ("--.-") : juce::String (v, 1); };
         const auto l1 = elemRect (s, eQ5), l2 = elemRect (s, eQ6);
         g.setColour (pc.dim.brighter (0.2f)); g.setFont (mono (9.5f));
         g.drawText ("LUFS M / S", l1.getX() + 1, l1.getY(), l1.getWidth(), 10, juce::Justification::left, false);
         g.setColour (pc.bright); g.setFont (mono (12.0f, true));
-        g.drawText (lu (lufsMv) + "  " + lu (lufsSv), l1.getX() + 2, l1.getY() + 10, l1.getWidth() - 4, 15, juce::Justification::left, false);
+        g.drawText (lu (lufsMv) + "  " + lu (lufsSv), l1.getX() + 2, l1.getY() + 12, l1.getWidth() - 4, 16, juce::Justification::left, false);
         g.setColour (pc.dim.brighter (0.2f)); g.setFont (mono (9.5f));
         g.drawText ("LUFS I (click 0)", l2.getX() + 1, l2.getY(), l2.getWidth(), 10, juce::Justification::left, false);
         g.setColour (pc.bright); g.setFont (mono (12.0f, true));
-        g.drawText (lu (lufsIv) + " LUFS", l2.getX() + 2, l2.getY() + 10, l2.getWidth() - 4, 15, juce::Justification::left, false);
+        g.drawText (lu (lufsIv) + " LUFS", l2.getX() + 2, l2.getY() + 12, l2.getWidth() - 4, 16, juce::Justification::left, false);
         if (newOn (ctx))
         {
             if (pum::uutta::key ("mixer.ab")) newBadge (g, elemRect (s, eQ4).toFloat(), true);
@@ -501,7 +506,7 @@ void MixerView::paintStrip (juce::Graphics& g, int s)
         g.setFont (mono (9.5f));
         for (int i = 0; i < 5; ++i)
         {
-            const auto row = juce::Rectangle<int> (a.getX() + 2, a.getY() + 2 + i * 15, a.getWidth() - 4, 13);
+            const auto row = juce::Rectangle<int> (a.getX() + 2, a.getY() + 6 + i * 19, a.getWidth() - 4, 14);
             g.setColour (v[i] > 0.05f ? pc.bright : pc.dim); g.drawText (t[i], row.withWidth (30), juce::Justification::centredLeft, false);
             const auto bar = row.withTrimmedLeft (32).withTrimmedRight (26).toFloat().reduced (0.0f, 3.0f);
             g.setColour (pc.dim.withAlpha (0.5f)); g.drawRect (bar, 1.0f);
@@ -514,8 +519,8 @@ void MixerView::paintStrip (juce::Graphics& g, int s)
         const auto fr = elemRect (s, eFader);
         const auto c = control (s, eFader);
         const float v = c.d ? c.get() : 0.0f;
-        g.setColour (hoverOn (eFader) ? pc.bright : pc.mid); g.setFont (mono (10.0f));
-        g.drawText (c.d ? compact (*c.d, v) : juce::String(), fr.getX(), fr.getY(), fr.getWidth(), 12, juce::Justification::centred, false);
+        g.setColour (hoverOn (eFader) ? pc.bright : pc.bright.interpolatedWith (pc.mid, 0.35f)); g.setFont (mono (11.0f, true));
+        g.drawText (c.d ? compact (*c.d, v) : juce::String(), fr.getX(), fr.getY(), fr.getWidth(), 13, juce::Justification::centred, false);
         const auto track = juce::Rectangle<int> (fr.getX(), fr.getY() + 16, fr.getWidth(), fr.getHeight() - 20);
         // asteikko
         g.setFont (mono (8.5f));
@@ -597,6 +602,30 @@ void MixerView::paint (juce::Graphics& g)
 {
     g.fillAll (basePal().bg);   // peittää esikatselun ja verhonäytön
     for (int s = 0; s < kStrips; ++s) paintStrip (g, s);
+    // v0.41: kategorianauhat: peräkkäiset saman kategorian padit yhden nauhan alla (väriteemoissa kategorian väri),
+    // paluut (REV, DLY) ja master omina ryhminään
+    {
+        auto band = [&] (int a, int b, int area, const juce::String& txt)
+        {
+            PalScope bs (area);
+            const auto& bc = pal();
+            const auto br = stripRect (a).getUnion (stripRect (b)).withHeight (12);
+            g.setColour (bc.colored ? bc.mid.withAlpha (0.85f) : bc.dim.brighter (0.15f)); g.fillRect (br);
+            g.setColour (bc.bg); g.setFont (mono (10.0f, true));
+            g.drawText (txt, br.reduced (3, 0), b > a ? juce::Justification::centred : juce::Justification::centredLeft, false);
+        };
+        auto& kit = ctx.proc.kit;
+        auto cat = [&kit] (int s) { return (int) kit.pad[(size_t) s].p[pCategory].load(); };
+        for (int a = 0; a < 16;)
+        {
+            int b = a; while (b + 1 < 16 && cat (b + 1) == cat (a)) ++b;
+            band (a, b, cat (a) % 6, b > a ? juce::String (categoryName (cat (a))) : juce::String (categoryShort (cat (a))));
+            a = b + 1;
+        }
+        band (kRev, kDly, 4, "RETURNS");
+        band (kMaster, kMaster, 3, "MASTER");
+        if (newOn (ctx) && pum::uutta::key ("mixer.layout")) newBadge (g, stripRect (0).withHeight (12).toFloat(), false);
+    }
     PalScope ps (4);
     const auto& pc = pal();
     g.setColour (pc.dim); g.setFont (mono (11.0f));

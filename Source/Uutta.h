@@ -45,6 +45,7 @@ inline bool key (const char* k)
         "pad.snap", "chain.presets",                                  // v0.37: padin snapshotit, ketjupresetit
         "seq.steppanel", "seq.fill", "seq.midi",                      // v0.38: askelpaneeli, FILL / AUTOFILL, MIDI-vienti
         "starts.search", "starts.kello", "sc.returns", "mb.autoplay",  // v0.39: haku, KELLO METAL / KICK HOLD, paluiden sidechain, MB AUTO soitosta
+        "mixer.layout",                                                // v0.41: mikserinäkymän luettavuus (kategorianauhat, raidat, matalampi fader)
     };
     for (auto* x : keys) if (std::strcmp (x, k) == 0) return true;
     return false;
