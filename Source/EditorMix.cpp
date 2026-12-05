@@ -336,3 +336,5 @@ void PumEditor::chainMenu()
         }
     });
 }
+
+int PumEditor::testMixerTooltips() { return mixerView ? mixerView->testAllTooltips() : 0; }   // v0.40.1

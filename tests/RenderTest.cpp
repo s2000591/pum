@@ -1378,6 +1378,13 @@ int main (int argc, char** argv)
             render (proc, { { 0.01, 36 + 1, 127 }, { 0.02, 36 + 8, 110 }, { 0.03, 36 + 12, 100 } }, 0.15);
             if (pe) pe->pollNow();
             shot ("editor_mixer.png");
+            // v0.40.1: jokaisen mikserielementin vihje (tyhjä oma pikasäädin kaatoi isännän, kun hiiri pysähtyi sen päälle)
+            if (pe)
+            {
+                bool okT = true; int nT = 0;
+                try { nT = pe->testMixerTooltips(); } catch (...) { okT = false; }
+                check (okT && nT > 300, "mikserin vihjeet: " + String (nT) + " kohtaa ilman poikkeusta");
+            }
             proc.kit.pad[2].p[pum::pMute].store (0.0f);
             if (pe) pe->testMode (0);
         }

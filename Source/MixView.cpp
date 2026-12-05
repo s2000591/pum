@@ -776,16 +776,25 @@ void MixerView::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
     if (changed) changed();
     repaint();
 }
-juce::String MixerView::getTooltip()
+int MixerView::testAllTooltips()
 {
-    if (ctx.proc.anyFavs() && favRect().contains (getMouseXYRelative())) return juce::String::fromUTF8 ("Pikasäädinrivit 1-5: DEFAULT = generaattorin oletusparametrit, FAVS = omat suosikit (editorissa parametrin oikea klikkaus > ADD TO MIXER FAVORITES; enintään 5 generaattorityyppiä kohti, tallentuvat koneen asetuksiin).");
-    const auto h = hitTest (getMouseXYRelative());
+    int n = 0;
+    for (int s = 0; s < kStrips; ++s)
+        for (int e = eName; e <= eInfo; ++e) { (void) tooltipAt (elemRect (s, e).getCentre()); ++n; }
+    return n;
+}
+juce::String MixerView::tooltipAt (juce::Point<int> mp)
+{
+    if (ctx.proc.anyFavs() && favRect().contains (mp)) return juce::String::fromUTF8 ("Pikasäädinrivit 1-5: DEFAULT = generaattorin oletusparametrit, FAVS = omat suosikit (editorissa parametrin oikea klikkaus > ADD TO MIXER FAVORITES; enintään 5 generaattorityyppiä kohti, tallentuvat koneen asetuksiin).");
+    const auto h = hitTest (mp);
     if (h.strip < 0) return {};
+    // v0.40.1 korjaus: tyhjä oma pikasäädin (ei valittua parametria) kaatoi isännän, kun hiiri pysähtyi sen päälle
+    // (vihjeen teksti luki tyhjää säädintä). Tyhjän paikan ohje ensin.
+    if (h.strip < 16 && (h.elem == eQ5 || h.elem == eQ6) && control (h.strip, h.elem).d == nullptr) return juce::String::fromUTF8 ("Oma pikasäädin: klikkaa ja valitse kerroksen parametri. Oikea klikkaus tyhjentää.");
     if (h.strip < 16 && (h.elem == eQ5 || h.elem == eQ6)) { const auto c = control (h.strip, h.elem); return juce::String (c.d->section) + " " + c.d->name + ": " + formatValue (*c.d, c.get()) + juce::String::fromUTF8 ("\nOma pikasäädin (oikea klikkaus tyhjentää)."); }
     if (h.elem == eName) return h.strip < 16 ? juce::String::fromUTF8 ("Klikkaus = soita, tuplaklikkaus = avaa padin editori.") : juce::String();
     if (h.strip == kMaster && h.elem == eQ4) return juce::String::fromUTF8 ("MIX A / B: kaksi miksausta (padien tasot, pan, ketjut ja sendit sekä master). Klikkaus vaihtaa; tyhjä B alkaa A:n kopiona. Tallentuu kittiin ja sessioon.");
     if (h.strip == kMaster && (h.elem == eQ5 || h.elem == eQ6)) return juce::String::fromUTF8 ("LUFS (ITU-R BS.1770, K-painotus) päälähdöstä ennen päävoimakkuutta: M = hetkellinen 400 ms, S = 3 s, INTEGRATED = koko kuuntelu porteilla (-70 LUFS, -10 LU). Klikkaus nollaa integroidun. Suoratoisto noin -14, klubi noin -8 .. -6.");
-    if (h.strip < 16 && (h.elem == eQ5 || h.elem == eQ6) && control (h.strip, h.elem).d == nullptr) return juce::String::fromUTF8 ("Oma pikasäädin: klikkaa ja valitse kerroksen parametri. Oikea klikkaus tyhjentää.");
     if (h.strip < 16 && h.elem == eInfo) return juce::String::fromUTF8 ("Lähtö ja choke-ryhmä. G = kanavaryhmä: klikkaus 1-4 (oikea klikkaus = ei ryhmää). Saman ryhmän faderit liikkuvat yhdessä (sama dB-muutos).");
     if (h.elem == eMute) return juce::String::fromUTF8 ("MUTE (ei koske yksittäisen äänen WAV-tallennusta; SAVE LOOP noudattaa). Oikea klikkaus = kaikki pois.");
     if (h.elem == eSolo) return juce::String::fromUTF8 ("SOLO (ctrl = vain tämä). Oikea klikkaus = kaikki pois.");

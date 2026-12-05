@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Pum VERSION 0.40.0)
+project(Pum VERSION 0.40.1)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,6 +7,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 option(PUM_BUILD_TESTS "Build offline render test" OFF)
+option(PUM_ASAN "AddressSanitizer (tests)" OFF)
+if(PUM_ASAN)
+    add_compile_options(-fsanitize=address -fno-omit-frame-pointer -g -D_GLIBCXX_ASSERTIONS)
+    add_link_options(-fsanitize=address)
+endif()
 
 include(FetchContent)
 FetchContent_Declare(
@@ -96,4 +101,11 @@ if(PUM_BUILD_TESTS)
     target_compile_definitions(RenderTest PRIVATE
         JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 PUM_NO_PLUGIN_ENTRY=1 PUM_VERSION="${PROJECT_VERSION}" PUM_GIT="${PUM_GIT}" PUM_BUILD_UTC="${PUM_BUILD_UTC}")
     target_link_libraries(RenderTest PRIVATE PumFonts juce::juce_audio_utils juce::juce_recommended_config_flags)
+    # rasitustesti: soitto reaaliajassa minuutteja editori auki (kaatumisten jäljitys; -DPUM_ASAN=ON = AddressSanitizer)
+    juce_add_console_app(Stress PRODUCT_NAME "Stress")
+    target_sources(Stress PRIVATE tests/Stress.cpp ${PUM_SOURCES})
+    target_include_directories(Stress PRIVATE Source ${KIRJASTO})
+    target_compile_definitions(Stress PRIVATE
+        JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 PUM_NO_PLUGIN_ENTRY=1 PUM_VERSION="${PROJECT_VERSION}" PUM_GIT="${PUM_GIT}" PUM_BUILD_UTC="${PUM_BUILD_UTC}")
+    target_link_libraries(Stress PRIVATE PumFonts juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()

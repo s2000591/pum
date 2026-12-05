@@ -369,3 +369,10 @@ happoon ja juniperiin"). Kirjasto 1911dc1. Pumissa muuttuvat: taputuksen BODY-ty
 Z-plane (viritys, laskostuminen), taputuksen DRIVE (8x) ja EXCITER (4x, viive 37), kickin ylinäytteistin (viive +8).
 Ei uusia säätimiä, joten ei NEW-merkintöjä. Huomio: taputuskerros, jossa on DRIVE + EXCITER, on nyt 1,6 ms muita kerroksia
 myöhemmässä (ennen 0,3 ms). Jos se kuuluu kerrosten välisenä kampasuodatuksena, tarvitaan kerroskohtainen viiveen tasaus.
+
+**Korjattu v0.40.1 (5.12.2026): mikserinäkymä kaatoi Cubasen** (käyttäjä: kaatui mikserissä, soi taustalla 1-2 min;
+Windows: Pum.vst3, poikkeus 0xc0000409 = abort). Syy: kun hiiri pysähtyi kanavan **tyhjän oman pikasäätimen** (Q5 / Q6,
+ei valittua parametria) päälle, vihjeteksti luki tyhjää säädintä (std::bad_function_call, käsittelemätön poikkeus).
+Vika oli mukana v0.35:stä asti. Korjaus: tyhjän paikan ohje ensin. Regressiotesti käy läpi jokaisen mikserielementin vihjeen
+(vanha koodi kaatuu testissä). Uusi rasitustesti tests/Stress.cpp (-DPUM_BUILD_TESTS=ON -DPUM_ASAN=ON): soitto
+reaaliajassa minuutteja mikserinäkymä auki, mikserin arvoja muutetaan; 4 min AddressSanitizerilla ilman virheitä.

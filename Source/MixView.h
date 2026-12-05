@@ -58,7 +58,9 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseMove (const juce::MouseEvent&) override { repaint(); }
-    juce::String getTooltip() override;
+    juce::String getTooltip() override { return tooltipAt (getMouseXYRelative()); }
+    juce::String tooltipAt (juce::Point<int> p);   // v0.40.1: erillään testiä varten
+    int testAllTooltips();                         // jokaisen elementin vihje (testit); palauttaa käydyt kohdat
     void poll();                                  // mittarit (editorin ajastin, 30 Hz)
     void resetMeters();                           // näkymään tultaessa: vanhat huiput pois
     std::function<void()> changed;                // arvo muuttui (esikatselu, muut näkymät)

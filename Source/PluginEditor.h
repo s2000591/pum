@@ -325,6 +325,7 @@ public:
     void testTheme (int t) { proc.setSetting ("theme", t); if (setup.themeChanged) setup.themeChanged(); }
     void testSelectStep (int p, int st) { seq.selPad = p; seq.selStep = st; stepPanel.select (p, st); seq.repaint(); }   // v0.38
     void testMode (int m) { showMode (m); }
+    int testMixerTooltips();   // v0.40.1: mikserinäkymän jokaisen elementin vihje (kaatumisen regressiotesti)
     int testStartSearch (const juce::String& q) { openStartSearch(); if (q.isEmpty()) { startSearch->setVisible (false); return 0; } return startSearch->setQuery (q); }   // v0.39
     void testSelect (int pad, int layer) { ctx.pad = pad; ctx.layer = layer; refreshAll(); }
     void testPlayhead (double msAgo) { envEd.hitAt = juce::Time::getMillisecondCounterHiRes() - msAgo; timerCallback(); }
