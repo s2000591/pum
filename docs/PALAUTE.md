@@ -358,3 +358,8 @@ jotka vaihtelevat myös saman koodin kahden ajon välillä).
   kuviohakuun: testikuvio ero 2 %-yks., toinen kuvio 13 %-yks. (arvio, ei haku).
 **Jäljellä:** kohta 34 (MRG LPF/a, tänään myöhemmin), kohta 28 (DAMP TO), ja idealistan muut (tulevaisuudessa).
 
+**Tehty 5.12.2026: kohta 34, MRG LPF/a** (käyttäjä liitti demovideon äänen, 3 min 45 s). Kirjasto 600dde8: `kh::MrgLpfA`,
+`ClassicFilter`in tyyppi `cMrgLpfA`, testit, näytteet c19-c20, mittaus `docs/mrg-lpfa.md`. Mitattu: ei bassokompensaatiota
+(päästökaista noin -13 dB demon resonanssilla), kova GAIN lukitsee tason ja tuo basson takaisin, kyllästys epäsymmetrinen.
+Ei mitattavissa äänitteestä: neljännen navan etäisyys (arvio: oktaavi). Käyttäjän pyynnöstä myös Juniperiin (v0.6.2) ja
+Happoon (v0.6.3). Pumiin ei lisätty (Pumin kirjastoviite on ennallaan); ei kuunneltu.
