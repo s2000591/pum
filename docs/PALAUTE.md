@@ -363,3 +363,9 @@ jotka vaihtelevat myös saman koodin kahden ajon välillä).
 (päästökaista noin -13 dB demon resonanssilla), kova GAIN lukitsee tason ja tuo basson takaisin, kyllästys epäsymmetrinen.
 Ei mitattavissa äänitteestä: neljännen navan etäisyys (arvio: oktaavi). Käyttäjän pyynnöstä myös Juniperiin (v0.6.2) ja
 Happoon (v0.6.3). Pumiin ei lisätty (Pumin kirjastoviite on ennallaan); ei kuunneltu.
+
+**Tehty v0.40.0 (5.12.2026): kirjaston suodin- ja efektiparannukset Pumiin** (käyttäjä 5.12.: "vie muutokset pumiin,
+happoon ja juniperiin"). Kirjasto 1911dc1. Pumissa muuttuvat: taputuksen BODY-tyypit Polivoks / Wasp / Steiner-Parker /
+Z-plane (viritys, laskostuminen), taputuksen DRIVE (8x) ja EXCITER (4x, viive 37), kickin ylinäytteistin (viive +8).
+Ei uusia säätimiä, joten ei NEW-merkintöjä. Huomio: taputuskerros, jossa on DRIVE + EXCITER, on nyt 1,6 ms muita kerroksia
+myöhemmässä (ennen 0,3 ms). Jos se kuuluu kerrosten välisenä kampasuodatuksena, tarvitaan kerroskohtainen viiveen tasaus.

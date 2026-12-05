@@ -308,6 +308,14 @@ Vaimennus näkyy MASTER-otsikossa. Ei vaikuta F10/F3-tallennuksiin.
 
 ## Muutokset
 
+- **5.12.2026, v0.40.0:** kirjaston suodin- ja efektiparannukset (kirjasto 1911dc1, mittaukset kirjaston
+  `docs/suotimien-parannus.md`); ei uusia säätimiä. Taputuksen BODY-suotimet **Polivoks, Wasp ja Steiner-Parker**
+  uudelleen rakennettu (viritys osuu myös korkealla), Polivoks 4x- ja Z-plane 2x-ylinäytteistettynä. Taputuksen
+  **DRIVE** (särö) 8x-ylinäytteistettynä (laskostuminen -30...-60 -> -43...-104 dB) ja **EXCITER** 4x (-41 -> -105 dB).
+  Ajoitus: taputuskerros, jossa DRIVE on päällä, tulee 0,5 ms aiempaa myöhemmin (15 -> 38 näytettä); EXCITER lisää
+  0,8 ms (ennen 0), koska kuiva viivästetään samaan aikaan märän kanssa. Kickin ylinäytteistin viivästää 0,17 ms.
+  RenderTestin mittaukset: tasot ennallaan; kickien -60 dB:n pituudet heiluvat ±20 ms, mutta se johtuu 2 ms:n
+  mittausikkunoista (puolen jakson hyppy, kun ääni siirtyy 8 näytettä): kickgeneraattori itse on mitattuna ennallaan.
 - **5.12.2026, v0.39.0:** **PERC KELLO: METAL** (kellosta kohti symbaalia; lähtöpisteet KELLO METAL: BELL, RIDE BELL,
   CYMBAL, GONG, METAL HAT), **lähtöpisteiden haku** (F8 > SEARCH tai Ctrl+F), kickien **HOLD**-versiot (KICK HOLD),
   **sidechain kaiku- ja viivepaluille** (F12 MIXER: REV / DLY SC SRC ja SC DEPTH) ja **SC-mittari** mikserin liuskoihin,
