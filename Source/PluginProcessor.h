@@ -135,6 +135,9 @@ public:
     std::atomic<float> pkRev { 0.0f }, pkDly { 0.0f }, pkOutL { 0.0f }, pkOutR { 0.0f };
     std::array<std::atomic<float>, pum::kPads> inPad {};   // kompressorin tulohuippu (threshold-viiva)
     std::atomic<float> inMaster { 0.0f };
+    // v0.35: soivan äänen taso masterin tulossa (noin 8 s:n ikkuna): huippu ja RMS (dB) sekä viimeisin hetki, jolloin ääntä kuului
+    std::atomic<float> playPeakDb { -120.0f }, playRmsDb { -120.0f }; std::atomic<juce::uint32> playStamp { 0 };
+    double playPk = 0, playMs = 0;   // äänisäikeen omat
     // LUFS (ITU-R BS.1770, K-painotus, päälähtö ennen päävoimakkuutta ja turvaketjua): hetkellinen 400 ms,
     // lyhyt 3 s ja integroitu (portit -70 LUFS ja -10 LU) histogrammista. Käyttöliittymä nollaa (lufsReset).
     std::atomic<float> lufsM { -100.0f }, lufsS { -100.0f };
@@ -213,5 +216,8 @@ private:
         for (int i = 0; i < pum::kMixFloats; ++i) m.mix[(size_t) i] = kit.mix[(size_t) i].load (std::memory_order_relaxed);
     }
 
+public:
+    juce::ThreadPool autoPool { 1 };   // v0.35: AUTO / GLUE -haku taustalla (viimeisenä jäsenenä: tuhoutuu ensin ja odottaa työn loppuun)
+private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PumProcessor)
 };

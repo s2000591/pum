@@ -295,6 +295,7 @@ private:
     std::array<float, 8> cmpPrev {}, mbPrev {}; bool cmpHasPrev = false, mbHasPrev = false;
     void compAutoNow (int which, bool undo);
     float glueGr = 6.0f;
+    bool autoBusy = false;   // v0.35: haku käynnissä taustalla
     void mouseDown (const juce::MouseEvent& e) override   // AUTO-nappien oikea klikkaus = kumoa
     {
         if (! e.mods.isPopupMenu()) return;

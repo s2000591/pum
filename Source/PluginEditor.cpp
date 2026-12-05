@@ -2560,11 +2560,29 @@ void PumEditor::compAutoNow (int which, bool undo)
     }
     else
     {
-        std::array<float, 8> p {};
-        const auto msg = proc.compAuto (which, p, glueGr);
-        if (msg.isEmpty()) { if (ctx.status) ctx.status ("AUTO: the sequencer pattern is empty or silent (AUTO measures the pattern)"); return; }
-        prev = p; has = true;
-        if (ctx.status) ctx.status (msg);
+        // v0.35: haku taustasäikeessä (käyttöliittymä ei jäädy); tulos viestisäikeeseen
+        if (autoBusy) { if (ctx.status) ctx.status ("AUTO: still measuring ..."); return; }
+        autoBusy = true;
+        if (ctx.status) ctx.status (which == 2 ? "GLUE: measuring the pattern ..." : "AUTO: measuring the pattern ...");
+        juce::Component::SafePointer<PumEditor> sp (this);
+        auto* pr = &proc; const float gg = glueGr;
+        proc.autoPool.addJob ([sp, pr, which, gg]
+        {
+            std::array<float, 8> p {};
+            const auto msg = pr->compAuto (which, p, gg);
+            juce::MessageManager::callAsync ([sp, which, p, msg]
+            {
+                if (sp == nullptr) return;
+                auto& e = *sp; e.autoBusy = false;
+                if (msg.isEmpty()) { if (e.ctx.status) e.ctx.status ("AUTO: nothing to measure (empty sequencer pattern and nothing played in the last 20 s)"); return; }
+                (which != 1 ? e.cmpPrev : e.mbPrev) = p; (which != 1 ? e.cmpHasPrev : e.mbHasPrev) = true;
+                if (e.ctx.status) e.ctx.status (msg);
+                e.dirty = true; e.lastChange = juce::Time::getMillisecondCounter();
+                for (auto& r : e.mixRows) r->repaint();
+                e.repaint();
+            });
+        });
+        return;
     }
     dirty = true; lastChange = juce::Time::getMillisecondCounter();
     for (auto& r : mixRows) r->repaint();

@@ -276,3 +276,11 @@ kalibroidaan). Varsinaista tekstihakua ei ole (ponnahdusvalikossa ei voi kirjoit
 kuvakaappauksissa.
 **Jäljellä:** erä 4: AUTO / GLUE taustasäikeeseen, AUTO isännän MIDI-soitosta, PluginEditor.cpp jakoon; erä 3: README-näytteet;
 erät 5 ja 6; kohta 34 (MRG LPF/a) odottaa videota.
+
+**Tehty v0.35.0 (5.12.2026):** erä 4: AUTO / GLUE taustasäikeessä (PumProcessor::autoPool, tulos MessageManager::callAsync),
+AUTO soineesta äänestä (Mixer: prePk / preSq ennen master-ketjua -> playPeakDb / playRmsDb, 20 s:n tuoreusraja; sääntöpohjainen
+arvio, ei hakua; MULTIBAND AUTO vaatii yhä kuvion). Erä 3: README:n ääninäytteet (808-äänet uusiksi, 31 tiedostoa, uudet ryhmät).
+Taustasäie on testattu vain kääntämällä ja synkronisen compAuto-kutsun testeillä: itse napin painallus ja tuloksen paluu
+käyttöliittymään on käyttäjän kokeiltava.
+**Jäljellä:** PluginEditor.cpp:n jako (ehdotus: oma istunto, pelkkä refaktorointi), erä 5 (mikserin viimeistely), erä 6
+(sekvensserin kellot ja pillit), kohta 34 (MRG LPF/a, odottaa videota), kohta 28 (DAMP TO -päätös).

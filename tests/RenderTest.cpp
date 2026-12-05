@@ -901,6 +901,12 @@ int main (int argc, char** argv)
             for (auto& row : ca.kit.seq) for (auto& c : row) c.store (0);
             const float r00 = ca.kit.mix[pum::mCompRatio].load();
             check (ca.compAuto (0, prev).isEmpty() && ca.kit.mix[pum::mCompRatio].load() == r00, "COMP AUTO: tyhjä kuvio ei muuta mitään");
+            {   // v0.35: tyhjä kuvio, mutta ääntä on juuri soinut (isännän MIDI) -> arvio soineesta tasosta
+                render (ca, { { 0.05, pum::kFirstNote + 8, 127 }, { 0.3, pum::kFirstNote + 0, 127 }, { 0.55, pum::kFirstNote + 8, 127 } }, 1.0);
+                std::array<float, 8> pv2 {}; const String lm = ca.compAuto (0, pv2);
+                check (lm.contains ("from what just played") && ca.kit.mix[pum::mCompRatio].load() >= 2.0f && ca.kit.mix[pum::mCompThr].load() < -1.0f, "COMP AUTO soineesta äänestä: " + lm.fromFirstOccurrenceOf ("THR", true, false).upToFirstOccurrenceOf ("(", false, false));
+                ca.compAutoUndo (0, pv2); ca.playStamp.store (0); ca.playPeakDb.store (-120.0f);
+            }
             for (int st = 0; st < 16; st += 4) ca.kit.seq[8][(size_t) st].store (S::make (S::lvOn));     // kick
             for (int st = 2; st < 16; st += 4) ca.kit.seq[12][(size_t) st].store (S::make (S::lvOn));    // hatti
             ca.kit.seq[0][4].store (S::make (S::lvOn)); ca.kit.seq[0][12].store (S::make (S::lvOn));       // clap

@@ -354,6 +354,11 @@ public:
             dlyTail = dlyUsed || pk > 3e-6f ? dlyTail - n : 0;
         }
         else dlyTail = 0;
+        {   // v0.35: masterin tulon taso (ennen master-ketjua) kompressorin AUTOa varten, kun ääni tulee isännän MIDI-soitosta
+            float pk = 0; double sq = 0;
+            for (int i = 0; i < n; ++i) { pk = std::max (pk, std::max (std::abs (L[i]), std::abs (R[i]))); sq += 0.5 * ((double) L[i] * L[i] + (double) R[i] * R[i]); }
+            prePk = std::max (prePk, pk); preSq += sq; preN += n;
+        }
         // master: monikaista -> kompressori -> limitteri
         const bool mbOn = cur.mix[mMbLow] > 0.0005f || cur.mix[mMbMid] > 0.0005f || cur.mix[mMbHigh] > 0.0005f;
         if (bypassAll) { grMaster = grLim = 0; grMb[0] = grMb[1] = grMb[2] = 0; return; }
@@ -408,6 +413,7 @@ public:
     // kompressorien tulotaso (huippu juuri ennen kompressoria; threshold-viivaa varten)
     std::array<float, 16> inPad {};
     float inMaster = 0;
+    float prePk = 0; double preSq = 0; int preN = 0;   // v0.35: kertyy, prosessori nollaa
 
 private:
     static double clip (double x) { const double a = std::abs (x); return x / std::pow (1.0 + std::pow (a, 8.0), 0.125); }

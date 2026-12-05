@@ -257,6 +257,16 @@ void PumProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     bump (pkRev, engine.mixer.pkRev); bump (pkDly, engine.mixer.pkDly);
     for (int p = 0; p < kPads; ++p) bump (inPad[(size_t) p], engine.mixer.inPad[(size_t) p]);
     bump (inMaster, engine.mixer.inMaster);
+    if (engine.mixer.preN > 0)   // v0.35: liukuva huippu (putoaa 6 dB / 8 s) ja RMS (aikavakio 4 s)
+    {
+        const double sec = engine.mixer.preN / juce::jmax (1.0, currentSampleRate());
+        playPk = juce::jmax ((double) engine.mixer.prePk, playPk * std::pow (0.5, sec / 8.0));
+        const double a = 1.0 - std::exp (-sec / 4.0);
+        playMs += a * (engine.mixer.preSq / engine.mixer.preN - playMs);
+        playPeakDb.store ((float) (20.0 * std::log10 (playPk + 1e-9))); playRmsDb.store ((float) (10.0 * std::log10 (playMs + 1e-12)));
+        if (engine.mixer.prePk > 0.003f) playStamp.store (juce::Time::getMillisecondCounter());
+        engine.mixer.prePk = 0; engine.mixer.preSq = 0; engine.mixer.preN = 0;
+    }
     processLufs (L, R, total);
     for (int b = 0; b < 3; ++b) grMb[(size_t) b].store (engine.mixer.grMb[b]);
 
@@ -639,7 +649,25 @@ juce::String PumProcessor::compAuto (int which, std::array<float, 8>& prev, floa
     for (long k = 0; k < 2L * len; ++k)
         seqStepEvents (kit, k, len, swing, groove, varyAmt, roles, [&] (double t, int p, float vel, float db)
         { ev.push_back ({ (int) std::lround (t * spx), p, vel, db }); });
-    if (ev.empty()) return {};
+    if (ev.empty())
+    {
+        // v0.35: tyhjä kuvio -> jos Pum on soinut äskettäin (isännän MIDI tai padit), arvio soineen äänen tasosta ilman hakua
+        if (which == 1 || juce::Time::getMillisecondCounter() - playStamp.load() > 20000u || playPeakDb.load() < -50.0f) return {};
+        const bool glue = which == 2;
+        { int k = 0; for (int i : kAutoMaster) prev[(size_t) k++] = kit.mix[(size_t) i].load(); }
+        const double pk = playPeakDb.load(), crest = pk - playRmsDb.load();
+        const float ratio = glue ? 4.0f : crest > 16.0 ? 4.0f : crest > 10.0 ? 3.0f : 2.0f;
+        const float gr = glue ? juce::jlimit (2.0f, 14.0f, glueGr) : 4.0f;
+        const float atk = glue ? 3.0f : crest > 12.0 ? 20.0f : 10.0f;
+        const float rel = (float) std::round (juce::jlimit (30.0, 400.0, (glue ? 0.5 : 2.0) * 60000.0 / bpm / 4.0));
+        const float thr = std::round (juce::jlimit (-48.0f, 0.0f, (float) pk - gr / (1.0f - 1.0f / ratio) - 1.0f) * 2.0f) / 2.0f;
+        const float makeup = std::round (0.4f * gr * 2.0f) / 2.0f;
+        kit.mix[pum::mCompThr].store (thr); kit.mix[pum::mCompRatio].store (ratio); kit.mix[pum::mCompAtk].store (atk);
+        kit.mix[pum::mCompRel].store (rel); kit.mix[pum::mCompMakeup].store (makeup);
+        return juce::String (glue ? "MASTER COMP GLUE" : "MASTER COMP AUTO") + " (from what just played, estimate): THR " + juce::String (thr, 1) + " dB, RATIO " + juce::String (ratio, 0)
+             + ", ATK " + juce::String (atk, 0) + " ms, REL " + juce::String (rel, 0) + " ms, MAKEUP +" + juce::String (makeup, 1) + " dB  (peak " + juce::String (pk, 1) + " dB, crest "
+             + juce::String (crest, 0) + " dB; right-click = undo)";
+    }
     std::stable_sort (ev.begin(), ev.end(), [] (const E& x, const E& y) { return x.at < y.at; });
     std::vector<float> L ((size_t) (2 * loopN)), R ((size_t) (2 * loopN));
     struct Res { double peakDb, rmsDb; float gr, grMb[3]; double head, gap; };   // head / gap: iskun (neljäsosan) alkuneljänneksen ja loppupuoliskon RMS (dB)
